@@ -22,9 +22,10 @@ jobs:
       - run: npm ci
 
       # dist/ and the copied Android assets are build outputs, not committed.
-      # Build and copy them first, then verify versions and byte-for-byte sync.
+      # Sync also regenerates the ignored capacitor-cordova-android-plugins
+      # directory that capacitor.build.gradle needs on a clean checkout.
       - run: npm run build
-      - run: npx cap copy android
+      - run: npx cap sync android
 
       # Re-check that the copied assets are byte-for-byte the bundle just built.
       - run: npm run release:check
