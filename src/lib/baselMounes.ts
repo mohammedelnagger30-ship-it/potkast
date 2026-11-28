@@ -50,6 +50,8 @@ export const BASEL_MOUNES_HOST: Host = {
   category_id: BASEL_MOUNES_CATEGORY_ID,
   is_verified: true,
   followers_count: 39280,
+  followers_source_url: BASEL_MOUNES_SOURCE_URL,
+  followers_source_label: 'قناته الرسمية على تليجرام',
   social_links: {
     telegram: BASEL_MOUNES_SOURCE_URL,
     quran: BASEL_MOUNES_ARCHIVE_URL,

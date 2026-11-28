@@ -1,7 +1,7 @@
 {
   "name": "vite-react-typescript-starter",
   "private": true,
-  "version": "1.9.5",
+  "version": "1.9.7",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "release:check": "node scripts/verify-release.mjs",
     "icons": "node scripts/render-icons.mjs",
     "build:quickplay": "node scripts/build-quickplay-index.mjs"
   },

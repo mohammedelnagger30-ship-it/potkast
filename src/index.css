@@ -79,6 +79,15 @@
     scroll-behavior: smooth;
   }
 
+  /* Keep every page inside the phone viewport, including RTL overflow that
+     would otherwise scroll leftwards. `clip` preserves sticky headers. */
+  html,
+  body,
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   /* Xiaomi Simple mode / system font scaling is ignored when the user opts in. */
   html.fixed-text-scale {
     font-size: 16px !important;

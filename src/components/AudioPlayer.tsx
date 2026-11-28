@@ -69,7 +69,7 @@ export function AudioPlayer() {
         title="افتح المشغل الكامل"
         className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-50 cursor-pointer lg:bottom-0 lg:inset-x-0 lg:right-0 lg:w-[calc(100%-16rem)]"
       >
-        <div className="glass-effect border-t border-neutral-200 dark:border-neutral-800 shadow-lg">
+        <div className="glass-effect border-t border-neutral-200 dark:border-neutral-800 shadow-lg overflow-hidden">
           {/* Progress bar (top line) */}
           <div data-player-seek className="relative h-1 bg-neutral-200 dark:bg-neutral-800 cursor-pointer group" onClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
@@ -85,7 +85,7 @@ export function AudioPlayer() {
           {/* Main content */}
           <div className="flex items-center gap-3 px-3 py-2.5 lg:px-6 lg:py-3">
             {/* Cover + info */}
-            <div className="flex items-center gap-3 min-w-0 flex-1 lg:flex-none lg:w-64">
+            <div className="flex items-center gap-3 min-w-16 flex-1 lg:flex-none lg:w-64">
               {coverUrl ? (
                 <OptimizedImage
                   src={coverUrl}
@@ -272,7 +272,7 @@ export function AudioPlayer() {
                   const nextIdx = (idx + 1) % speedOptions.length;
                   setPlaybackRate(speedOptions[nextIdx]);
                 }}
-                className="px-2 h-7 rounded-lg text-[10px] font-bold text-neutral-600 dark:text-neutral-300 bg-neutral-100 dark:bg-neutral-800"
+                className="hidden sm:block px-2 h-7 rounded-lg text-[10px] font-bold text-neutral-600 dark:text-neutral-300 bg-neutral-100 dark:bg-neutral-800"
               >
                 {playbackRate}x
               </button>

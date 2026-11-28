@@ -19,12 +19,16 @@ def canSignRelease = releaseStoreFile && releaseStorePassword && releaseKeyAlias
 android {
     namespace = "com.potkast.app"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures {
+        // UpdatePlugin compares downloaded APKs against BuildConfig.VERSION_NAME.
+        buildConfig = true
+    }
     defaultConfig {
         applicationId "com.potkast.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 17
-        versionName "1.9.5"
+        versionCode 19
+        versionName "1.9.7"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

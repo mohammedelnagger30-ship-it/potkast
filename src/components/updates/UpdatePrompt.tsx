@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Download, Sparkles, X } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { useUpdate } from '@/context/UpdateContext';
+import { isNativeUpdateSupported } from '@/lib/apkUpdate';
 import { formatBytes, formatReleaseDate, formatReleaseNotes } from '@/lib/appUpdate';
 
 export function UpdatePrompt() {
@@ -14,6 +15,9 @@ export function UpdatePrompt() {
     dismissUpdate();
   };
 
+  // The browser applies new deploys silently through the service worker;
+  // this dialog exists only for the installable APK.
+  if (!isNativeUpdateSupported()) return null;
   if (!available || !latest || dismissed || closedVersion === latest.version) return null;
   if (download.status !== 'idle') return null;
 
@@ -25,7 +29,7 @@ export function UpdatePrompt() {
       onClick={close}
     >
       <div
-        className="w-full max-w-md rounded-2xl bg-white dark:bg-neutral-900 shadow-2xl p-6 animate-scale-in"
+        className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white dark:bg-neutral-900 shadow-2xl p-6 animate-scale-in"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between">

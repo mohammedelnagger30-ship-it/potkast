@@ -1,13 +1,14 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Layout } from '@/components/layout';
-import { Card, CardHeader, Badge, Button } from '@/components/ui';
+import { Card, Badge, Button } from '@/components/ui';
 import {
   Award, Footprints, Flame, BookOpen, CheckCircle, Sparkles, Trophy, Mic,
   Target, Medal, Zap, Crown, Headphones, Star, Rocket, Leaf, Lock, Share2, Download, X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { achievementDefs, achievementColors, getLevelInfo, type Achievement } from '@/lib/gamification';
+import { localDateKeyFromIso } from '@/lib/appDate';
+import { achievementDefs, achievementColors, type Achievement } from '@/lib/gamification';
 
 const iconMap: Record<string, typeof Award> = {
   footprints: Footprints,
@@ -59,7 +60,7 @@ export default function AchievementsPage() {
 
     const allDates = (completed || [])
       .filter((c) => c.completed_at)
-      .map((c) => new Date(c.completed_at!).toISOString().split('T')[0]);
+      .map((c) => localDateKeyFromIso(c.completed_at!));
     const uniqueDates = [...new Set(allDates)].sort();
 
     let maxStreak = 0;
@@ -109,7 +110,6 @@ export default function AchievementsPage() {
     canvas.width = w;
     canvas.height = h;
 
-    const colors = achievementColors[ach.id] || achievementColors.first_step;
     const gradient = ctx.createLinearGradient(0, 0, w, h);
     gradient.addColorStop(0, '#0F766E');
     gradient.addColorStop(1, '#0E5A52');
@@ -121,7 +121,6 @@ export default function AchievementsPage() {
     ctx.arc(w - 60, 60, 100, 0, Math.PI * 2);
     ctx.fill();
 
-    const levelInfo = getLevelInfo(profile?.xp || 0);
     ctx.fillStyle = 'rgba(255,255,255,0.6)';
     ctx.font = 'bold 16px sans-serif';
     ctx.textAlign = 'right';

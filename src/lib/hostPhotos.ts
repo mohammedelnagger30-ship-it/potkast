@@ -32,3 +32,15 @@ export function hostPhotoUrl(host?: { slug?: string | null; photo_url?: string |
   if (host?.photo_url) return host.photo_url;
   return (host?.slug && HOST_PHOTO_FALLBACKS[host.slug]) || '';
 }
+
+// Hero artwork imported from RSS feeds can rot (e.g. Simplecast starts
+// returning 403). These are verified images for the same programme.
+const HOST_COVER_OVERRIDES: Record<string, string> = {
+  // «في الحضارة» — official Al Araby programme artwork featuring محمد السعدني.
+  'mohamed-saadani': 'https://i.ytimg.com/vi/namSSqEcrGQ/maxresdefault.jpg',
+};
+
+export function hostCoverUrl(host?: { slug?: string | null; cover_url?: string | null } | null): string {
+  if (host?.slug && HOST_COVER_OVERRIDES[host.slug]) return HOST_COVER_OVERRIDES[host.slug];
+  return host?.cover_url || '';
+}

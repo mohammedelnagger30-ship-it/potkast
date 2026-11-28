@@ -27,7 +27,7 @@ export function Sidebar() {
           <Sparkles size={22} />
         </div>
         <div>
-          <h1 className="text-xl font-extrabold text-neutral-900 dark:text-white">Sada</h1>
+          <div className="text-xl font-extrabold text-neutral-900 dark:text-white">Sada</div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">تطوير الذات</p>
         </div>
       </div>

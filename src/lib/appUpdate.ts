@@ -7,7 +7,7 @@
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 
-export const BUNDLED_VERSION = '1.9.5'; // Keep in sync with android/app/build.gradle versionName.
+export const BUNDLED_VERSION = '1.9.7'; // Keep in sync with android/app/build.gradle versionName.
 
 export const UPDATE_CACHE_KEY = 'sada:update-cache';
 export const UPDATE_DISMISSED_KEY = 'sada:update-dismissed';
@@ -28,6 +28,8 @@ export interface AppRelease {
   apkUrl: string | null;
   apkName: string | null;
   apkSize: number | null;
+  /** SHA-256 from the GitHub asset digest, used to verify native installs. */
+  apkSha256: string | null;
 }
 
 export interface UpdateCache {
@@ -39,6 +41,7 @@ export interface UpdateCache {
 interface GithubAsset {
   name: string;
   size: number;
+  digest?: string | null;
   browser_download_url: string;
   content_type: string;
 }
@@ -56,6 +59,12 @@ interface GithubRelease {
 
 function normalizeVersion(raw: string): string {
   return raw.trim().replace(/^v/i, '').split(/[+\s]/)[0] || '0.0.0';
+}
+
+/** GitHub Releases assets carry `sha256:<hex>` in `digest`. */
+function parseAssetDigest(digest?: string | null): string | null {
+  const match = /^sha256:([a-f0-9]{64})$/i.exec(digest?.trim() || '');
+  return match ? match[1].toLowerCase() : null;
 }
 
 export function parseVersion(raw: string): number[] {
@@ -89,6 +98,7 @@ function mapRelease(release: GithubRelease): AppRelease {
     apkUrl: apk?.browser_download_url || null,
     apkName: apk?.name || null,
     apkSize: apk?.size || null,
+    apkSha256: parseAssetDigest(apk?.digest),
   };
 }
 
@@ -212,7 +222,14 @@ function writeText(key: string, value: string | null): void {
 export function readUpdateCache(): UpdateCache | null {
   const cache = readJson<UpdateCache>(UPDATE_CACHE_KEY);
   if (!cache?.latest?.version || !cache.checkedAt) return null;
-  return { ...cache, recent: Array.isArray(cache.recent) ? cache.recent : [] };
+  // Caches written before digest support have no apkSha256 field.
+  return {
+    ...cache,
+    latest: { ...cache.latest, apkSha256: cache.latest.apkSha256 ?? null },
+    recent: Array.isArray(cache.recent)
+      ? cache.recent.map((release) => ({ ...release, apkSha256: release.apkSha256 ?? null }))
+      : [],
+  };
 }
 
 export function writeUpdateCache(cache: UpdateCache): void {

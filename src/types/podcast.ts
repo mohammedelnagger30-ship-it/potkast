@@ -27,6 +27,10 @@ export interface Host {
   category_id: string | null;
   is_verified: boolean;
   followers_count: number;
+  /** Present only when the follower number comes from a named public page. */
+  followers_source_url?: string | null;
+  followers_source_label?: string | null;
+  followers_verified_at?: string | null;
   social_links: HostSocialLinks;
   created_at: string;
   category?: Category;
@@ -45,7 +49,24 @@ export interface Podcast {
   plays_count: number;
   rating_avg: number;
   category_id: string;
-  type: 'religious' | 'scientific' | 'cultural' | 'motivational' | 'professional' | 'comedy' | 'leadership' | 'communication' | 'improv';
+  type:
+    | 'religious'
+    | 'scientific'
+    | 'cultural'
+    | 'motivational'
+    | 'professional'
+    | 'comedy'
+    | 'leadership'
+    | 'communication'
+    | 'improv'
+    | 'technology'
+    | 'health'
+    | 'relationships'
+    | 'psychology'
+    | 'history'
+    | 'sports'
+    | 'philosophy'
+    | 'kids';
   cover_url: string;
   audience_level: 'beginner' | 'intermediate' | 'expert';
   created_at: string;
@@ -92,6 +113,7 @@ export interface ListeningHistory {
   updated_at: string;
 }
 
+/** Every `podcasts.type` value present in the catalogue, with a display name. */
 export const typeLabels: Record<string, string> = {
   religious: 'ديني',
   scientific: 'علمي',
@@ -102,6 +124,14 @@ export const typeLabels: Record<string, string> = {
   leadership: 'قيادة',
   communication: 'فن التواصل',
   improv: 'ارتجال',
+  technology: 'تقنية',
+  health: 'صحة',
+  relationships: 'علاقات وأسرة',
+  psychology: 'صحة نفسية',
+  history: 'تاريخ',
+  sports: 'رياضة',
+  philosophy: 'فلسفة',
+  kids: 'أطفال',
 };
 
 export const levelLabels: Record<string, string> = {
@@ -111,8 +141,9 @@ export const levelLabels: Record<string, string> = {
 };
 
 export function formatDuration(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
+  const total = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
   if (mins >= 60) {
     const hrs = Math.floor(mins / 60);
     const remMins = mins % 60;

@@ -228,7 +228,7 @@ export async function saveDownloadedFile(record: DownloadRecord): Promise<'saved
   }
   if (!blob) return 'unsupported';
   const ext = (blob.type || record.mime || 'audio/mpeg').includes('mpeg') ? 'mp3' : (blob.type.split('/')[1] || 'audio');
-  const safe = (record.episodeTitle || 'episode').replace(/[\/:*?"<>|]+/g, '-').slice(0, 80);
+  const safe = (record.episodeTitle || 'episode').replace(/[/:*?"<>|]+/g, '-').slice(0, 80);
   const a = document.createElement('a');
   const url = URL.createObjectURL(blob);
   a.href = url;

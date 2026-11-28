@@ -1,5 +1,7 @@
 // Service Worker: offline app shell + push notifications.
-const VERSION = 'nammy-v6';
+// The build stamps a unique id into the token below at every deploy, so the
+// browser always sees a changed script and applies the new site silently.
+const VERSION = 'nammy-__WEB_BUILD_ID__';
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 // Audio cache is intentionally unversioned: app updates must not delete files
@@ -11,6 +13,24 @@ const IMAGE_CACHE = 'nammy-images-v1';
 const IMAGE_CACHE_LIMIT = 400;
 const AUDIO_PREFIX = '/__offline_audio__/';
 const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
+// Public key only — used to renew a Web Push subscription if the browser
+// rotates it while the app is closed.
+const VAPID_PUBLIC_KEY =
+  'BGal4dQ87wB16f4-F7jpJGlCfkzpIeKfT5HIaIK3WIdsIeY0dbS0S-SjKtZWJoSubkcOj6QZd220iL04Htndn_Q';
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+
+function safeAppUrl(value) {
+  if (typeof value === 'string' && value.startsWith('/') && !value.startsWith('//')) {
+    return new URL(value, self.location.origin).href;
+  }
+  return new URL('/notifications', self.location.origin).href;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -26,7 +46,7 @@ self.addEventListener('activate', (event) => {
       .then((names) => Promise.all(
         names
           .filter((name) =>
-            (name.startsWith('nammy-v') || name.startsWith('nammy-images-v')) &&
+            name.startsWith('nammy-') &&
             name !== SHELL_CACHE &&
             name !== RUNTIME_CACHE &&
             name !== AUDIO_CACHE &&
@@ -158,44 +178,77 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// Push notifications (unchanged behaviour).
+// Push notifications: never let a malformed payload suppress the notification.
 self.addEventListener('push', (event) => {
-  let data = { title: 'Sada', body: 'إشعار جديد' };
+  let payload = {};
   if (event.data) {
     try {
-      data = event.data.json();
+      payload = event.data.json() || {};
     } catch {
-      data = { title: 'Sada', body: event.data.text() };
+      payload = { title: 'سدى', body: event.data.text() };
     }
   }
 
+  const title = typeof payload.title === 'string' && payload.title.trim()
+    ? payload.title.trim().slice(0, 200)
+    : 'سدى';
+  const body = typeof payload.body === 'string' && payload.body.trim()
+    ? payload.body.trim().slice(0, 500)
+    : 'إشعار جديد من سدى';
   const options = {
-    body: data.body,
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    body,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
     dir: 'rtl',
     lang: 'ar',
-    data: data.url || '/',
+    tag: typeof payload.tag === 'string' && payload.tag ? payload.tag : `sada-${payload.type || 'notification'}`,
+    renotify: true,
+    vibrate: [200, 100, 200],
+    timestamp: typeof payload.timestamp === 'number' ? payload.timestamp : Date.now(),
+    data: {
+      url: safeAppUrl(payload.url),
+      type: payload.type || null,
+    },
   };
 
-  event.waitUntil(
-    self.registration.showNotification(data.title, options)
-  );
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = event.notification.data || '/';
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+  const url = safeAppUrl(event.notification.data?.url);
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clients) {
+      if (new URL(client.url).origin !== self.location.origin) continue;
+      if ('focus' in client) await client.focus();
+      if ('navigate' in client) {
+        await client.navigate(url);
+        return;
+      }
+      if (client.postMessage) client.postMessage({ type: 'navigate', url });
+      return;
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(url);
+  })());
+});
+
+// If the browser replaces the subscription while the app is closed, recreate
+// it and hand the new one to the app so the server never keeps a dead endpoint.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const subscription = await self.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      });
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of clients) {
-        if (client.url.includes(url) && 'focus' in client) {
-          return client.focus();
-        }
+        client.postMessage({ type: 'push-subscription-renewed', subscription: subscription.toJSON() });
       }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(url);
-      }
-    })
-  );
+    } catch (error) {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clients) client.postMessage({ type: 'push-subscription-lost' });
+    }
+  })());
 });

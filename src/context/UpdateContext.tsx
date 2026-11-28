@@ -13,6 +13,7 @@ import {
   type AppRelease,
 } from '@/lib/appUpdate';
 import { createNotification, showLocalNotification } from '@/lib/notifications';
+import { appUpdateCopy } from '@/lib/notificationCopy';
 
 type DownloadStatus = 'idle' | 'starting' | 'downloading' | 'ready' | 'installing' | 'error';
 
@@ -22,14 +23,20 @@ interface DownloadState {
   bytes: number;
   total: number;
   error: string | null;
+  /** Technical detail from the native bridge / DownloadManager, for diagnosis. */
+  errorDetail: string | null;
   downloadId: number | null;
   webUrl: string | null;
+  /** Release identity captured when the download started, for install verification. */
+  expectedSha256: string | null;
+  expectedVersion: string | null;
 }
 
 interface UpdateContextValue {
   currentVersion: string;
   latest: AppRelease | null;
   recent: AppRelease[];
+  /** APK-only: the browser never prompts, it updates silently via the SW. */
   available: boolean;
   checking: boolean;
   lastCheckedAt: number | null;
@@ -41,6 +48,7 @@ interface UpdateContextValue {
   startDownload: () => Promise<void>;
   installUpdate: () => Promise<void>;
   cancelDownload: () => Promise<void>;
+  openDownloadUrl: () => void;
 }
 
 const emptyDownload: DownloadState = {
@@ -49,9 +57,35 @@ const emptyDownload: DownloadState = {
   bytes: 0,
   total: 0,
   error: null,
+  errorDetail: null,
   downloadId: null,
   webUrl: null,
+  expectedSha256: null,
+  expectedVersion: null,
 };
+
+/** DownloadManager writes either an HTTP code or one of its ERROR_* codes to COLUMN_REASON. */
+function describeDownloadReason(reason?: number): string {
+  if (!reason) return 'سبب غير معروف';
+  if (reason >= 400 && reason < 600) return `استجابة الخادم HTTP ${reason}`;
+  const known: Record<number, string> = {
+    1000: 'خطأ غير معروف في مدير التنزيل',
+    1001: 'مشكلة في مساحة التخزين',
+    1002: 'استجابة غير متوقعة من الخادم',
+    1004: 'قطع في الاتصال أثناء تحميل الملف',
+    1005: 'تحويلات كتير جداً في رابط التحميل',
+    1006: 'المساحة على الجهاز غير كافية',
+    1007: 'مكان حفظ الملف غير متاح',
+    1008: 'التنزيل اتوقف وماقدرش يكمل',
+    1009: 'الملف موجود بالفعل — امسحه من مجلد التنزيلات وجرب تاني',
+    1010: 'الجهاز منع التنزيل',
+  };
+  return known[reason] || `رمز الخطأ ${reason}`;
+}
+
+function errorText(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
 
 const UpdateContext = createContext<UpdateContextValue | undefined>(undefined);
 
@@ -112,21 +146,15 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       setLastCheckedAt(checkedAt);
       writeUpdateCache({ latest: release, recent: history.length ? history : [release], checkedAt });
 
-      if (isNewer(release.version, currentVersionRef.current) && release.apkUrl) {
+      if (isNativeUpdateSupported() && isNewer(release.version, currentVersionRef.current) && release.apkUrl) {
         if (readNotifiedVersion() !== release.version) {
           writeNotifiedVersion(release.version);
-          showLocalNotification(
-            'نسخة جديدة من Sada',
-            `توفرت النسخة ${release.version} — افتح التطبيق عشان تعمل تحديث.`,
-          );
+          const copy = appUpdateCopy(release.version);
+          showLocalNotification(copy.title, copy.body);
           const userId = userIdRef.current;
           if (userId) {
             void createNotification(
-              userId,
-              'app_update',
-              'نسخة جديدة من Sada',
-              `توفرت النسخة ${release.version}. اضغط هنا عشان تنزّل التحديث.`,
-              '/updates',
+              userId, 'app_update', copy.title, copy.body, copy.link,
             ).catch(() => {});
           }
         }
@@ -187,6 +215,8 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           ...prev,
           status: 'error',
           error: 'التنزيل فشل. تأكد من الاتصال بالإنترنت وجرب تاني.',
+          errorDetail: describeDownloadReason(progress.reason),
+          webUrl: latest?.apkUrl || prev.webUrl,
         }));
         return;
       }
@@ -204,7 +234,13 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       }
       if (progress.status === 'MISSING') {
         stopPolling();
-        setDownload((prev) => ({ ...prev, status: 'error', error: 'ملف التحديث مش متاح دلوقتي.' }));
+        setDownload((prev) => ({
+          ...prev,
+          status: 'error',
+          error: 'ملف التحديث مش متاح دلوقتي.',
+          errorDetail: 'تعذّر قراءة حالة التنزيل من الجهاز',
+          webUrl: latest?.apkUrl || prev.webUrl,
+        }));
         return;
       }
       setDownload((prev) => ({
@@ -218,7 +254,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     } catch {
       // A transient bridge failure should not kill the download; keep polling.
     }
-  }, [stopPolling]);
+  }, [stopPolling, latest?.apkUrl]);
 
   useEffect(() => {
     if (!isNativeUpdateSupported()) return;
@@ -243,6 +279,8 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       ...emptyDownload,
       status: 'starting',
       total: latest.apkSize || 0,
+      expectedSha256: latest.apkSha256,
+      expectedVersion: latest.version,
     });
 
     try {
@@ -276,11 +314,15 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
         total: latest.apkSize || 0,
         webUrl: latest.apkUrl,
       }));
-    } catch {
+    } catch (cause) {
+      // Keep the real bridge error: the generic message alone hid why the
+      // tablet refused the download (permission, storage, plugin, etc.).
       setDownload((prev) => ({
         ...prev,
         status: 'error',
         error: 'ما قدرناش نحمّل التحديث. جرب تاني بعدين.',
+        errorDetail: errorText(cause),
+        webUrl: latest.apkUrl,
       }));
     }
   }, [latest, pollProgress, stopPolling]);
@@ -289,6 +331,17 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     if (download.status !== 'ready') return;
     try {
       if (isNativeUpdateSupported() && download.downloadId) {
+        const expectedSha256 = download.expectedSha256 || latest?.apkSha256 || null;
+        const expectedVersion = download.expectedVersion || latest?.version || '';
+        if (!expectedSha256) {
+          setDownload((prev) => ({
+            ...prev,
+            status: 'ready',
+            error: 'ما لقيناش بصمة تحقق للملف ده. حدّث قائمة الإصدارات وجرب التثبيت تاني.',
+            errorDetail: 'GitHub release asset digest is missing',
+          }));
+          return;
+        }
         const { canInstall } = await ApkUpdate.canInstall();
         if (!canInstall) {
           await ApkUpdate.requestInstallPermission();
@@ -299,7 +352,11 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           return;
         }
         setDownload((prev) => ({ ...prev, status: 'installing', error: null }));
-        await ApkUpdate.install({ downloadId: download.downloadId });
+        await ApkUpdate.install({
+          downloadId: download.downloadId,
+          expectedSha256,
+          expectedVersion,
+        });
         setDownload((prev) => ({ ...prev, status: 'ready' }));
         return;
       }
@@ -311,14 +368,28 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
         link.click();
         link.remove();
       }
-    } catch {
+    } catch (cause) {
       setDownload((prev) => ({
         ...prev,
         status: 'ready',
         error: 'ما قدرناش نفتح المثبّت. حمّل الملف من مجلد التنزيلات وثبّته يدوياً.',
+        errorDetail: errorText(cause),
       }));
     }
   }, [download, latest]);
+
+  /** Last-resort path when the native DownloadManager is unavailable/blocked. */
+  const openDownloadUrl = useCallback(() => {
+    const url = latest?.apkUrl || download.webUrl;
+    if (!url) return;
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }, [latest, download.webUrl]);
 
   const cancelDownload = useCallback(async () => {
     stopPolling();
@@ -334,7 +405,9 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     writeDismissedVersion(version);
   }, [latest]);
 
-  const available = !!latest && !!latest.apkUrl && isNewer(latest.version, currentVersion);
+  // The browser has no update UI: a new deploy is applied silently by the SW.
+  const available = isNativeUpdateSupported()
+    && !!latest && !!latest.apkUrl && isNewer(latest.version, currentVersion);
   const dismissed = !!dismissedVersion && !!latest && compareVersions(dismissedVersion, latest.version) >= 0;
 
   return (
@@ -353,6 +426,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       startDownload,
       installUpdate,
       cancelDownload,
+      openDownloadUrl,
     }}>
       {children}
     </UpdateContext.Provider>

@@ -10,16 +10,16 @@ import { DownloadProvider } from '@/context/DownloadContext';
 import { ProgressProvider } from '@/context/ProgressContext';
 import { UpdateProvider } from '@/context/UpdateContext';
 import { warmQuickPlayFromCache } from '@/lib/quickPlay';
-import { initializeNativePush, isNativePush } from '@/lib/notifications';
+import { initializePushAutoResume } from '@/lib/notifications';
+import { startSilentWebUpdates } from '@/lib/webUpdate';
 import './index.css';
 
-if (!isNativePush() && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
-}
-
-void initializeNativePush();
+// One entry point for SW registration, FCM listeners, auth-driven token repair
+// and subscription renewal. No notification wiring depends on window.load.
+initializePushAutoResume();
+// Attach the update listener before React renders so a fast SW activation
+// cannot be missed. Browser deploys apply silently on the same URL.
+startSilentWebUpdates();
 
 // The inline boot shell owns the very first paint. Hand over only after React
 // has produced a frame so the user never sees an empty #root.

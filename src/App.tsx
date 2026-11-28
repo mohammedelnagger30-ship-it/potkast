@@ -1,6 +1,8 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { syncMyTimezone } from '@/lib/appDate';
+import { supabase } from '@/lib/supabase';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { AdminRoute } from '@/components/AdminRoute';
 import { AppLoading } from '@/components/AppLoading';
@@ -50,8 +52,33 @@ function RouteFallback() {
   return <AppLoading label="جارٍ فتح الصفحة..." />;
 }
 
+function TimezoneSync() {
+  const { user } = useAuth();
+  const userId = user?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void (async () => {
+      // Never write settings for a token whose account has been deleted.
+      const { error } = await supabase.auth.getUser();
+      if (error || cancelled) return;
+      await syncMyTimezone();
+    })().catch((error: unknown) => {
+      if (!cancelled) console.error('Syncing timezone failed', error);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  return null;
+}
+
 function App() {
   return (
+    <>
+    <TimezoneSync />
     <Suspense fallback={<RouteFallback />}>
     <Routes>
       {/* Public routes */}
@@ -283,6 +310,7 @@ function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
+    </>
   );
 }
 

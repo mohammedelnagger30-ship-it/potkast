@@ -71,7 +71,7 @@ export default function SettingsPage() {
           <Settings2 size={22} />
         </div>
         <div>
-          <h1 className="text-xl font-extrabold text-neutral-900 dark:text-white">الإعدادات</h1>
+          <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">الإعدادات</h2>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             كل إعدادات حسابك وتقدّمك في مكان واحد
           </p>

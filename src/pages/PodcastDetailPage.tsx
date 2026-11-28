@@ -19,7 +19,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
-import { Badge, Button, Card } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { DownloadButton, DownloadPodcastButton } from '@/components/DownloadButton';
@@ -385,9 +385,9 @@ export default function PodcastDetailPage() {
                   <Badge variant="accent" size="sm">{podcast.category.name_ar}</Badge>
                 )}
               </div>
-              <h1 className="text-xl lg:text-2xl font-extrabold text-neutral-900 dark:text-white mb-1">
+              <h2 className="text-xl lg:text-2xl font-extrabold text-neutral-900 dark:text-white mb-1">
                 {podcast.title}
-              </h1>
+              </h2>
               <p className="text-sm text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
                 <Mic size={14} />
                 {podcast.host?.slug ? (
@@ -513,8 +513,8 @@ export default function PodcastDetailPage() {
             <p className="mt-0.5 text-xs text-neutral-400">استمع بترتيبك، وكمّل من حيث ما وقفت</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="flex min-w-0 w-full items-center gap-2 sm:w-auto">
+          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto no-scrollbar">
             {episodeSortOptions.map((option) => (
               <button
                 key={option.value}
@@ -529,7 +529,7 @@ export default function PodcastDetailPage() {
               </button>
             ))}
           </div>
-          <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-bold text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400 whitespace-nowrap">
+          <span className="shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-bold text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400 whitespace-nowrap">
             {orderedEpisodes.length} حلقة
           </span>
         </div>

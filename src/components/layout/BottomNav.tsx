@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { navItems, mobileNavItems } from './navConfig';
+import { mobileNavItems } from './navConfig';
 
 export function BottomNav() {
   return (
@@ -14,7 +14,7 @@ export function BottomNav() {
               `flex flex-1 min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-lg transition-all duration-200 ${
                 isActive
                   ? 'text-primary-600 dark:text-primary-400'
-                  : 'text-neutral-400 dark:text-neutral-500'
+                  : 'text-neutral-400 dark:text-neutral-400'
               }`
             }
           >

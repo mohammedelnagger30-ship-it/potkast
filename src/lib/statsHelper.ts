@@ -1,130 +1,56 @@
 import { supabase } from '@/lib/supabase';
 
-/** Atomically award XP from any source (missions, wheel, learning paths).
- * The SECURITY DEFINER RPC updates profiles.xp and user_stats together, so
- * two fast awards can't overwrite each other with a stale read-modify-write. */
-export async function awardXp(userId: string, amount: number) {
-  const safeAmount = Math.max(0, Math.floor(amount || 0));
-  if (safeAmount === 0) return null;
-  const { data, error } = await supabase.rpc('add_xp', {
-    p_user_id: userId,
-    p_amount: safeAmount,
-  });
-  if (error) throw new Error(error.message);
-  return data as { success: boolean; xp: number; level: number };
+/**
+ * XP is never awarded by the browser. Trusted database actions derive the
+ * amount from the mission/step/wheel row and call award_xp_trusted() atomically.
+ * This export remains only so older callers fail loudly instead of silently
+ * opening a self-award path.
+ */
+export async function awardXp(): Promise<never> {
+  throw new Error('لا يمكن منح النقاط من المتصفح — استخدم إجراءً موثوقاً من الخادم.');
 }
 
 export async function ensureUserStats(userId: string) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('user_stats')
     .select('*')
     .eq('user_id', userId)
     .maybeSingle();
-
-  if (!data) {
-    await supabase
-      .from('user_stats')
-      .insert({ user_id: userId });
-  }
+  if (error) throw new Error(error.message);
   return data;
 }
 
-export async function updateStatsOnMissionComplete(
-  userId: string,
-  xpReward: number,
-  categoryId: string | null
-) {
-  await ensureUserStats(userId);
-
-  // Fetch current stats
-  const { data: stats } = await supabase
+/**
+ * The completion stats (streak, mission count, category XP) are applied inside
+ * the same SECURITY DEFINER RPC that approves a mission. Keeping this as a
+ * read-only helper prevents a client from writing a forged streak.
+ */
+export async function getMyStats(userId: string) {
+  const { data, error } = await supabase
     .from('user_stats')
     .select('*')
     .eq('user_id', userId)
     .maybeSingle();
-
-  if (!stats) return;
-
-  const today = new Date().toISOString().split('T')[0];
-  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-
-  let newStreak = stats.current_streak;
-  if (stats.last_active_date === today) {
-    // Already active today, streak unchanged
-  } else if (stats.last_active_date === yesterday) {
-    newStreak = stats.current_streak + 1;
-  } else {
-    newStreak = 1;
-  }
-
-  const newLongest = Math.max(stats.longest_streak, newStreak);
-  const newMissionsCompleted = stats.missions_completed + 1;
-
-  // XP is awarded atomically by add_xp(), which keeps profiles.xp and
-  // user_stats.total_xp/level in sync. Don't add it a second time here.
-  await supabase
-    .from('user_stats')
-    .update({
-      current_streak: newStreak,
-      longest_streak: newLongest,
-      last_active_date: today,
-      missions_completed: newMissionsCompleted,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('user_id', userId);
-
-  // Update category_progress
-  if (categoryId) {
-    const { data: catProg } = await supabase
-      .from('category_progress')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('category_id', categoryId)
-      .maybeSingle();
-
-    if (catProg) {
-      await supabase
-        .from('category_progress')
-        .update({
-          xp: catProg.xp + xpReward,
-          missions_completed: catProg.missions_completed + 1,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', userId)
-        .eq('category_id', categoryId);
-    } else {
-      await supabase
-        .from('category_progress')
-        .insert({
-          user_id: userId,
-          category_id: categoryId,
-          xp: xpReward,
-          missions_completed: 1,
-          minutes_listened: 0,
-        });
-    }
-  }
+  if (error) throw new Error(error.message);
+  return data;
 }
 
 /**
- * All listening writes go through one atomic SECURITY DEFINER RPC.
+ * Listening credit is server-authoritative: the browser reports measured
+ * playback seconds and a stable event key; PostgreSQL validates elapsed time,
+ * rate-limits the delta and updates history, ledger and counters atomically.
  *
- * The old client read user_stats, added a delta in JavaScript, then wrote the
- * value back. Two saves overlapping (another tab, the phone media button, or
- * a quick reload) could overwrite each other and make listening time go
- * backwards. The RPC increments in the database and appends to an audit
- * ledger, so totals are monotonic and the admin report has one source of truth.
- *
- * `listenedSeconds` must be real playback time measured while audio was
- * playing — never the difference between two absolute player positions.
+ * There is deliberately no fallback write path. If the RPC fails, seconds stay
+ * pending in the player and are retried; a failure never becomes "0 credited".
  */
 export async function recordListeningProgress(
   userId: string,
   episodeId: string,
   positionSeconds: number,
   listenedSeconds: number,
-  completed: boolean
-) {
+  completed: boolean,
+  eventKey?: string | null
+): Promise<{ success: boolean; creditedSeconds: number; alreadyCreditedSeconds?: number; duplicate?: boolean }> {
   const position = Math.max(0, Math.floor(positionSeconds || 0));
   const seconds = Math.max(0, Math.floor(listenedSeconds || 0));
 
@@ -133,26 +59,25 @@ export async function recordListeningProgress(
     p_position_seconds: position,
     p_listened_seconds: seconds,
     p_completed: completed,
+    p_event_key: eventKey || null,
   });
 
-  if (!error) return data as { success: boolean; creditedSeconds: number } | null;
+  if (error) throw new Error(error.message);
+  const result = data as {
+    success?: boolean;
+    creditedSeconds?: number;
+    alreadyCreditedSeconds?: number;
+    reason?: string;
+    duplicate?: boolean;
+  } | null;
+  if (!result || result.success !== true) {
+    throw new Error(result?.reason || 'تعذّر تسجيل وقت الاستماع. هتعيد المحاولة تلقائياً.');
+  }
 
-  const rpcMissing = error.code === 'PGRST202' || /could not find|not found|404/i.test(error.message);
-  if (!rpcMissing) throw new Error(error.message);
-
-  // Until the migration is applied, keep resume/completion working. Do NOT
-  // credit seconds through the old path — that is exactly what corrupted the
-  // totals in the first place.
-  const { error: fallbackError } = await supabase
-    .from('listening_history')
-    .upsert({
-      user_id: userId,
-      episode_id: episodeId,
-      progress_seconds: position,
-      completed,
-      updated_at: new Date().toISOString(),
-    });
-
-  if (fallbackError) throw new Error(fallbackError.message);
-  return { success: false, creditedSeconds: 0 };
+  return {
+    success: true,
+    creditedSeconds: Math.max(0, Math.floor(result.creditedSeconds || 0)),
+    alreadyCreditedSeconds: Math.max(0, Math.floor(result.alreadyCreditedSeconds || 0)),
+    duplicate: result.duplicate === true,
+  };
 }

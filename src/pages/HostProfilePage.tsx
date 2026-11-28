@@ -24,7 +24,7 @@ import { Button, Badge, ProgressBar } from '@/components/ui';
 import { PodcastCard } from '@/components/PodcastCard';
 import { DownloadButton } from '@/components/DownloadButton';
 import { OptimizedImage } from '@/components/OptimizedImage';
-import { hostPhotoUrl } from '@/lib/hostPhotos';
+import { hostCoverUrl, hostPhotoUrl } from '@/lib/hostPhotos';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 import { byLatest, byPlays, bySeries } from '@/lib/episodeOrder';
 import {
@@ -91,6 +91,7 @@ import {
 } from '@/lib/ahmedArabiQuran';
 import type { Host, Podcast, Episode } from '@/types/podcast';
 import { formatCount, formatDuration, formatRelativeTime } from '@/types/podcast';
+import { verifiedFollowersFor } from '@/lib/verifiedFollowers';
 
 type FlatTab = 'latest' | 'top' | 'series';
 type EpisodeWithPod = Episode & { podcast?: Podcast; courseTitle?: string };
@@ -466,20 +467,17 @@ export default function HostProfilePage() {
     setFollowBusy(true);
     const next = !isFollowing;
     setIsFollowing(next);
-    setHost((h) => h ? { ...h, followers_count: h.followers_count + (next ? 1 : -1) } : h);
 
     if (next) {
       const { error } = await supabase.from('host_follows').insert({ host_id: host.id });
-      if (error) {
-        setIsFollowing(!next);
-        setHost((h) => h ? { ...h, followers_count: h.followers_count + (next ? -1 : 1) } : h);
-      }
+      if (error) setIsFollowing(!next);
     } else {
       await supabase.from('host_follows').delete().eq('user_id', user.id).eq('host_id', host.id);
     }
     setFollowBusy(false);
   }, [user, host, isFollowing, followBusy]);
 
+  const verifiedFollowers = host ? verifiedFollowersFor(host) : null;
   const courses = hostIsCurated ? presenterCourses : [];
   const totalPlays = hostIsCurated
     ? flat.series.items.reduce((sum, ep) => sum + (ep.plays_count || 0), 0)
@@ -556,6 +554,7 @@ export default function HostProfilePage() {
   const name = host.name_ar;
   const title = host.title_ar ? `${host.title_ar} ${name}` : name;
   const photoUrl = hostPhotoUrl(host);
+  const coverUrl = hostCoverUrl(host);
   const hostProgress = getHostProgress(host.id, totalEpisodes);
 
   return (
@@ -571,8 +570,8 @@ export default function HostProfilePage() {
       {/* Hero */}
       <div className="card-base overflow-hidden mb-6 animate-fade-in-up">
         <div className="relative h-36 lg:h-48">
-          {host.cover_url ? (
-            <OptimizedImage src={host.cover_url} alt="" width={1200} aspect="wide" priority className="w-full h-full object-cover" />
+          {coverUrl ? (
+            <OptimizedImage src={coverUrl} alt="" width={1200} aspect="wide" priority className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full bg-gradient-to-br from-primary-600 to-primary-800" />
           )}
@@ -601,10 +600,10 @@ export default function HostProfilePage() {
             </div>
 
             <div className="flex-1 pb-1">
-              <h1 className="text-xl lg:text-2xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-2 flex-wrap">
+              <h2 className="text-xl lg:text-2xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-2 flex-wrap">
                 {title}
                 {host.is_verified && <BadgeCheck size={20} className="text-primary-600 flex-shrink-0" />}
-              </h1>
+              </h2>
               <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
                 {[host.specialty_ar, host.country].filter(Boolean).join(' • ')}
               </p>
@@ -639,7 +638,11 @@ export default function HostProfilePage() {
           {/* Stats row */}
           <div className={`grid gap-2 mt-5 ${hostIsQuran ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : hostIsHesham ? 'grid-cols-2 sm:grid-cols-4' : hostIsCurated ? 'grid-cols-3' : 'grid-cols-4'}`}>
             {[
-              { icon: Users, value: formatCount(host.followers_count), label: 'متابع' },
+              {
+                icon: Users,
+                value: verifiedFollowers ? formatCount(verifiedFollowers.count) : '—',
+                label: verifiedFollowers ? 'متابع' : 'غير متاح',
+              },
               ...(hostIsHesham
                 ? [
                     { icon: Youtube, value: HESHAM_ESMAT_VIDEOS.length.toLocaleString('ar-EG'), label: 'فيديو' },
@@ -662,11 +665,25 @@ export default function HostProfilePage() {
             ))}
           </div>
 
+          {verifiedFollowers && (
+            <a
+              href={verifiedFollowers.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={verifiedFollowers.note}
+              className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary-600 hover:text-primary-700 dark:text-primary-400"
+            >
+              <BadgeCheck size={13} />
+              عدد المتابعين موثّق من {verifiedFollowers.sourceLabel}
+              <ExternalLink size={11} />
+            </a>
+          )}
+
           {/* Social links */}
           {host.social_links && Object.keys(host.social_links).length > 0 && (
             <div className="flex items-center gap-2 mt-4 flex-wrap">
               {Object.entries(host.social_links)
-                .filter(([, url]) => !!url)
+                .filter(([, url]) => !!url && !/\.example\.com/i.test(url as string))
                 .map(([key, url]) => {
                   const Icon = socialIcons[key] || Globe;
                   return (
@@ -1549,6 +1566,7 @@ function EpisodeRow({
       <button
         onClick={() => onPlay(ep)}
         disabled={!ep.audio_url}
+        aria-label={isCurrent && isPlaying ? `إيقاف ${ep.title}` : `تشغيل ${ep.title}`}
         className={`flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed ${
           isCurrent
             ? 'bg-primary-600 text-white'

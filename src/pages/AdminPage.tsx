@@ -7,12 +7,14 @@ import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   Download,
   Eye,
   Flame,
   Headphones,
   Layers,
+  Link2,
   Mail,
   Mic,
   RefreshCw,
@@ -44,7 +46,7 @@ import {
 import { Layout } from '@/components/layout';
 import { Badge, Button, Card, CardHeader, ProgressBar } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
-import { formatListeningTime, getLevelInfo, xpProgressInLevel } from '@/lib/gamification';
+import { formatListeningTime, formatListeningTimePrecise, getLevelInfo, xpProgressInLevel } from '@/lib/gamification';
 import {
   adminActions,
   clearAdminAccessCache,
@@ -53,9 +55,11 @@ import {
   type AdminUser,
   type ListeningSummary,
   type UserListeningReport,
+  type UserXpReport,
 } from '@/lib/admin';
+import type { MissionReviewItem, MissionReviewQueue } from '@/lib/missionReview';
 
-type Tab = 'overview' | 'users' | 'activity' | 'content' | 'tools';
+type Tab = 'overview' | 'users' | 'activity' | 'content' | 'missions' | 'tools';
 type UserFilter = 'all' | 'onboarded' | 'new' | 'active' | 'admins' | 'banned';
 type UserSort = 'xp' | 'recent' | 'joined' | 'listening';
 
@@ -154,6 +158,8 @@ export default function AdminPage() {
   const [visible, setVisible] = useState(50);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const detailInitRef = useRef<string | null>(null);
+  const refreshingRef = useRef(false);
+  const [detailSection, setDetailSection] = useState<'summary' | 'listening' | 'data' | 'actions'>('summary');
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [broadcast, setBroadcast] = useState({ title: '', body: '', link: '' });
@@ -165,6 +171,30 @@ export default function AdminPage() {
     report: UserListeningReport | null;
     loading: boolean;
   } | null>(null);
+  const [xpDetail, setXpDetail] = useState<{
+    userId: string;
+    report: UserXpReport | null;
+    loading: boolean;
+    error: string | null;
+  } | null>(null);
+  const [reviews, setReviews] = useState<MissionReviewQueue | null>(null);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewReason, setReviewReason] = useState('');
+
+  const loadReviews = useCallback(async () => {
+    setReviewsLoading(true);
+    try {
+      setReviews(await adminActions.getMissionReviewQueue());
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'تعذّر تحميل طلبات المهمات');
+    } finally {
+      setReviewsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'missions') void loadReviews();
+  }, [tab, loadReviews]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -180,6 +210,26 @@ export default function AdminPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // The detail sheet is a snapshot; keep it live while it is open so a user
+  // listening in the app sees their seconds move without closing and reopening.
+  const refreshDetail = useCallback(async () => {
+    if (!selectedId || refreshingRef.current) return;
+    refreshingRef.current = true;
+    try {
+      setData(await getAdminDashboard());
+    } catch {
+      // Keep the last good snapshot if a refresh fails.
+    } finally {
+      refreshingRef.current = false;
+    }
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const timer = window.setInterval(() => { void refreshDetail(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [selectedId, refreshDetail]);
+
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 4000);
@@ -191,6 +241,7 @@ export default function AdminPage() {
     try {
       const result = await action();
       setData(await getAdminDashboard());
+      if (tab === 'missions') await loadReviews();
       setToast(typeof result === 'string' && result ? result : 'تم تنفيذ الإجراء بنجاح');
       if (closeDetail) {
         setSelectedId(null);
@@ -213,13 +264,19 @@ export default function AdminPage() {
   );
   const reportFor = (u: AdminUser): ListeningSummary | undefined => listeningById.get(u.id);
   const lifetimeSeconds = (u: AdminUser) => reportFor(u)?.lifetimeSeconds ?? u.listeningSeconds;
+  const totalListeningSeconds = useMemo(
+    () => (data?.listeningReport ?? []).reduce((sum, r) => sum + Math.max(0, r.lifetimeSeconds), 0),
+    [data]
+  );
 
   useEffect(() => {
     if (!selected || detailInitRef.current === selected.id) return;
     detailInitRef.current = selected.id;
+    setDetailSection('summary');
     setXpDraft(String(selected.xp));
     setNotifyDraft({ title: '', body: '' });
     setListeningDetail(null);
+    setXpDetail(null);
   }, [selected]);
 
   const loadListening = async (userId: string) => {
@@ -230,6 +287,18 @@ export default function AdminPage() {
     } catch (err) {
       setListeningDetail({ userId, report: null, loading: false });
       setToast(err instanceof Error ? err.message : 'تعذّر تحميل تقرير الاستماع');
+    }
+  };
+
+  const loadXp = async (userId: string) => {
+    setXpDetail({ userId, report: null, loading: true, error: null });
+    try {
+      const report = await adminActions.getUserXpReport(userId);
+      setXpDetail({ userId, report, loading: false, error: null });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذّر تحميل دفتر النقاط';
+      setXpDetail({ userId, report: null, loading: false, error: message });
+      setToast(message);
     }
   };
 
@@ -259,10 +328,14 @@ export default function AdminPage() {
 
   const exportCsv = () => {
     const cells = (value: string | number) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const header = ['الإيميل', 'الاسم', 'المستوى', 'النقاط', 'السلسلة', 'دقائق الاستماع منذ التسجيل', 'المهام المكتملة', 'آخر نشاط', 'تاريخ التسجيل'];
+    const header = ['الإيميل', 'الاسم', 'المستوى', 'النقاط', 'السلسلة', 'الاستماع (س د ث)', 'مرات الاستماع', 'حلقات استمع إليها', 'بودكاستات استمع إليها', 'المهام المكتملة', 'آخر نشاط', 'تاريخ التسجيل'];
     const rows = filteredUsers.map((u) => [
       u.email, u.name, getLevelInfo(u.xp).level, u.xp, u.streak,
-      Math.round(lifetimeSeconds(u) / 60), u.missionsCompleted,
+      formatListeningTimePrecise(lifetimeSeconds(u)),
+      reportFor(u)?.listenEvents ?? 0,
+      reportFor(u)?.episodesListened ?? 0,
+      reportFor(u)?.podcastsListened ?? 0,
+      u.missionsCompleted,
       dateTime(u.lastActiveAt), dateOnly(u.createdAt),
     ]);
     const csv = `\uFEFF${[header, ...rows].map((row) => row.map(cells).join(',')).join('\r\n')}`;
@@ -309,6 +382,7 @@ export default function AdminPage() {
     { key: 'users', label: 'المستخدمون', icon: Users },
     { key: 'activity', label: 'النشاط', icon: Flame },
     { key: 'content', label: 'المحتوى', icon: Layers },
+    { key: 'missions', label: 'مراجعة المهمات', icon: ClipboardCheck },
     { key: 'tools', label: 'الأدمن والإشعارات', icon: ShieldCheck },
   ];
 
@@ -319,7 +393,7 @@ export default function AdminPage() {
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck size={24} className="text-primary-600" />
-            <h1 className="text-2xl font-extrabold text-neutral-900 dark:text-white">مرحباً أيها المدير</h1>
+            <h2 className="text-2xl font-extrabold text-neutral-900 dark:text-white">مرحباً أيها المدير</h2>
           </div>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
             كل بيانات الموقع في مكان واحد — آخر تحديث {dateTime(data.generatedAt)}
@@ -372,7 +446,7 @@ export default function AdminPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard icon={Users} label="إجمالي المستخدمين" value={totals.users} hint={`${nf(totals.profiles)} ملف شخصي`} />
             <StatCard icon={UserCheck} label="نشط اليوم" value={totals.activeToday} hint={`${nf(totals.activeWeek)} خلال 7 أيام`} tone="success" />
-            <StatCard icon={Headphones} label="ساعات الاستماع" value={totals.listeningHours} hint={`${nf(totals.episodesCompleted)} حلقة مكتملة`} tone="accent" />
+            <StatCard icon={Headphones} label="ساعات الاستماع" value={totals.listeningHours} hint={`الإجمالي: ${formatListeningTimePrecise(totalListeningSeconds)} · ${nf(totals.episodesCompleted)} حلقة مكتملة`} tone="accent" />
             <StatCard icon={Target} label="المهام المكتملة" value={totals.missionsCompleted} hint={`إجمالي XP: ${nf(totals.totalXp)}`} tone="warning" />
           </div>
 
@@ -544,7 +618,7 @@ export default function AdminPage() {
                         <span className="flex items-center gap-1 text-orange-500"><Flame size={14} />{nf(u.streak)}</span>
                       </td>
                       <td className="px-3 py-3 text-neutral-600 dark:text-neutral-300">
-                        <span className="font-semibold">{formatListeningTime(lifetimeSeconds(u))}</span>
+                        <span className="font-semibold">{formatListeningTimePrecise(lifetimeSeconds(u))}</span>
                       </td>
                       <td className="px-3 py-3 text-neutral-600 dark:text-neutral-300">{nf(u.missionsCompleted)}</td>
                       <td className="px-3 py-3 text-xs text-neutral-500">{dateTime(u.lastActiveAt)}</td>
@@ -554,9 +628,17 @@ export default function AdminPage() {
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); setSelectedId(u.id); }}
-                            className="inline-flex items-center gap-1 text-primary-600 text-xs font-bold hover:underline"
+                            className="inline-flex items-center gap-1 text-primary-600 text-xs font-bold hover:underline whitespace-nowrap"
                           >
                             <Eye size={15} /> تفاصيل
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); setSelectedId(u.id); void loadXp(u.id); }}
+                            className="inline-flex items-center gap-1 text-accent-600 text-xs font-bold hover:underline whitespace-nowrap"
+                            title="تفاصيل اكتساب النقاط لهذا المستخدم"
+                          >
+                            <Zap size={15} /> النقاط
                           </button>
                         </div>
                       </td>
@@ -634,7 +716,7 @@ export default function AdminPage() {
             </Card>
 
             <Card>
-              <CardHeader title="سجل النشاط" subtitle="آخر 25 حدثاً" />
+              <CardHeader title="سجل النشاط" subtitle="آخر 50 حدثاً — كل نشاط المستخدم" />
               <RecentList events={data.recentActivity} />
             </Card>
           </div>
@@ -695,6 +777,81 @@ export default function AdminPage() {
         </div>
       )}
 
+      {/* ================= Mission reviews ================= */}
+      {tab === 'missions' && (
+        <div className="space-y-6">
+          <Card className="p-4 sm:p-5">
+            <CardHeader
+              title="طلبات قبول المهمات"
+              subtitle="المهام الأسبوعية والتحديات لا تُفعّل للمستخدم إلا بعد موافقتك"
+              action={
+                <Button size="sm" variant="ghost" leftIcon={<RefreshCw size={15} />} onClick={() => void loadReviews()} disabled={reviewsLoading}>
+                  تحديث
+                </Button>
+              }
+            />
+            <div className="mb-4">
+              <input
+                value={reviewReason}
+                onChange={(e) => setReviewReason(e.target.value)}
+                placeholder="سبب الرفض (اختياري عند الرفض)"
+                className="w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-4 py-2.5 text-sm outline-none focus:border-primary-500"
+              />
+              <p className="mt-1 text-[11px] text-neutral-400">يظهر سبب الرفض للمستخدم في صفحة المهام.</p>
+            </div>
+            {reviewsLoading ? (
+              <div className="flex items-center justify-center py-10">
+                <div className="w-8 h-8 rounded-full border-4 border-primary-600 border-t-transparent animate-spin" />
+              </div>
+            ) : (reviews?.requests?.length ?? 0) === 0 ? (
+              <p className="py-8 text-center text-sm text-neutral-400">لا توجد طلبات قبول معلّقة.</p>
+            ) : (
+              <div className="space-y-2">
+                {reviews!.requests.map((item) => (
+                  <MissionReviewRow
+                    key={item.id}
+                    item={item}
+                    kind="request"
+                    busy={!!busy}
+                    onDecide={(approve) => void runAction(`request-${item.id}`, async () => {
+                      await adminActions.reviewMissionRequest(item.id, approve, reviewReason.trim());
+                      return approve ? 'تمت الموافقة على قبول المهمة' : 'تم رفض طلب القبول';
+                    })}
+                  />
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="p-4 sm:p-5">
+            <CardHeader
+              title="إثباتات بانتظار الاعتماد"
+              subtitle="التحقق التلقائي تم بالفعل — راجع الإثبات ثم صرف النقاط"
+            />
+            {(reviews?.submissions?.length ?? 0) === 0 ? (
+              <p className="py-8 text-center text-sm text-neutral-400">لا توجد إثباتات بانتظار المراجعة.</p>
+            ) : (
+              <div className="space-y-2">
+                {reviews!.submissions.map((item) => (
+                  <MissionReviewRow
+                    key={item.id}
+                    item={item}
+                    kind="submission"
+                    busy={!!busy}
+                    onDecide={(approve) => void runAction(`submit-${item.id}`, async () => {
+                      await adminActions.reviewMissionCompletion(item.id, approve, reviewReason.trim());
+                      return approve
+                        ? `تم اعتماد الإثبات وصرف ${nf(item.xpReward)} نقطة`
+                        : 'تم رفض الإثبات وأُتيح للمستخدم إعادة الإرسال';
+                    })}
+                  />
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
       {/* ================= Tools ================= */}
       {tab === 'tools' && (
         <div className="space-y-6">
@@ -741,7 +898,7 @@ export default function AdminPage() {
                 <div key={a.email} className="flex flex-wrap items-center gap-3 rounded-xl border border-neutral-100 dark:border-neutral-800 p-3">
                   <ShieldCheck size={18} className={a.active ? 'text-primary-600' : 'text-neutral-400'} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-neutral-900 dark:text-white" dir="ltr">{a.email}</p>
+                    <p className="truncate text-sm font-bold text-neutral-900 dark:text-white" dir="ltr">{a.email}</p>
                     <p className="text-[11px] text-neutral-400">{a.label} · أضيف {dateOnly(a.createdAt)}</p>
                   </div>
                   <Badge variant={a.active ? 'success' : 'neutral'} size="sm">{a.active ? 'نشط' : 'موقوف'}</Badge>
@@ -786,7 +943,7 @@ export default function AdminPage() {
               <p className="flex items-start gap-2"><CheckCircle2 size={17} className="text-success-500 mt-0.5 flex-shrink-0" /> الصلاحية مرتبطة بالإيميل الموجود في حساب Supabase، مش بأي بيانات قابلة للتعديل من التطبيق.</p>
               <p className="flex items-start gap-2"><CheckCircle2 size={17} className="text-success-500 mt-0.5 flex-shrink-0" /> كل إجراءات الأدمن بتتحقق من الصلاحية على السيرفر قبل التنفيذ.</p>
               <p className="flex items-start gap-2"><CheckCircle2 size={17} className="text-success-500 mt-0.5 flex-shrink-0" /> غير كلمة مرور الأدمن من Supabase Auth، ويفضّل تفعيل Email Confirmation.</p>
-              <p className="flex items-start gap-2"><ShieldCheck size={17} className="text-primary-500 mt-0.5 flex-shrink-0" /> الحساب الحالي: <span dir="ltr" className="font-semibold">{user?.email}</span></p>
+              <p className="flex items-start gap-2"><ShieldCheck size={17} className="text-primary-500 mt-0.5 flex-shrink-0" /> الحساب الحالي: <span dir="ltr" className="font-semibold break-all">{user?.email}</span></p>
             </div>
           </Card>
         </div>
@@ -805,19 +962,27 @@ export default function AdminPage() {
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sticky header: identity + badges + close */}
-            <div className="flex flex-shrink-0 items-start gap-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-4 py-4 sm:px-6">
-              <div className="w-12 h-12 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 flex items-center justify-center font-extrabold overflow-hidden flex-shrink-0">
+            <div className="flex flex-shrink-0 items-start gap-2.5 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-3 sm:gap-3 sm:px-6 sm:py-4">
+              <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 flex items-center justify-center font-extrabold overflow-hidden flex-shrink-0 sm:w-12 sm:h-12">
                 {selected.avatar ? <img src={selected.avatar} alt="" className="w-full h-full object-cover" /> : selected.name.charAt(0)}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-extrabold text-neutral-900 dark:text-white">{selected.name}</h2>
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h2 className="truncate text-base font-extrabold text-neutral-900 dark:text-white sm:text-lg">{selected.name}</h2>
                   {selected.isAdmin && <Badge variant="accent" size="sm">أدمن</Badge>}
                   {selected.banned && <Badge variant="error" size="sm">محظور</Badge>}
                   {!selected.emailConfirmed && <Badge variant="warning" size="sm">إيميل غير مؤكد</Badge>}
                 </div>
-                <p className="text-xs text-neutral-400 mt-0.5 truncate" dir="ltr">{selected.email}</p>
+                <p className="text-[11px] text-neutral-400 mt-0.5 truncate sm:text-xs" dir="ltr">{selected.email}</p>
               </div>
+              <button
+                onClick={() => void refreshDetail()}
+                aria-label="تحديث بيانات المستخدم"
+                title="تحديث بيانات المستخدم"
+                className={`p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 flex-shrink-0 ${refreshingRef.current ? 'opacity-50' : ''}`}
+              >
+                <RefreshCw size={18} />
+              </button>
               <button
                 onClick={() => { setSelectedId(null); detailInitRef.current = null; }}
                 aria-label="إغلاق التفاصيل"
@@ -827,9 +992,32 @@ export default function AdminPage() {
               </button>
             </div>
 
+            {/* Mobile section tabs — the detail sheet is too long to scroll on a phone */}
+            <div className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950/40 px-3 py-2 lg:hidden">
+              {([
+                ['summary', 'الملخص'],
+                ['listening', 'الاستماع'],
+                ['data', 'البيانات'],
+                ['actions', 'الإجراءات'],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => setDetailSection(key)}
+                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                    detailSection === key
+                      ? 'bg-primary-600 text-white'
+                      : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-800'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             {/* Scrollable body */}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6 space-y-5">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5 space-y-5">
               {/* Progress */}
+              <div className={detailSection === 'summary' ? '' : 'hidden lg:block'}>
               <Card className="p-4 sm:p-5">
                 <CardHeader
                   title={`المستوى ${getLevelInfo(selected.xp).level} — ${getLevelInfo(selected.xp).title}`}
@@ -839,19 +1027,36 @@ export default function AdminPage() {
                 <p className="text-xs text-neutral-400 mt-2">
                   {nf(xpProgressInLevel(selected.xp).current)} / {nf(xpProgressInLevel(selected.xp).needed)} نقطة للمستوى التالي
                 </p>
+                <div className="mt-3">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<Zap size={15} />}
+                    onClick={() => void loadXp(selected.id)}
+                  >
+                    {xpDetail?.userId === selected.id && xpDetail.loading ? 'جارٍ تحميل الدفتر...' : 'من أين جاءت هذه النقاط؟'}
+                  </Button>
+                </div>
               </Card>
+              </div>
 
               {/* Lifetime listening report */}
+              <div className={detailSection === 'listening' ? '' : 'hidden lg:block'}>
               <Card className="p-4 sm:p-5">
                 <CardHeader
                   title="إجمالي الاستماع منذ التسجيل"
                   subtitle="كل ما استمع إليه المستخدم منذ أول دخول للتطبيق — ليس استماع اليوم فقط"
                 />
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <InfoTile label="الإجمالي" value={formatListeningTime(lifetimeSeconds(selected))} icon={Headphones} />
+                  <InfoTile label="الإجمالي (س د ث)" value={formatListeningTimePrecise(lifetimeSeconds(selected))} icon={Headphones} />
                   <InfoTile label="أول استماع" value={dateOnly(reportFor(selected)?.firstListenAt ?? null)} icon={CalendarDays} />
                   <InfoTile label="آخر استماع" value={dateOnly(reportFor(selected)?.lastListenAt ?? null)} icon={Clock} />
                   <InfoTile label="أيام الاستماع" value={reportFor(selected)?.activeDays ?? 0} icon={ActivityIcon} />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
+                  <InfoTile label="مرات الاستماع" value={reportFor(selected)?.listenEvents ?? 0} icon={ActivityIcon} />
+                  <InfoTile label="حلقات استمع إليها" value={reportFor(selected)?.episodesListened ?? 0} icon={Mic} />
+                  <InfoTile label="بودكاستات استمع إليها" value={reportFor(selected)?.podcastsListened ?? 0} icon={Headphones} />
                 </div>
                 {(reportFor(selected)?.byCategory?.length ?? 0) > 0 && (
                   <div className="mt-3 space-y-2">
@@ -859,7 +1064,7 @@ export default function AdminPage() {
                     {reportFor(selected)?.byCategory.map((c) => (
                       <div key={c.category} className="flex items-center justify-between gap-3 text-xs">
                         <span className="font-semibold text-neutral-700 dark:text-neutral-300 truncate">{c.category}</span>
-                        <span className="text-neutral-500 whitespace-nowrap">{formatListeningTime(c.seconds)}</span>
+                        <span className="text-neutral-500 whitespace-nowrap">{formatListeningTimePrecise(c.seconds)}</span>
                       </div>
                     ))}
                   </div>
@@ -900,8 +1105,10 @@ export default function AdminPage() {
                   </div>
                 )}
               </Card>
+              </div>
 
               {/* Full data grid */}
+              <div className={detailSection === 'data' ? '' : 'hidden lg:block'}>
               <section>
                 <h3 className="font-bold text-neutral-900 dark:text-white mb-3">كل بيانات المستخدم</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
@@ -914,7 +1121,7 @@ export default function AdminPage() {
                   <InfoTile label="وقت التذكير" value={selected.reminderTime} icon={Bell} />
                   <InfoTile label="سلسلة حالية" value={selected.streak} icon={Flame} />
                   <InfoTile label="أطول سلسلة" value={selected.longestStreak} icon={Trophy} />
-                  <InfoTile label="وقت الاستماع (منذ التسجيل)" value={formatListeningTime(lifetimeSeconds(selected))} icon={Headphones} />
+                  <InfoTile label="وقت الاستماع (س د ث)" value={formatListeningTimePrecise(lifetimeSeconds(selected))} icon={Headphones} />
                   <InfoTile label="حلقات بدأها" value={selected.episodesStarted} icon={Mic} />
                   <InfoTile label="حلقات مكتملة" value={selected.episodesCompleted} icon={CheckCircle2} />
                   <InfoTile label="مهام مكتملة" value={selected.missionsCompleted} icon={Target} />
@@ -938,8 +1145,10 @@ export default function AdminPage() {
                   </div>
                 )}
               </section>
+              </div>
 
               {/* Actions */}
+              <div className={detailSection === 'actions' ? '' : 'hidden lg:block'}>
               <section className="border-t border-neutral-200 dark:border-neutral-800 pt-5 space-y-4">
                 <h3 className="font-bold text-neutral-900 dark:text-white">إجراءات إدارية</h3>
                 <div className="grid gap-3 lg:grid-cols-3">
@@ -1031,16 +1240,18 @@ export default function AdminPage() {
                   </div>
                 </div>
               </section>
+              </div>
             </div>
 
             {/* Sticky footer */}
-            <div className="flex flex-shrink-0 items-center justify-between gap-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950/40 px-4 py-3 sm:px-6">
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            <div className="flex flex-shrink-0 items-center justify-between gap-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950/40 px-3 py-2.5 sm:px-6 sm:py-3">
+              <p className="hidden truncate text-xs text-neutral-500 dark:text-neutral-400 sm:block">
                 بيانات المستخدم محدّثة حتى {dateTime(data.generatedAt)}
               </p>
               <Button
                 size="sm"
                 variant="outline"
+                className="w-full sm:w-auto"
                 onClick={() => { setSelectedId(null); detailInitRef.current = null; }}
               >
                 إغلاق
@@ -1049,18 +1260,210 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+
+      {xpDetail && (
+        <XpProvenanceModal
+          state={xpDetail}
+          userName={users.find((u) => u.id === xpDetail.userId)?.name ?? 'المستخدم'}
+          onClose={() => setXpDetail(null)}
+          onReload={() => void loadXp(xpDetail.userId)}
+        />
+      )}
     </Layout>
   );
 }
 
-function RecentList({ events }: { events: { type: string; label: string; item: string; name: string; email: string; at: string }[] }) {
+function XpProvenanceModal({
+  state,
+  userName,
+  onClose,
+  onReload,
+}: {
+  state: { userId: string; report: UserXpReport | null; loading: boolean; error: string | null };
+  userName: string;
+  onClose: () => void;
+  onReload: () => void;
+}) {
+  const report = state.report;
+  const groups = useMemo(() => {
+    const map = new Map<string, { type: string; label: string; points: number; count: number }>();
+    report?.entries.forEach((entry) => {
+      const current = map.get(entry.sourceType) ?? {
+        type: entry.sourceType,
+        label: entry.sourceLabel || 'أخرى',
+        points: 0,
+        count: 0,
+      };
+      current.points += entry.amount;
+      current.count += 1;
+      map.set(entry.sourceType, current);
+    });
+    return [...map.values()].sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
+  }, [report]);
+
+  const sourceIcon = (type: string): LucideIcon => ({
+    mission: Target,
+    learning_step: BookOpen,
+    wheel: Award,
+    listening_hour: Headphones,
+    admin_adjustment: ShieldCheck,
+    legacy_balance: Clock,
+  }[type] ?? ActivityIcon);
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="تفاصيل اكتساب النقاط"
+    >
+      <div
+        className="flex w-full max-w-3xl max-h-[100dvh] sm:max-h-[92dvh] flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl bg-white dark:bg-neutral-900 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex flex-shrink-0 items-start gap-2.5 border-b border-neutral-200 dark:border-neutral-800 px-3 py-3 sm:px-6 sm:py-4">
+          <div className="w-9 h-9 rounded-xl bg-accent-100 text-accent-600 dark:bg-accent-900/40 dark:text-accent-300 flex items-center justify-center flex-shrink-0">
+            <Zap size={19} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-extrabold text-neutral-900 dark:text-white sm:text-lg">
+              من أين اكتسب {userName} نقاطه؟
+            </h2>
+            <p className="text-[11px] text-neutral-400 mt-0.5">سجل كل عملية اكتساب أو تعديل للنقاط</p>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="إغلاق دفتر النقاط"
+            className="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 flex-shrink-0"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5 space-y-5">
+          {state.loading && (
+            <div className="flex items-center justify-center py-14">
+              <div className="w-9 h-9 rounded-full border-4 border-accent-500 border-t-transparent animate-spin" />
+            </div>
+          )}
+
+          {!state.loading && state.error && (
+            <Card className="text-center py-10">
+              <XCircle size={34} className="mx-auto text-error-500 mb-2" />
+              <p className="text-sm font-bold text-neutral-900 dark:text-white mb-1">تعذّر تحميل الدفتر</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 break-words">{state.error}</p>
+              <p className="text-[11px] text-neutral-400 mt-3">
+                لو ظهر «Could not find the function»، شغّل ملف RUN_THIS_IN_SUPABASE__XP_LEDGER.sql في Supabase SQL Editor.
+              </p>
+            </Card>
+          )}
+
+          {!state.loading && report && (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <InfoTile label="الرصيد الحالي" value={report.totalXp} icon={Zap} />
+                <InfoTile label="مجموع الدفتر" value={report.ledgerTotal} icon={ClipboardCheck} />
+                <InfoTile label="عدد العمليات" value={report.entries.length} icon={ActivityIcon} />
+                <InfoTile label="الفرق" value={report.difference} icon={ShieldCheck} />
+              </div>
+
+              {report.difference !== 0 && (
+                <div className="rounded-xl border border-warning-200 dark:border-warning-900/50 bg-warning-50 dark:bg-warning-900/10 px-3 py-2.5 text-xs text-warning-800 dark:text-warning-200">
+                  يوجد فرق بين الرصيد الظاهر ومجموع الدفتر. راجع تعديلات الأدمن أو أعد تشغيل ميجريشن الدفتر.
+                </div>
+              )}
+
+              <section>
+                <h3 className="font-bold text-neutral-900 dark:text-white mb-2 text-sm">ملخص حسب المصدر</h3>
+                {groups.length === 0 ? (
+                  <p className="text-sm text-neutral-400">لا توجد عمليات مسجّلة بعد.</p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {groups.map((group) => {
+                      const Icon = sourceIcon(group.type);
+                      return (
+                        <div key={group.type} className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Icon size={15} className="text-primary-600 flex-shrink-0" />
+                            <span className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300 truncate">{group.label}</span>
+                          </div>
+                          <p className="text-lg font-extrabold text-neutral-900 dark:text-white mt-2">{nf(group.points)}</p>
+                          <p className="text-[10px] text-neutral-400">{nf(group.count)} عملية</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <section>
+                <h3 className="font-bold text-neutral-900 dark:text-white mb-2 text-sm">كل عمليات اكتساب النقاط</h3>
+                {report.entries.length === 0 ? (
+                  <p className="text-sm text-neutral-400">لا توجد نقاط مسجّلة لهذا المستخدم.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {report.entries.map((entry) => {
+                      const Icon = sourceIcon(entry.sourceType);
+                      return (
+                        <div
+                          key={entry.id}
+                          className="flex items-start gap-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-800/40 p-3 min-w-0"
+                        >
+                          <div className="w-8 h-8 rounded-lg bg-white dark:bg-neutral-900 text-primary-600 flex items-center justify-center flex-shrink-0">
+                            <Icon size={16} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <p className="text-sm font-bold text-neutral-900 dark:text-white break-words">{entry.title}</p>
+                              <Badge size="sm" variant="neutral">{entry.sourceLabel}</Badge>
+                            </div>
+                            {entry.details && (
+                              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 break-words">{entry.details}</p>
+                            )}
+                            <p className="text-[10px] text-neutral-400 mt-1">{dateTime(entry.createdAt)}</p>
+                          </div>
+                          <p className={`text-sm font-extrabold whitespace-nowrap flex-shrink-0 ${
+                            entry.amount >= 0 ? 'text-success-600' : 'text-error-600'
+                          }`}>
+                            {entry.amount > 0 ? '+' : ''}{nf(entry.amount)}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+
+        <div className="flex flex-shrink-0 items-center justify-between gap-2 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950/40 px-3 py-2.5 sm:px-6 sm:py-3">
+          <Button size="sm" variant="ghost" leftIcon={<RefreshCw size={15} />} onClick={onReload} disabled={state.loading}>
+            إعادة التحميل
+          </Button>
+          <Button size="sm" variant="outline" onClick={onClose}>إغلاق</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RecentList({ events }: { events: { type: string; label: string; item: string; name: string; email: string; at: string; amount?: number }[] }) {
   if (events.length === 0) {
     return <p className="text-sm text-neutral-400 py-4 text-center">لا توجد نشاطات بعد.</p>;
   }
   return (
     <div className="space-y-2">
       {events.map((event, i) => {
-        const Icon = event.type === 'mission' ? Target : event.type === 'listen' ? Headphones : event.type === 'favorite' ? BookOpen : event.type === 'signup' ? UserPlus : BookOpen;
+        const icons: Record<string, LucideIcon> = {
+          listen: Headphones, mission: Target, favorite: BookOpen,
+          episode_favorite: BookOpen, bookmark: BookOpen, note: BookOpen,
+          journal: ClipboardCheck, wheel: ActivityIcon, follow: UserCheck,
+          assessment: ActivityIcon, path: Layers, path_step: CheckCircle2,
+          achievement: Award, signup: UserPlus,
+        };
+        const Icon = icons[event.type] || ActivityIcon;
         return (
           <div key={`${event.at}-${i}`} className="flex items-center gap-3 rounded-lg bg-neutral-50 dark:bg-neutral-800/40 p-2.5">
             <div className="w-8 h-8 rounded-lg bg-primary-100 dark:bg-primary-900/40 text-primary-600 flex items-center justify-center flex-shrink-0">
@@ -1070,12 +1473,79 @@ function RecentList({ events }: { events: { type: string; label: string; item: s
               <p className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">
                 {event.name} <span className="font-normal text-neutral-400">— {event.label}</span>
               </p>
-              <p className="text-[11px] text-neutral-400 truncate">{event.item}</p>
+              <p className="text-[11px] text-neutral-400 truncate">
+                {event.item}
+                {event.type === 'listen' && event.amount ? ` · ${formatListeningTime(event.amount)}` : ''}
+              </p>
             </div>
-            <span className="text-[10px] text-neutral-400 whitespace-nowrap">{dateTime(event.at)}</span>
+            <span className="hidden text-[10px] text-neutral-400 sm:inline">{dateTime(event.at)}</span>
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function MissionReviewRow({
+  item,
+  kind,
+  busy,
+  onDecide,
+}: {
+  item: MissionReviewItem;
+  kind: 'request' | 'submission';
+  busy: boolean;
+  onDecide: (approve: boolean) => void;
+}) {
+  const when = kind === 'request' ? item.createdAt : item.submittedAt;
+  return (
+    <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 min-w-0">
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="text-sm font-bold text-neutral-900 dark:text-white truncate">{item.title}</p>
+            <Badge size="sm" variant={item.difficulty === 'hard' ? 'error' : item.difficulty === 'medium' ? 'warning' : 'success'}>
+              {item.difficulty === 'hard' ? 'صعب' : item.difficulty === 'medium' ? 'متوسط' : 'سهل'}
+            </Badge>
+            {!!item.minLevel && item.minLevel > 1 && <Badge size="sm" variant="neutral">المستوى {item.minLevel}+</Badge>}
+          </div>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">
+            {item.userName || 'مستخدم'} · <span dir="ltr">{item.userEmail}</span>
+          </p>
+          <p className="text-[11px] text-neutral-400 mt-0.5">
+            {item.type === 'weekly' ? 'أسبوعية' : item.type === 'challenge' ? 'تحدي' : 'يومية'} · {item.xpReward} نقطة · {dateTime(when ?? null)}
+          </p>
+        </div>
+        <div className="flex gap-2 flex-shrink-0">
+          <Button size="sm" variant="primary" disabled={busy} onClick={() => onDecide(true)}>
+            <CheckCircle2 size={15} />
+            {kind === 'request' ? 'موافقة' : 'اعتماد'}
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => onDecide(false)}>
+            رفض
+          </Button>
+        </div>
+      </div>
+      {kind === 'submission' && (
+        <div className="mt-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/50 p-2.5 text-xs text-neutral-600 dark:text-neutral-300 whitespace-pre-wrap break-words">
+          {item.proofNote || 'بدون نص إثبات'}
+          {item.proofUrl && (
+            <a
+              href={item.proofUrl}
+              target="_blank"
+              rel="noreferrer"
+              dir="ltr"
+              className="mt-1 flex items-center gap-1 text-primary-600 dark:text-primary-400 hover:underline break-all"
+            >
+              <Link2 size={12} className="flex-shrink-0" />
+              {item.proofUrl}
+            </a>
+          )}
+        </div>
+      )}
+      {kind === 'request' && item.reason && (
+        <p className="mt-2 text-[11px] text-neutral-400">ملاحظة: {item.reason}</p>
+      )}
     </div>
   );
 }

@@ -17,6 +17,27 @@ interface PathSummary {
   enrolled: boolean;
 }
 
+interface PathRow {
+  id: string;
+  title: string;
+  cover_emoji: string | null;
+  duration_weeks: number | null;
+  difficulty: string | null;
+}
+
+interface StepRow {
+  id: string;
+  path_id: string;
+}
+
+interface EnrollmentRow {
+  path_id: string;
+}
+
+interface StepProgressRow {
+  step_id: string;
+}
+
 export function UserPathsCard({ limit = 3 }: { limit?: number }) {
   const { user } = useAuth();
   const [paths, setPaths] = useState<PathSummary[]>([]);
@@ -33,16 +54,18 @@ export function UserPathsCard({ limit = 3 }: { limit?: number }) {
         supabase.from('user_path_step_progress').select('step_id').eq('user_id', user.id),
       ]);
 
-      const enrolledIds = new Set((enrollRows.data || []).map((r: any) => r.path_id));
-      const doneIds = new Set((doneRows.data || []).map((r: any) => r.step_id));
+      const enrolledIds = new Set((enrollRows.data || [] as EnrollmentRow[]).map((r) => r.path_id));
+      const doneIds = new Set((doneRows.data || [] as StepProgressRow[]).map((r) => r.step_id));
       const stepsByPath = new Map<string, string[]>();
-      for (const step of (stepRows.data || []) as any[]) {
+      for (const step of (stepRows.data || []) as StepRow[]) {
         const list = stepsByPath.get(step.path_id) || [];
         list.push(step.id);
         stepsByPath.set(step.path_id, list);
       }
 
-      const result: PathSummary[] = ((pathRows.data || []) as any[]).map((p) => {
+      const result: PathSummary[] = ((pathRows.data || []) as PathRow[])
+        .filter((p) => (stepsByPath.get(p.id) || []).length > 0)
+        .map((p) => {
         const stepIds = stepsByPath.get(p.id) || [];
         return {
           id: p.id,

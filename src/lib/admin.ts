@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import type { MissionReviewQueue } from '@/lib/missionReview';
 
 export interface AdminTotals {
   users: number;
@@ -71,6 +72,10 @@ export interface ListeningSummary {
   lifetimeSeconds: number;
   historySeconds: number;
   statsSeconds: number;
+  /** Exact counters from the authoritative listening ledger. */
+  listenEvents: number;
+  episodesListened: number;
+  podcastsListened: number;
   firstListenAt: string | null;
   lastListenAt: string | null;
   episodesStarted: number;
@@ -94,6 +99,28 @@ export interface ListeningEpisode {
 export interface UserListeningReport {
   summary: ListeningSummary;
   episodes: ListeningEpisode[];
+}
+
+/** One line from the admin-only XP provenance ledger. */
+export interface XpLedgerEntry {
+  id: string;
+  sourceType: string;
+  sourceLabel: string;
+  title: string;
+  details: string;
+  amount: number;
+  createdAt: string;
+  sourceId: string | null;
+  sourceRef: string | null;
+}
+
+export interface UserXpReport {
+  userId: string;
+  totalXp: number;
+  ledgerTotal: number;
+  difference: number;
+  entries: XpLedgerEntry[];
+  generatedAt: string;
 }
 
 export interface ActivityDay {
@@ -170,20 +197,29 @@ async function callRpc<T>(name: string, args?: Record<string, unknown>): Promise
   return data as T;
 }
 
-// Remember once if the new RPC is not deployed so we don't spam 404s on every load.
-let listeningRpcAvailable: boolean | null = null;
+// Remember once which dashboard RPC is deployed so we don't spam 404s.
+let dashboardRpc: 'pro' | 'listening' | 'base' | null = null;
 
 export async function getAdminDashboard(): Promise<AdminDashboard> {
-  if (listeningRpcAvailable !== false) {
+  if (dashboardRpc === null || dashboardRpc === 'pro') {
+    try {
+      const result = await callRpc<AdminDashboard>('admin_get_dashboard_pro');
+      dashboardRpc = 'pro';
+      return result;
+    } catch {
+      // Fall back if the activity-feed migration has not been deployed.
+    }
+  }
+  if (dashboardRpc === null || dashboardRpc === 'listening') {
     try {
       const result = await callRpc<AdminDashboard>('admin_get_dashboard_with_listening');
-      listeningRpcAvailable = true;
+      dashboardRpc = 'listening';
       return result;
     } catch {
       // The app still works if the lifetime-listening migration has not been run.
-      listeningRpcAvailable = false;
     }
   }
+  dashboardRpc = 'base';
   return callRpc<AdminDashboard>('admin_get_dashboard');
 }
 
@@ -196,6 +232,18 @@ async function checkAdminAccess() {
 export const adminActions = {
   getUserListening: (userId: string) =>
     callRpc<UserListeningReport>('admin_get_user_listening', { p_user_id: userId }),
+  getUserXpReport: (userId: string) =>
+    callRpc<UserXpReport>('admin_get_user_xp_report', { p_user_id: userId }),
+  getMissionReviewQueue: () =>
+    callRpc<MissionReviewQueue>('admin_list_mission_reviews', {}),
+  reviewMissionRequest: (id: string, approve: boolean, reason: string) =>
+    callRpc<{ success: boolean }>('admin_review_mission_request', {
+      p_user_mission_id: id, p_approve: approve, p_reason: reason || null,
+    }),
+  reviewMissionCompletion: (id: string, approve: boolean, reason: string) =>
+    callRpc<{ success: boolean; xp: number }>('admin_review_mission_completion', {
+      p_user_mission_id: id, p_approve: approve, p_reason: reason || null,
+    }),
   sendNotification: (userId: string, title: string, body: string, link?: string) =>
     callRpc<{ success: boolean }>('admin_send_notification', {
       p_user_id: userId,

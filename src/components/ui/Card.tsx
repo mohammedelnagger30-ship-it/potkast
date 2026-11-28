@@ -20,20 +20,22 @@ export function CardHeader({
   title,
   subtitle,
   action,
+  as: Heading = 'h2',
 }: {
   title: string;
   subtitle?: string;
   action?: ReactNode;
+  as?: 'h2' | 'h3' | 'h4';
 }) {
   return (
-    <div className="flex items-start justify-between mb-4">
-      <div>
-        <h3 className="text-lg font-bold text-neutral-900 dark:text-neutral-100">{title}</h3>
+    <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
+      <div className="min-w-0 flex-1">
+        <Heading className="text-lg font-bold text-neutral-900 dark:text-neutral-100 break-words">{title}</Heading>
         {subtitle && (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{subtitle}</p>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5 break-words">{subtitle}</p>
         )}
       </div>
-      {action}
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }

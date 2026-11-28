@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # The bundled web assets committed with the tag must already be current.
+      - run: npm run release:check
+
+      - run: npm run build
+      - run: npx cap copy android
+
+      # Re-check that the copied assets are byte-for-byte the bundle just built.
+      - run: npm run release:check
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - run: chmod +x android/gradlew
+
+      - name: Write signing keystore from secret
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "RELEASE_KEYSTORE_BASE64 secret is not configured" >&2
+            exit 1
+          fi
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sada-release.jks"
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          RELEASE_STORE_FILE: ${{ runner.temp }}/sada-release.jks
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Compute SHA-256
+        id: apk
+        working-directory: android
+        run: |
+          APK=$(find "$PWD/app/build/outputs/apk/release" -maxdepth 1 -name '*.apk' -type f | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "No release APK was produced" >&2
+            exit 1
+          fi
+          sha256sum "$APK" > "$APK.sha256"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "sha256_file=$APK.sha256" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(cut -d' ' -f1 "$APK.sha256")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK and digest to the GitHub release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            SHA-256: `${{ steps.apk.outputs.sha256 }}`
+          files: |
+            ${{ steps.apk.outputs.apk }}
+            ${{ steps.apk.outputs.sha256_file }}

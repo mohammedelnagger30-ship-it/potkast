@@ -23,7 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import { DownloadButton } from '@/components/DownloadButton';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { supabase } from '@/lib/supabase';
-import { formatTime, formatDuration, type Episode, type Podcast } from '@/types/podcast';
+import { formatTime, formatDuration, type Episode } from '@/types/podcast';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 2];
@@ -98,7 +98,7 @@ export default function PlayerPage() {
         <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">
           <Headphones size={36} />
         </div>
-        <h1 className="text-lg font-extrabold text-neutral-900 dark:text-white">مفيش حلقات شغالة دلوقتي</h1>
+        <h2 className="text-lg font-extrabold text-neutral-900 dark:text-white">مفيش حلقات شغالة دلوقتي</h2>
         <p className="max-w-xs text-sm text-neutral-500 dark:text-neutral-400">
           اختار حلقة من أي بودكاست وهيظهر المشغل هنا، وهينتقل تلقائياً للحلقة اللي بعدها لما تخلص.
         </p>
@@ -138,7 +138,7 @@ export default function PlayerPage() {
               <span className={`h-1.5 w-1.5 rounded-full bg-primary-500 ${isPlaying ? 'animate-pulse' : ''}`} />
               {isPlaying ? 'قيد التشغيل' : 'المشغل الصوتي'}
             </p>
-            <h1 className="mt-0.5 text-sm font-extrabold text-neutral-900 dark:text-white">المشغل الصوتي</h1>
+            <h2 className="mt-0.5 text-sm font-extrabold text-neutral-900 dark:text-white">المشغل الصوتي</h2>
           </div>
           <a
             href="#up-next"

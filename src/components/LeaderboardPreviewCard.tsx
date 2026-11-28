@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Crown, Medal, Trophy, Zap } from 'lucide-react';
+import { Card } from '@/components/ui';
+import { loadLeaderboard, type LeaderboardPayload } from '@/lib/leaderboard';
+import { useAuth } from '@/context/AuthContext';
+
+function MiniRank({ rank }: { rank: number }) {
+  if (rank === 1) return <Crown size={16} className="text-yellow-500" aria-label="المركز الأول" />;
+  if (rank === 2) return <Medal size={16} className="text-slate-400" aria-label="المركز الثاني" />;
+  if (rank === 3) return <Medal size={16} className="text-orange-600" aria-label="المركز الثالث" />;
+  return <span className="text-xs font-extrabold text-neutral-400">{rank}</span>;
+}
+
+export function LeaderboardPreviewCard() {
+  const { user } = useAuth();
+  const [board, setBoard] = useState<LeaderboardPayload | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    loadLeaderboard('alltime')
+      .then((data) => { if (alive) setBoard(data); })
+      .catch(() => { if (alive) setBoard(null); });
+    return () => { alive = false; };
+  }, [user]);
+
+  const top = board?.entries.slice(0, 3) || [];
+  const me = board?.me;
+
+  return (
+    <Card className="mb-6 overflow-hidden border-yellow-200 bg-gradient-to-br from-yellow-50 to-orange-50 dark:border-yellow-900/40 dark:from-yellow-950/30 dark:to-orange-950/30">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-yellow-400 to-orange-500 text-white flex items-center justify-center flex-shrink-0">
+            <Trophy size={22} />
+          </div>
+          <div>
+            <h3 className="font-extrabold text-neutral-900 dark:text-white">لوحة المتصدّرين</h3>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              {board ? `${board.participants.toLocaleString('ar-EG')} مشارك يتنافسون على الصدارة` : 'تابع ترتيبك بين المتصدّرين'}
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/leaderboard"
+          className="flex items-center gap-1 rounded-xl bg-white/80 dark:bg-neutral-800/70 px-3 py-2 text-xs font-bold text-primary-700 dark:text-primary-300 hover:bg-white dark:hover:bg-neutral-800 transition-all"
+        >
+          اللوحة كاملة <ArrowLeft size={14} />
+        </Link>
+      </div>
+
+      {top.length > 0 ? (
+        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          {top.map((entry) => (
+            <div
+              key={entry.user_id}
+              className={`flex items-center gap-2 rounded-xl bg-white/80 dark:bg-neutral-900/60 px-3 py-2 ${
+                entry.is_me ? 'ring-1 ring-primary-400' : ''
+              }`}
+            >
+              <MiniRank rank={entry.rank} />
+              {entry.avatar ? (
+                <img src={entry.avatar} alt="" className="w-7 h-7 rounded-full object-cover" />
+              ) : (
+                <span className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 flex items-center justify-center text-xs font-extrabold">
+                  {entry.name.charAt(0)}
+                </span>
+              )}
+              <span className="min-w-0 flex-1 truncate text-xs font-bold text-neutral-800 dark:text-neutral-100">
+                {entry.name}{entry.is_me && ' (أنت)'}
+              </span>
+              <span className="flex items-center gap-0.5 text-[11px] font-extrabold text-accent-600">
+                <Zap size={10} /> {entry.score.toLocaleString('ar-EG')}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-4 text-sm text-neutral-500">جارٍ تجهيز الترتيب...</p>
+      )}
+
+      {me && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-primary-600 px-3 py-2.5 text-white">
+          <span className="text-xs font-bold">ترتيبك الحالي</span>
+          <span className="flex items-center gap-2 text-sm font-extrabold">
+            المركز #{me.rank.toLocaleString('ar-EG')}
+            <span className="flex items-center gap-0.5 text-yellow-200">
+              <Zap size={12} /> {me.score.toLocaleString('ar-EG')}
+            </span>
+          </span>
+        </div>
+      )}
+    </Card>
+  );
+}

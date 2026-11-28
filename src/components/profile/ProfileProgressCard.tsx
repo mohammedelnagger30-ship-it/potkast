@@ -44,7 +44,7 @@ export function ProfileProgressCard({ limitHosts = 5 }: { limitHosts?: number })
         </p>
         <p>
           <span className="block font-extrabold text-neutral-800 dark:text-white">{formatDuration(progress.listenedSeconds)}</span>
-          زمن استماع
+          مدة التقدّم
         </p>
       </div>
 

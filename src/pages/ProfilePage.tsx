@@ -14,6 +14,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { useUpdate } from '@/context/UpdateContext';
 import { supabase } from '@/lib/supabase';
+import { localDateKeyFromIso } from '@/lib/appDate';
 import { achievementDefs } from '@/lib/gamification';
 
 const quickLinks = [
@@ -49,7 +50,7 @@ export default function ProfilePage() {
     const dates = [...new Set(
       (completed || [])
         .filter((c) => c.completed_at)
-        .map((c) => new Date(c.completed_at!).toISOString().split('T')[0]),
+        .map((c) => localDateKeyFromIso(c.completed_at!)),
     )];
     setActiveDays(dates.length);
 

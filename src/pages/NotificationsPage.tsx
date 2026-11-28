@@ -34,6 +34,20 @@ const typeLabels: Record<string, string> = Object.fromEntries(
   NOTIFICATION_TYPE_OPTIONS.map((option) => [option.key, option.label]),
 );
 
+const destinationLabels: Record<string, string> = {
+  '/': 'الرئيسية',
+  '/missions': 'المهام',
+  '/achievements': 'الإنجازات',
+  '/podcasts': 'البودكاست',
+  '/updates': 'التحديثات',
+  '/notifications': 'الإشعارات',
+};
+
+function destinationLabel(link: string): string {
+  if (link.startsWith('/podcasts/')) return 'الحلقة';
+  return destinationLabels[link] || 'التطبيق';
+}
+
 function formatRelativeTime(dateString: string): string {
   const date = new Date(dateString);
   const now = new Date();
@@ -302,7 +316,7 @@ export default function NotificationsPage() {
                         onClick={() => { if (!n.read) void markAsRead(n.id); }}
                         className="text-[11px] font-bold text-primary-600 dark:text-primary-400 hover:underline"
                       >
-                        افتح الإشعار ←
+                        افتح {destinationLabel(n.link)} ←
                       </Link>
                     )}
                   </div>

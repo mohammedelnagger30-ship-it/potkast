@@ -37,6 +37,8 @@ export const AHMED_ARABI_HOST: Host = {
   category_id: AHMED_ARABI_CATEGORY_ID,
   is_verified: true,
   followers_count: 179000,
+  followers_source_url: AHMED_ARABI_SOURCE_URL,
+  followers_source_label: 'قناته الرسمية على تليجرام',
   social_links: {
     telegram: AHMED_ARABI_SOURCE_URL,
     quran: 'https://way2quran.com/ar/reciters/ahmed-al-arabi',

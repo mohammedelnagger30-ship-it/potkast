@@ -79,6 +79,17 @@ function wasManualSignOut() {
   }
 }
 
+// A cached token can outlive its account (for example when an account is
+// deleted). Only definite auth rejections clear it — a network failure must
+// keep the offline session usable.
+function isInvalidAuthError(error: { status?: number; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.status === 401 || error.status === 403) return true;
+  return /user not found|invalid jwt|jwt|session not found|invalid refresh token|refresh token/i.test(
+    error.message || ''
+  );
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(readProfileCache);
@@ -86,9 +97,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const manualSignOutRef = useRef(false);
   const profileFetchRef = useRef<{ id: string; at: number } | null>(null);
 
+  const invalidateSession = async () => {
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Offline sign-out is best-effort; local state is cleared below.
+    }
+    saveSessionBackup(null);
+    saveProfileCache(null);
+    setSession(null);
+    setProfile(null);
+  };
+
   const restoreSession = async (backup: Session) => {
     const { error } = await supabase.auth.setSession(backup);
     if (error) throw error;
+
+    const { error: userError } = await supabase.auth.getUser();
+    if (isInvalidAuthError(userError)) throw userError;
 
     let active = backup;
     if (!backup.expires_at || backup.expires_at * 1000 < Date.now() + 60000) {
@@ -130,6 +156,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(async ({ data }) => {
       const activeSession = data.session;
       if (activeSession) {
+        const { error: userError } = await supabase.auth.getUser();
+        if (isInvalidAuthError(userError)) {
+          await invalidateSession();
+          setLoading(false);
+          return;
+        }
+
         const cached = readProfileCache();
         const hasUsableCache = cached?.id === activeSession.user.id;
         saveSessionBackup(activeSession);
@@ -183,9 +216,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           try {
             await restoreSession(backup);
           } catch {
-            saveSessionBackup(null);
-            setSession(null);
-            setProfile(null);
+            await invalidateSession();
           } finally {
             setLoading(false);
           }

@@ -17,11 +17,6 @@ type IndexRow = Pick<
   'id' | 'podcast_id' | 'title' | 'audio_url' | 'duration_seconds'
 >;
 
-interface IndexPayload {
-  rows: Record<string, IndexRow>;
-  count: number;
-}
-
 const quickEpisodes = new Map<string, Episode>();
 let loadedFromCache = false;
 let loadPromise: Promise<void> | null = null;

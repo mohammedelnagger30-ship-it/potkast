@@ -4,9 +4,11 @@ import webpush from "npm:web-push@3.6.7";
 // Public VAPID key. The private key is a Supabase Edge Function secret
 // (VAPID_PRIVATE_KEY, base64url scalar) — never ship it to the client.
 const VAPID_PUBLIC_KEY =
-  "BGal4dQ87wB16f4-F7jpJGlCfkzpIeKfT5HIaIK3WIDsIeY0dbS0S-SjKtZWJoSubkcOj6QZd220iL04Htndn_Q";
+  "BGal4dQ87wB16f4-F7jpJGlCfkzpIeKfT5HIaIK3WIdsIeY0dbS0S-SjKtZWJoSubkcOj6QZd220iL04Htndn_Q";
 const VAPID_SUBJECT = "mailto:admin@sada.app";
 const FCM_CHANNEL = "sada-notifications";
+const MAX_PUSH_ATTEMPTS = 5;
+const DRAIN_BATCH = 100;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,9 +30,18 @@ type WebSubscription = {
 type Delivery = {
   success: boolean;
   reason?: string;
+  notificationId?: string;
   pushSubscription?: WebSubscription | null;
   pushPlatform?: string | null;
   deviceToken?: string | null;
+};
+
+// delivered: reached at least one device right now.
+// fatal: no point retrying (expired token, opted out, missing credentials).
+type PushResult = {
+  delivered: boolean;
+  fatal: boolean;
+  reason?: string;
 };
 
 type ServiceAccount = {
@@ -69,6 +80,12 @@ function zonedParts(date: Date, timeZone: string) {
   }
 }
 
+function previousLocalDate(localDate: string): string {
+  const ms = Date.parse(`${localDate}T00:00:00Z`);
+  if (!Number.isFinite(ms)) return localDate;
+  return new Date(ms - 86400000).toISOString().split("T")[0];
+}
+
 function reminderMinutes(value: string | null | undefined): number {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value || "");
   if (!match) return 8 * 60;
@@ -77,11 +94,56 @@ function reminderMinutes(value: string | null | undefined): number {
   return hours * 60 + minutes;
 }
 
-function isEnabled(setting: any, type: string): boolean {
+function isEnabled(setting: { types_enabled?: string[] | null }, type: string): boolean {
   const types: string[] = Array.isArray(setting.types_enabled)
     ? setting.types_enabled
     : DEFAULT_TYPES;
   return types.includes(type);
+}
+
+// Arabic plural shapes keep factual counts natural: 1 مهمة، مهمتان، 3 مهام، 11 مهمة.
+function arabicCount(count: number, single: string, dual: string, plural: string): string {
+  const n = Math.max(0, Math.floor(count));
+  if (n === 1) return `1 ${single}`;
+  if (n === 2) return `2 ${dual}`;
+  if (n >= 3 && n <= 10) return `${n} ${plural}`;
+  return `${n} ${single}`;
+}
+
+const TIP_TITLES: Record<string, string> = {
+  verse: 'آية للتفكّر اليوم',
+  hadith: 'حديث اليوم',
+  quote: 'اقتباس اليوم',
+  fact: 'معلومة علمية اليوم',
+  advice: 'نصيحة اليوم',
+};
+
+function tipCopy(tip: { type?: string | null; text_ar?: string | null; author_or_source?: string | null }) {
+  const title = TIP_TITLES[tip.type || 'advice'] || TIP_TITLES.advice;
+  const text = (tip.text_ar || '').trim();
+  const source = (tip.author_or_source || '').trim();
+  const attribution = !source ? "" : tip.type === "fact" ? ` — المصدر: ${source}` : ` — ${source}`;
+  return {
+    title,
+    body: `${text}${attribution}`,
+    link: '/', // The daily tip card lives on the home screen.
+  };
+}
+
+function reminderCopy(count: number) {
+  return {
+    title: 'تذكير: مهامك اليومية',
+    body: `لديك ${arabicCount(count, 'مهمة غير مكتملة', 'مهمتان غير مكتملتان', 'مهام غير مكتملة')} اليوم. ابدأ من صفحة المهام لتحافظ على سلسلتك.`,
+    link: '/missions',
+  };
+}
+
+function streakCopy(gapDays: number, lastDay: string) {
+  return {
+    title: 'استعد سلسلتك اليومية',
+    body: `آخر مهمة أكملتها كانت في ${lastDay}. مضى ${arabicCount(gapDays, 'يوم', 'يومان', 'أيام')} دون إكمال مهمة — ابدأ الآن من صفحة المهام.`,
+    link: '/missions',
+  };
 }
 
 function base64UrlEncode(bytes: Uint8Array): string {
@@ -168,7 +230,8 @@ async function getFcmAccessToken(account: ServiceAccount): Promise<string> {
   const data = await response.json();
   cachedToken = {
     value: data.access_token,
-    expiresAt: issuedAt + Number(data.expires_in || 3600),
+    // Google returns seconds; Date.now() is milliseconds.
+    expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000,
   };
   return cachedToken.value;
 }
@@ -190,9 +253,22 @@ Deno.serve(async (req) => {
     }
     const serviceAccount = parseServiceAccount();
 
+    const mark = async (
+      notificationId: string | undefined, result: PushResult,
+    ): Promise<void> => {
+      if (!notificationId) return;
+      const { error } = await supabase.rpc("mark_notification_push_result", {
+        p_id: notificationId,
+        p_delivered: result.delivered,
+        p_error: result.reason || null,
+        p_permanent: result.fatal,
+      });
+      if (error) console.error("mark_notification_push_result failed", error.message);
+    };
+
     const enqueue = async (
       userId: string, type: string, title: string, body: string,
-      link: string | null, day: string, force = false,
+      link: string | null, day: string,
     ): Promise<Delivery> => {
       const { data, error } = await supabase.rpc("enqueue_notification", {
         p_user_id: userId,
@@ -201,7 +277,6 @@ Deno.serve(async (req) => {
         p_body: body,
         p_link: link,
         p_day: day,
-        p_force: force,
       });
       if (error) {
         console.error("enqueue_notification failed", error.message);
@@ -212,36 +287,46 @@ Deno.serve(async (req) => {
 
     const deliverWebPush = async (
       subscription: WebSubscription, title: string, body: string,
-      link: string | null, userId: string,
-    ): Promise<boolean> => {
-      if (!vapidPrivateKey) return false;
+      link: string | null, userId: string, type: string,
+    ): Promise<PushResult> => {
+      if (!vapidPrivateKey) {
+        return { delivered: false, fatal: false, reason: "vapid-private-key-missing" };
+      }
       try {
-        await webpush.sendNotification(subscription, JSON.stringify({
-          title,
-          body,
-          url: link || "/notifications",
-          icon: "/icon-192.png",
-          badge: "/icon-192.png",
-        }));
-        return true;
-      } catch (err: any) {
-        const status = err?.statusCode;
+        await webpush.sendNotification(
+          subscription,
+          JSON.stringify({
+            title,
+            body,
+            url: link || "/notifications",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
+            tag: `sada-${type}`,
+            type,
+          }),
+          { TTL: 60 * 60 * 24, Urgency: "high" },
+        );
+        return { delivered: true, fatal: false };
+      } catch (err) {
+        const status = (err as { statusCode?: number })?.statusCode;
         if (status === 404 || status === 410) {
           await supabase.from("notification_settings").update({
             push_enabled: false, push_subscription: null, updated_at: new Date().toISOString(),
           }).eq("user_id", userId);
-        } else {
-          console.error("Web Push failed", status || String(err));
+          return { delivered: false, fatal: true, reason: `web-push-expired-${status}` };
         }
-        return false;
+        console.error("Web Push failed", status || String(err));
+        return { delivered: false, fatal: false, reason: `web-push-${status || "error"}` };
       }
     };
 
     const deliverFcmPush = async (
       deviceToken: string | null | undefined, title: string, body: string,
-      link: string | null, userId: string,
-    ): Promise<boolean> => {
-      if (!deviceToken || !serviceAccount) return false;
+      link: string | null, userId: string, type: string,
+    ): Promise<PushResult> => {
+      if (!deviceToken || !serviceAccount) {
+        return { delivered: false, fatal: false, reason: "fcm-not-configured" };
+      }
       try {
         const accessToken = await getFcmAccessToken(serviceAccount);
         const response = await fetch(
@@ -260,9 +345,11 @@ Deno.serve(async (req) => {
                   url: link || "/notifications",
                   title,
                   body,
+                  type,
+                  tag: `sada-${type}`,
                 },
                 android: {
-                  ttl: "3600s",
+                  ttl: "86400s",
                   notification: {
                     channelId: FCM_CHANNEL,
                     notificationPriority: "PRIORITY_HIGH",
@@ -273,7 +360,7 @@ Deno.serve(async (req) => {
             }),
           },
         );
-        if (response.ok) return true;
+        if (response.ok) return { delivered: true, fatal: false };
         const detail = await response.text();
         console.error("FCM send failed", response.status, detail.slice(0, 300));
         if ([400, 401, 403, 404].includes(response.status)) {
@@ -281,54 +368,49 @@ Deno.serve(async (req) => {
           await supabase.from("notification_settings").update({
             device_token: null, updated_at: new Date().toISOString(),
           }).eq("user_id", userId);
+          return { delivered: false, fatal: true, reason: `fcm-invalid-${response.status}` };
         }
-        return false;
+        return { delivered: false, fatal: false, reason: `fcm-${response.status}` };
       } catch (err) {
         console.error("FCM send error", String(err));
-        return false;
+        return { delivered: false, fatal: false, reason: "fcm-error" };
       }
     };
 
     const sendPush = async (
-      delivery: Delivery, title: string, body: string, link: string | null, userId: string,
-    ): Promise<boolean> => {
-      const webSent = delivery.pushSubscription
-        ? await deliverWebPush(delivery.pushSubscription, title, body, link, userId)
-        : false;
-      const fcmSent = delivery.deviceToken
-        ? await deliverFcmPush(delivery.deviceToken, title, body, link, userId)
-        : false;
-      return webSent || fcmSent;
+      delivery: Delivery, title: string, body: string, link: string | null,
+      userId: string, type: string,
+    ): Promise<PushResult> => {
+      const attempts: Promise<PushResult>[] = [];
+      if (delivery.pushSubscription) {
+        attempts.push(deliverWebPush(delivery.pushSubscription, title, body, link, userId, type));
+      }
+      if (delivery.deviceToken) {
+        attempts.push(deliverFcmPush(delivery.deviceToken, title, body, link, userId, type));
+      }
+      if (attempts.length === 0) {
+        return { delivered: false, fatal: true, reason: "no-device" };
+      }
+      const results = await Promise.all(attempts);
+      return {
+        delivered: results.some((r) => r.delivered),
+        fatal: results.every((r) => r.fatal),
+        reason: results.filter((r) => !r.delivered).map((r) => r.reason).join("; "),
+      };
     };
 
-    const requestBody = await req.json().catch(() => ({}));
-
-    // Explicit test notification from the settings screen (user-authenticated).
-    if (requestBody?.action === "test") {
-      const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-      if (!token) return json({ error: "Missing authorization" }, 401);
-      const { data, error } = await supabase.auth.getUser(token);
-      if (error || !data.user) return json({ error: "Invalid session" }, 401);
-
-      const local = zonedParts(new Date(), "UTC");
-      const result = await enqueue(
-        data.user.id, "tip", "إشعار تجريبي",
-        "وصل الإشعار بنجاح — هتصلك النصائح والتذكيرات هنا وعلى جهازك.",
-        "/notifications", local.localDate, true,
-      );
-      if (!result.success) return json({ error: result.reason || "failed" }, 500);
-      const pushed = await sendPush(result, "إشعار تجريبي", "سدى — وصل الإشعار بنجاح", "/notifications", data.user.id);
-      return json({ sent: 1, pushed, webPush: !!vapidPrivateKey, fcm: !!serviceAccount });
-    }
-
-    // Scheduled digest. Optional shared secret protects the public endpoint.
+    // Scheduled digest. verify_jwt = false in config.toml, so the shared
+    // secret is the ONLY gate. Fail closed when it is not configured.
     const expectedSecret = Deno.env.get("CRON_SECRET");
-    if (expectedSecret && req.headers.get("x-sada-cron-secret") !== expectedSecret) {
+    if (!expectedSecret) {
+      console.error("CRON_SECRET is not configured — refusing scheduled digest");
+      return json({ error: "CRON_SECRET not configured" }, 503);
+    }
+    if (req.headers.get("x-sada-cron-secret") !== expectedSecret) {
       return json({ error: "Unauthorized" }, 401);
     }
 
     const now = new Date();
-    const utcToday = now.toISOString().split("T")[0];
 
     const { data: settings, error: settingsError } = await supabase
       .from("notification_settings")
@@ -341,10 +423,9 @@ Deno.serve(async (req) => {
 
     for (const setting of settings) {
       const local = zonedParts(now, setting.timezone);
-      const atReminder = isEnabled(setting, "tip") || isEnabled(setting, "reminder")
-        ? local.minutes >= reminderMinutes(setting.reminder_time) &&
-          local.minutes < reminderMinutes(setting.reminder_time) + 5
-        : false;
+      // The ledger in enqueue_notification makes this idempotent, so a late or
+      // retried cron run still delivers instead of silently skipping the day.
+      const atReminder = local.minutes >= reminderMinutes(setting.reminder_time);
 
       // Daily tip — one per user per local day.
       if (atReminder && isEnabled(setting, "tip")) {
@@ -355,7 +436,11 @@ Deno.serve(async (req) => {
           leadership: "القيادة", technology: "التقنية",
         };
         const names = (setting.categories || []).map((c: string) => interestNames[c]).filter(Boolean);
-        let tips: any[] = [];
+        let tips: Array<{
+          type?: string | null;
+          text_ar?: string | null;
+          author_or_source?: string | null;
+        }> = [];
         if (names.length > 0) {
           const { data: cats } = await supabase.from("categories").select("id").in("name_ar", names);
           const catIds = (cats || []).map((c) => c.id);
@@ -371,12 +456,13 @@ Deno.serve(async (req) => {
         if (tips.length) {
           const idx = local.localDate.split("-").reduce((a, p) => a + Number(p), 0) % tips.length;
           const tip = tips[idx];
-          const title = `نصيحة اليوم: ${tip.type === "verse" ? "آية" : tip.type === "hadith" ? "حديث" : tip.type === "quote" ? "اقتباس" : tip.type === "fact" ? "معلومة" : "نصيحة"}`;
-          const body = `${tip.text_ar}${tip.author_or_source ? " — " + tip.author_or_source : ""}`;
-          const result = await enqueue(setting.user_id, "tip", title, body, null, local.localDate);
+          const { title, body, link } = tipCopy(tip);
+          const result = await enqueue(setting.user_id, "tip", title, body, link, local.localDate);
           if (result.success) {
             sentCount++;
-            if (await sendPush(result, title, body, null, setting.user_id)) pushCount++;
+            const pushed = await sendPush(result, title, body, link, setting.user_id, "tip");
+            await mark(result.notificationId, pushed);
+            if (pushed.delivered) pushCount++;
           }
         }
       }
@@ -387,15 +473,16 @@ Deno.serve(async (req) => {
           .from("user_missions")
           .select("id")
           .eq("user_id", setting.user_id)
-          .eq("assigned_date", utcToday)
+          .eq("assigned_date", local.localDate)
           .in("status", ["pending", "in_progress"]);
         if (pending && pending.length) {
-          const title = "تذكير: مهام غير مكتملة";
-          const body = `لديك ${pending.length} مهام غير مكتملة اليوم. ابدأ الآن وحافظ على سلسلتك!`;
-          const result = await enqueue(setting.user_id, "reminder", title, body, "/missions", local.localDate);
+          const { title, body, link } = reminderCopy(pending.length);
+          const result = await enqueue(setting.user_id, "reminder", title, body, link, local.localDate);
           if (result.success) {
             sentCount++;
-            if (await sendPush(result, title, body, "/missions", setting.user_id)) pushCount++;
+            const pushed = await sendPush(result, title, body, link, setting.user_id, "reminder");
+            await mark(result.notificationId, pushed);
+            if (pushed.delivered) pushCount++;
           }
         }
       }
@@ -409,52 +496,70 @@ Deno.serve(async (req) => {
           .eq("status", "completed")
           .order("completed_at", { ascending: false })
           .limit(1);
-        const lastDay = recent?.[0]?.completed_at?.split("T")[0];
-        const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
+        const completedAt = recent?.[0]?.completed_at;
+        const lastDay = completedAt ? zonedParts(new Date(completedAt), setting.timezone).localDate : null;
+        const yesterday = previousLocalDate(local.localDate);
         if (lastDay && lastDay < yesterday) {
-          const title = "لا تدع سلسلتك تنقطع!";
-          const body = "انقطعت سلسلتك اليومية. كل بداية جديدة قوة — ابدأ مهمة اليوم واستعد عادتك!";
-          const result = await enqueue(setting.user_id, "streak_lost", title, body, "/missions", local.localDate);
+          const gapDays = Math.max(1, Math.round(
+            (Date.parse(`${local.localDate}T00:00:00Z`) - Date.parse(`${lastDay}T00:00:00Z`)) / 86400000,
+          ));
+          const { title, body, link } = streakCopy(gapDays, lastDay);
+          const result = await enqueue(setting.user_id, "streak_lost", title, body, link, local.localDate);
           if (result.success) {
             sentCount++;
-            if (await sendPush(result, title, body, "/missions", setting.user_id)) pushCount++;
+            const pushed = await sendPush(result, title, body, link, setting.user_id, "streak_lost");
+            await mark(result.notificationId, pushed);
+            if (pushed.delivered) pushCount++;
           }
         }
       }
     }
 
-    // Drain all pending push deliveries (missions, achievements, admin, updates...).
+    // Drain pending push deliveries (missions, achievements, admin, updates...).
     // Per-type switches apply here too: a user who turned a type off still sees
     // the in-app row, but it must not reach their device.
     const { data: pendingPush, error: pendingError } = await supabase
       .from("notifications")
       .select("id, user_id, type, title, body, link")
       .eq("push_sent", false)
-      .gte("created_at", new Date(Date.now() - 86400000).toISOString())
-      .limit(100);
-    const { data: allSettings } = await supabase
+      .lt("push_attempts", MAX_PUSH_ATTEMPTS)
+      .order("created_at", { ascending: true })
+      .limit(DRAIN_BATCH);
+    const { data: allSettings, error: allSettingsError } = await supabase
       .from("notification_settings")
       .select("user_id, push_subscription, push_enabled, device_token, types_enabled");
+    if (allSettingsError) console.error("Loading push settings failed", allSettingsError.message);
     const settingsByUser = new Map((allSettings || []).map((s) => [s.user_id, s]));
+
     if (!pendingError && pendingPush) {
       for (const item of pendingPush) {
         const subs = settingsByUser.get(item.user_id);
         const typeAllowed = isEnabled({ types_enabled: subs?.types_enabled }, item.type);
-        if (subs?.push_enabled && typeAllowed) {
-          const delivered = await sendPush(
-            {
-              success: true,
-              pushSubscription: subs.push_subscription as WebSubscription | null,
-              deviceToken: subs.device_token,
-            },
-            item.title, item.body || "", item.link || "/notifications", item.user_id,
-          );
-          if (delivered) pushCount++;
+        if (!typeAllowed || !subs?.push_enabled || (!subs.push_subscription && !subs.device_token)) {
+          await supabase.rpc("mark_notification_push_result", {
+            p_id: item.id,
+            p_delivered: false,
+            p_error: !typeAllowed ? "disabled" : !subs?.push_enabled ? "push-disabled" : "no-device",
+            p_permanent: true,
+          });
+          continue;
         }
-        await supabase.from("notifications").update({ push_sent: true }).eq("id", item.id);
+        const pushed = await sendPush(
+          {
+            success: true,
+            pushSubscription: subs.push_subscription as WebSubscription | null,
+            deviceToken: subs.device_token,
+          },
+          item.title, item.body || "", item.link || "/notifications", item.user_id, item.type,
+        );
+        await mark(item.id, pushed);
+        if (pushed.delivered) pushCount++;
       }
+    } else if (pendingError) {
+      console.error("Loading pending pushes failed", pendingError.message);
     }
 
+    console.log("digest complete", { sent: sentCount, push: pushCount });
     return json({
       message: "Digest processed",
       sent: sentCount,
@@ -463,6 +568,7 @@ Deno.serve(async (req) => {
       fcm: !!serviceAccount,
     });
   } catch (err) {
+    console.error("digest failed", err);
     return json({ error: String(err) }, 500);
   }
 });

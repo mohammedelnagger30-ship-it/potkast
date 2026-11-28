@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
+import { localDateKey } from '@/lib/appDate';
 import type { User } from '@supabase/supabase-js';
 
 export interface Tip {
@@ -37,11 +38,14 @@ export interface NotificationSettings {
   timezone?: string | null;
   device_token?: string | null;
   push_platform?: string | null;
+  push_subscription?: unknown | null;
 }
 
 const DAILY_TIP_CACHE_KEY = 'sada:daily-tip';
 const VAPID_PUBLIC_KEY =
-  'BGal4dQ87wB16f4-F7jpJGlCfkzpIeKfT5HIaIK3WIDsIeY0dbS0S-SjKtZWJoSubkcOj6QZd220iL04Htndn_Q';
+  'BGal4dQ87wB16f4-F7jpJGlCfkzpIeKfT5HIaIK3WIdsIeY0dbS0S-SjKtZWJoSubkcOj6QZd220iL04Htndn_Q';
+const FCM_CHANNEL_ID = 'sada-notifications';
+const RESUME_THROTTLE_MS = 60_000;
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -50,9 +54,19 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => { window.clearTimeout(timer); resolve(value); },
+      (error) => { window.clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 export async function getDailyTip(user: User, interests: string[]): Promise<Tip | null> {
   // Use a deterministic seed based on the date so the tip is consistent for the day.
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateKey();
   const dayHash = today.split('-').reduce((acc, part) => acc + parseInt(part, 10), 0);
   const cacheKey = `${DAILY_TIP_CACHE_KEY}:${today}:${[...interests].sort().join(',')}`;
 
@@ -119,57 +133,47 @@ export async function getNotificationSettings(userId: string): Promise<Notificat
 }
 
 export async function ensureNotificationSettings(userId: string): Promise<NotificationSettings> {
-  const existing = await getNotificationSettings(userId);
-  if (existing) return existing;
-
-  await supabase.from('notification_settings').insert({ user_id: userId });
-  const { data } = await supabase
+  // Upsert instead of insert: two tabs (or a first login and the auth trigger)
+  // can create the row at the same time without throwing a duplicate-key error.
+  const { error } = await supabase
     .from('notification_settings')
-    .select('*')
-    .eq('user_id', userId)
-    .maybeSingle();
-  return data as NotificationSettings;
+    .upsert({ user_id: userId }, { onConflict: 'user_id', ignoreDuplicates: true });
+  if (error) console.error('Ensuring notification settings failed', error.message);
+  const settings = await getNotificationSettings(userId);
+  return settings as NotificationSettings;
 }
 
 export async function updateNotificationSettings(
   userId: string,
   updates: Partial<NotificationSettings>
 ): Promise<void> {
-  await supabase
+  const { error } = await supabase
     .from('notification_settings')
     .update({ ...updates, updated_at: new Date().toISOString() })
     .eq('user_id', userId);
+  if (error) console.error('Saving notification settings failed', error.message);
 }
 
+/**
+ * Client-side events (currently app updates) go through the same owner-checked
+ * RPC as server events, so the user's per-type switches are always respected.
+ * Wording and destination come from `notificationCopy.ts`.
+ */
 export async function createNotification(
   userId: string,
   type: string,
   title: string,
   body: string,
-  link: string | null = null,
-  force = false
+  link: string | null = null
 ): Promise<void> {
-  // Normal events go through the database function so per-type preferences are
-  // enforced even when the client is compromised. `force` is only for the
-  // explicit "send me a test" button.
-  if (!force) {
-    await supabase.rpc('create_notification_event', {
-      p_user_id: userId,
-      p_type: type,
-      p_title: title,
-      p_body: body,
-      p_link: link,
-    });
-    return;
-  }
-
-  await supabase.from('notifications').insert({
-    user_id: userId,
-    type,
-    title,
-    body,
-    link,
+  const { error } = await supabase.rpc('create_notification_event', {
+    p_user_id: userId,
+    p_type: type,
+    p_title: title,
+    p_body: body,
+    p_link: link,
   });
+  if (error) throw new Error(error.message);
 }
 
 export async function getUnreadNotificationCount(userId: string): Promise<number> {
@@ -181,13 +185,42 @@ export async function getUnreadNotificationCount(userId: string): Promise<number
   return count || 0;
 }
 
-// Web Push + Android FCM helpers
-const FCM_CHANNEL_ID = 'sada-notifications';
-let nativePushInitialised = false;
+// --- Web Push + Android FCM -------------------------------------------------
 
 export function isNativePush(): boolean {
   return Capacitor.isNativePlatform();
 }
+
+let webRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
+
+/** Register once and reuse the promise so subscribing never races boot. */
+export function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (isNativePush() || !('serviceWorker' in navigator)) return Promise.resolve(null);
+  if (!webRegistrationPromise) {
+    webRegistrationPromise = (async () => {
+      try {
+        const existing = await navigator.serviceWorker.getRegistration('/');
+        // updateViaCache: none makes the browser revalidate sw.js itself on each
+        // navigation, which is how a new Vercel deploy becomes visible.
+        const registration = existing || await navigator.serviceWorker.register('/sw.js', {
+          scope: '/',
+          updateViaCache: 'none',
+        });
+        return await withTimeout(navigator.serviceWorker.ready, 10_000, registration);
+      } catch (error) {
+        console.error('Service worker registration failed', error);
+        webRegistrationPromise = null; // allow a retry on the next action
+        return null;
+      }
+    })();
+  }
+  return webRegistrationPromise;
+}
+
+let latestNativeToken: string | null = null;
+let nativeInitPromise: Promise<void> | null = null;
+let autoResumeStarted = false;
+const lastResumeAt = new Map<string, number>();
 
 async function saveNativeToken(userId: string, token: string): Promise<boolean> {
   const { error } = await supabase
@@ -207,26 +240,152 @@ async function saveNativeToken(userId: string, token: string): Promise<boolean> 
   return true;
 }
 
-async function openPushUrl(url: unknown): Promise<void> {
-  if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) return;
-  window.location.assign(url);
+async function saveWebSubscription(userId: string, subscription: unknown): Promise<boolean> {
+  const { error } = await supabase
+    .from('notification_settings')
+    .update({
+      push_enabled: true,
+      push_platform: 'web',
+      push_subscription: subscription,
+      device_token: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', userId);
+  if (error) {
+    console.error('Saving push subscription failed', error.message);
+    return false;
+  }
+  return true;
 }
 
-/** Wire token refresh and notification taps once, for the whole app session. */
-export async function initializeNativePush(): Promise<void> {
-  if (!isNativePush() || nativePushInitialised) return;
-  nativePushInitialised = true;
+async function withCurrentUser(action: (userId: string) => Promise<void>): Promise<void> {
+  const { data } = await supabase.auth.getSession();
+  if (data.session?.user) await action(data.session.user.id);
+}
 
-  await PushNotifications.addListener('registration', async ({ value }) => {
-    const { data } = await supabase.auth.getSession();
-    if (data.session?.user) await saveNativeToken(data.session.user.id, value);
+function safePushUrl(url: unknown): string {
+  if (typeof url === 'string' && url.startsWith('/') && !url.startsWith('//')) return url;
+  return '/notifications';
+}
+
+async function openPushUrl(url: unknown): Promise<void> {
+  window.location.assign(safePushUrl(url));
+}
+
+/**
+ * Wire token refresh and notification taps once, for the whole app session.
+ * The token is cached even before login, so signing in later still registers
+ * the device instead of silently losing the FCM token.
+ */
+export async function initializeNativePush(): Promise<void> {
+  if (!isNativePush()) return;
+  if (nativeInitPromise) return nativeInitPromise;
+
+  nativeInitPromise = (async () => {
+    await PushNotifications.addListener('registration', ({ value }) => {
+      latestNativeToken = value;
+      void withCurrentUser(async (userId) => { await saveNativeToken(userId, value); });
+    });
+    await PushNotifications.addListener('registrationError', (error) => {
+      console.error('Push registration failed', error.error);
+    });
+    await PushNotifications.addListener('pushNotificationReceived', () => {
+      // The OS already displayed the notification; let the UI refresh its badge.
+      window.dispatchEvent(new CustomEvent('sada:push-received'));
+    });
+    await PushNotifications.addListener('pushNotificationActionPerformed', (event) => {
+      void openPushUrl(event.notification.data?.url ?? event.notification.link);
+    });
+  })().catch((error) => {
+    console.error('Initializing native push failed', error);
+    nativeInitPromise = null; // retry on the next attempt
   });
-  await PushNotifications.addListener('registrationError', (error) => {
-    console.error('Push registration failed', error.error);
+
+  return nativeInitPromise;
+}
+
+/** Boot-time wiring: SW, native listeners, auth-driven repair, SW messages. */
+export function initializePushAutoResume(): void {
+  if (autoResumeStarted) return;
+  autoResumeStarted = true;
+
+  void registerServiceWorker();
+  void initializeNativePush();
+
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+      void resumePushForUser(session.user.id);
+    }
+    if (event === 'SIGNED_OUT') latestNativeToken = null;
   });
-  await PushNotifications.addListener('pushNotificationActionPerformed', (event) => {
-    void openPushUrl(event.notification.data?.url ?? event.notification.link);
-  });
+
+  if (!isNativePush() && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      const data = event.data;
+      if (data?.type === 'push-subscription-renewed') {
+        void withCurrentUser(async (userId) => { await saveWebSubscription(userId, data.subscription); });
+      } else if (data?.type === 'push-subscription-lost') {
+        void withCurrentUser(async (userId) => {
+          lastResumeAt.delete(userId);
+          await resumePushForUser(userId);
+        });
+      } else if (data?.type === 'navigate') {
+        window.location.assign(safePushUrl(data.url));
+      }
+    });
+  }
+}
+
+/**
+ * Repair push state after a cold start/reinstall: if settings say push is on
+ * but the device/browser has no token or subscription, recreate it.
+ */
+export async function resumePushForUser(userId: string): Promise<void> {
+  const now = Date.now();
+  if (now - (lastResumeAt.get(userId) || 0) < RESUME_THROTTLE_MS) return;
+  lastResumeAt.set(userId, now);
+
+  try {
+    const settings = await getNotificationSettings(userId);
+    if (!settings?.push_enabled) return;
+
+    // The device/browser is the only source of truth for the user's timezone.
+    // Sync it on every cold start so the daily reminder fires at the right
+    // local hour even for users who never opened the settings screen.
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    if (settings.timezone !== timezone) {
+      await updateNotificationSettings(userId, { timezone });
+    }
+
+    if (await getPushPermission() !== 'granted') return;
+
+    if (isNativePush()) {
+      await initializeNativePush();
+      if (!settings.device_token || latestNativeToken !== settings.device_token) {
+        await PushNotifications.register();
+        if (latestNativeToken && latestNativeToken !== settings.device_token) {
+          await saveNativeToken(userId, latestNativeToken);
+        }
+      }
+      return;
+    }
+
+    const registration = await registerServiceWorker();
+    if (!registration) return;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      });
+    }
+    if (JSON.stringify(subscription.toJSON()) !== JSON.stringify(settings.push_subscription)) {
+      await saveWebSubscription(userId, subscription.toJSON());
+    }
+  } catch (error) {
+    console.error('Resuming push failed', error);
+    lastResumeAt.delete(userId);
+  }
 }
 
 export async function getPushPermission(): Promise<NotificationPermission> {
@@ -255,8 +414,7 @@ export async function requestPushPermission(): Promise<NotificationPermission> {
 
 async function subscribeNativePush(userId: string): Promise<boolean> {
   await initializeNativePush();
-  const permission = await requestPushPermission();
-  if (permission !== 'granted') return false;
+  if (await requestPushPermission() !== 'granted') return false;
 
   try {
     await PushNotifications.createChannel({
@@ -272,77 +430,68 @@ async function subscribeNativePush(userId: string): Promise<boolean> {
     // The channel already exists with the same settings — harmless.
   }
 
-  const handles: {
-    registration?: PluginListenerHandle;
-    error?: PluginListenerHandle;
-  } = {};
   try {
+    // Attach the listeners BEFORE register(): otherwise a fast FCM response can
+    // arrive first and the old code waited 20s then reported a false failure.
     const token = await new Promise<string>((resolve, reject) => {
       let settled = false;
+      const handles: PluginListenerHandle[] = [];
       const finish = (fn: () => void) => {
         if (settled) return;
         settled = true;
         window.clearTimeout(timer);
+        void Promise.all(handles.map((handle) => handle.remove())).catch(() => undefined);
         fn();
       };
-      const timer = window.setTimeout(() => finish(() => reject(new Error('Push registration timed out'))), 20000);
-
-      PushNotifications.addListener('registration', ({ value }) => {
-        void handles.registration?.remove();
-        void handles.error?.remove();
-        finish(() => resolve(value));
-      }).then((handle) => { handles.registration = handle; }).catch(reject);
-      PushNotifications.addListener('registrationError', (error) => {
-        void handles.registration?.remove();
-        void handles.error?.remove();
-        finish(() => reject(new Error(error.error)));
-      }).then((handle) => { handles.error = handle; }).catch(reject);
-      PushNotifications.register().catch(reject);
+      const timer = window.setTimeout(
+        () => finish(() => reject(new Error('Push registration timed out'))),
+        25_000,
+      );
+      void (async () => {
+        try {
+          handles.push(await PushNotifications.addListener('registration', ({ value }) => {
+            finish(() => resolve(value));
+          }));
+          handles.push(await PushNotifications.addListener('registrationError', (error) => {
+            finish(() => reject(new Error(error.error)));
+          }));
+          await PushNotifications.register();
+        } catch (error) {
+          finish(() => reject(error));
+        }
+      })();
     });
-    return await saveNativeToken(userId, token);
+
+    latestNativeToken = token;
+    const saved = await saveNativeToken(userId, token);
+    if (saved) lastResumeAt.set(userId, Date.now());
+    return saved;
   } catch (error) {
     console.error('Native push subscription failed', error);
-    void handles.registration?.remove();
-    void handles.error?.remove();
     return false;
   }
 }
 
 async function subscribeWebPush(userId: string): Promise<boolean> {
-  const permission = await requestPushPermission();
-  if (permission !== 'granted') return false;
+  if (await requestPushPermission() !== 'granted') return false;
+  const registration = await registerServiceWorker();
+  if (!registration) return false;
 
-  const reg = await navigator.serviceWorker.ready;
-  let subscription = await reg.pushManager.getSubscription();
-
-  if (!subscription) {
-    try {
-      subscription = await reg.pushManager.subscribe({
+  try {
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
       });
-    } catch (error) {
-      console.error('Push subscription failed', error);
-      return false;
     }
-  }
-
-  const { error } = await supabase
-    .from('notification_settings')
-    .update({
-      push_enabled: true,
-      push_platform: 'web',
-      push_subscription: subscription as any,
-      device_token: null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('user_id', userId);
-  if (error) {
-    console.error('Saving push subscription failed', error.message);
+    const saved = await saveWebSubscription(userId, subscription.toJSON());
+    if (saved) lastResumeAt.set(userId, Date.now());
+    return saved;
+  } catch (error) {
+    console.error('Web push subscription failed', error);
     return false;
   }
-
-  return true;
 }
 
 export async function subscribeToPush(userId: string): Promise<boolean> {
@@ -352,12 +501,14 @@ export async function subscribeToPush(userId: string): Promise<boolean> {
 export async function unsubscribeFromPush(userId: string): Promise<void> {
   if (isNativePush()) {
     await PushNotifications.unregister();
+    latestNativeToken = null;
   } else if ('serviceWorker' in navigator) {
-    const reg = await navigator.serviceWorker.ready;
-    const subscription = await reg.pushManager.getSubscription();
+    const registration = await registerServiceWorker();
+    const subscription = await registration?.pushManager.getSubscription();
     if (subscription) await subscription.unsubscribe();
   }
 
+  lastResumeAt.set(userId, Date.now());
   await supabase
     .from('notification_settings')
     .update({
@@ -370,27 +521,29 @@ export async function unsubscribeFromPush(userId: string): Promise<void> {
     .eq('user_id', userId);
 }
 
-export async function sendTestPush(): Promise<boolean> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) return false;
-  const { error } = await supabase.functions.invoke('daily-digest', {
-    body: { action: 'test' },
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (error) {
-    console.error('Test push failed', error.message);
-    return false;
-  }
-  return true;
-}
-
-export function showLocalNotification(title: string, body: string): void {
-  if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification(title, {
-      body,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-    });
+/** Works on desktop, installed PWAs and Android Chrome via the service worker. */
+export async function showLocalNotification(title: string, body: string): Promise<void> {
+  const options: NotificationOptions = {
+    body,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: 'sada-local',
+    data: { url: '/notifications' },
+  };
+  try {
+    if (!isNativePush() && 'serviceWorker' in navigator) {
+      const registration = await registerServiceWorker();
+      if (registration) {
+        await registration.showNotification(title, options);
+        return;
+      }
+    }
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, options);
+    }
+  } catch (error) {
+    console.error('Local notification failed', error);
   }
 }

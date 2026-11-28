@@ -425,7 +425,7 @@ export default function DownloadsPage() {
             </div>
             <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 py-2">
               <p className="font-extrabold text-neutral-900 dark:text-white">{formatDuration(progress.listenedSeconds)}</p>
-              <p className="text-[10px] text-neutral-500">زمن استماع</p>
+              <p className="text-[10px] text-neutral-500">مدة التقدّم</p>
             </div>
           </div>
           {progress.perHost.length > 0 && (

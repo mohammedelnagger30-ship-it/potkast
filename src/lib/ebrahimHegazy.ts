@@ -42,6 +42,8 @@ export const EBRAHIM_HEGAZY_HOST: Host = {
   category_id: EBRAHIM_HEGAZY_CATEGORY_ID,
   is_verified: true,
   followers_count: 34800,
+  followers_source_url: EBRAHIM_HEGAZY_SOURCE_URL,
+  followers_source_label: 'قناته الرسمية على يوتيوب',
   social_links: {
     youtube: EBRAHIM_HEGAZY_SOURCE_URL,
     twitter: EBRAHIM_HEGAZY_X_URL,

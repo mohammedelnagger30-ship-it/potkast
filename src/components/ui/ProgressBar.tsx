@@ -43,9 +43,11 @@ export function ProgressBar({
       <div
         className={`w-full ${sizes[size]} bg-neutral-200 dark:bg-neutral-800 rounded-full overflow-hidden`}
         role="progressbar"
+        aria-label="التقدّم"
         aria-valuenow={value}
         aria-valuemin={0}
         aria-valuemax={max}
+        aria-valuetext={`${Math.round(percentage)}٪`}
       >
         <div
           className={`${sizes[size]} ${variants[variant]} rounded-full transition-all duration-500 ease-out`}

@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Card, CardHeader, Badge } from '@/components/ui';
 import { Gift, Sparkles, Zap, Lightbulb, Target, Shield } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { awardXp } from '@/lib/statsHelper';
+import { localDateKey } from '@/lib/appDate';
 import { useAuth } from '@/context/AuthContext';
 import type { WheelSpin } from '@/types/features';
 
@@ -14,7 +14,7 @@ const segments = [
   { type: 'xp', amount: 100, label: '+100 نقطة', top: '+100', bottom: 'نقطة', color: '#059669', light: '#34D399', icon: Zap, weight: 14 },
   { type: 'mission', amount: 0, label: 'مهمة مفاجئة', top: 'مهمة', bottom: 'مفاجئة', color: '#EA580C', light: '#FB923C', icon: Target, weight: 16 },
   { type: 'xp', amount: 25, label: '+25 نقطة', top: '+25', bottom: 'نقطة', color: '#0284C7', light: '#38BDF8', icon: Zap, weight: 20 },
-  { type: 'streak_shield', amount: 1, label: 'درع السلسلة', top: 'درع', bottom: 'السلسلة', color: '#7C3AED', light: '#A78BFA', icon: Shield, weight: 8 },
+  { type: 'shield', amount: 0, label: 'درع السلسلة', top: 'درع', bottom: 'السلسلة', color: '#7C3AED', light: '#A78BFA', icon: Shield, weight: 8 },
   { type: 'xp', amount: 75, label: '+75 نقطة', top: '+75', bottom: 'نقطة', color: '#E11D48', light: '#FB7185', icon: Zap, weight: 8 },
   { type: 'xp', amount: 200, label: '+200 نقطة', top: '+200', bottom: 'نقطة', color: '#B45309', light: '#FCD34D', icon: Sparkles, weight: 6 },
 ] as const;
@@ -42,26 +42,26 @@ export function DailyWheel() {
   const [todaySpin, setTodaySpin] = useState<WheelSpin | null>(null);
   const [spinning, setSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
-  const [resultIndex, setResultIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const wheelRef = useRef<HTMLDivElement>(null);
+  const userId = user?.id;
 
-  const loadTodaySpin = async () => {
-    if (!user) return;
-    const today = new Date().toISOString().split('T')[0];
+  const loadTodaySpin = useCallback(async () => {
+    if (!userId) return;
+    const today = localDateKey();
     const { data } = await supabase
       .from('wheel_spins')
       .select('*')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .eq('spin_date', today)
       .maybeSingle();
     setTodaySpin(data as WheelSpin | null);
     setLoading(false);
-  };
+  }, [userId]);
 
   useEffect(() => {
-    loadTodaySpin();
-  }, []);
+    void loadTodaySpin();
+  }, [loadTodaySpin]);
 
   const spin = async () => {
     if (!user || spinning || todaySpin) return;
@@ -72,53 +72,27 @@ export function DailyWheel() {
     setRotation(targetAngle);
 
     setTimeout(async () => {
-      const segment = segments[targetIndex];
-      const today = new Date().toISOString().split('T')[0];
-
-      let detail = '';
-      if (segment.type === 'tip') {
-        const { data: tips } = await supabase.from('tips').select('*').limit(20);
-        if (tips && tips.length > 0) {
-          const tip = tips[Math.floor(Math.random() * tips.length)];
-          detail = `${tip.text_ar}${tip.author_or_source ? ' — ' + tip.author_or_source : ''}`;
+      try {
+        const segment = segments[targetIndex];
+        // The server owns the spin row, the surprise mission/tip, and the XP
+        // award. The browser only chooses which slice the animation lands on.
+        const { data, error } = await supabase.rpc('spin_daily_wheel', {
+          p_reward_type: segment.type,
+          p_reward_amount: segment.amount,
+        });
+        if (error) throw error;
+        const result = data as { success?: boolean; spin?: WheelSpin } | null;
+        if (!result?.success || !result.spin) {
+          await loadTodaySpin();
+          throw new Error('تم استخدام عجلة اليوم بالفعل.');
         }
-      } else if (segment.type === 'mission') {
-        const { data: missions } = await supabase
-          .from('missions')
-          .select('id, title, xp_reward')
-          .eq('type', 'daily')
-          .limit(20);
-        if (missions && missions.length > 0) {
-          const mission = missions[Math.floor(Math.random() * missions.length)];
-          detail = mission.title;
-          await supabase.from('user_missions').insert({
-            user_id: user.id,
-            mission_id: mission.id,
-            status: 'pending',
-            assigned_date: today,
-          });
-        }
+        setTodaySpin(result.spin);
+      } catch (err) {
+        console.error('Daily wheel spin failed', err);
+        await loadTodaySpin();
+      } finally {
+        setSpinning(false);
       }
-
-      if (segment.type === 'xp' && segment.amount > 0) {
-        await awardXp(user.id, segment.amount);
-      }
-
-      const { data: spinRecord } = await supabase
-        .from('wheel_spins')
-        .insert({
-          user_id: user.id,
-          spin_date: today,
-          reward_type: segment.type,
-          reward_amount: segment.amount,
-          reward_detail: detail,
-        })
-        .select('*')
-        .maybeSingle();
-
-      setTodaySpin(spinRecord as WheelSpin | null);
-      setResultIndex(targetIndex);
-      setSpinning(false);
     }, 4000);
   };
 

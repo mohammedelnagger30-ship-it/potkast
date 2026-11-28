@@ -1,15 +1,18 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { Layout } from '@/components/layout';
 import { Card, CardHeader, Badge, ProgressBar } from '@/components/ui';
-import { Sparkles, Mic, Target, TrendingUp, ArrowLeft, Zap, CheckCircle2, Flame, Lightbulb, BookOpen, Quote, ScrollText, Brain, RefreshCw } from 'lucide-react';
+import { Sparkles, Mic, Target, TrendingUp, ArrowLeft, Zap, CheckCircle2, Flame, Lightbulb, Quote, ScrollText, Brain, RefreshCw, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useProgress } from '@/context/ProgressContext';
 import { supabase } from '@/lib/supabase';
 import { levelFromXp, xpProgressInLevel } from '@/lib/gamification';
 import { getDailyTip, type Tip } from '@/lib/notifications';
+import { localDateKey, localDateKeyFromIso } from '@/lib/appDate';
 import { DailyWheel } from '@/components/DailyWheel';
 import { FeaturedHosts } from '@/components/FeaturedHosts';
+import { LeaderboardPreviewCard } from '@/components/LeaderboardPreviewCard';
+import { PushCoveragePrompt } from '@/components/PushCoveragePrompt';
 import type { UserMission } from '@/types/mission';
 import { Route, BookHeart, CircleDot, Trophy } from 'lucide-react';
 
@@ -21,7 +24,7 @@ const tipTypeMeta: Record<string, { icon: typeof Lightbulb; label: string; color
   fact: { icon: Brain, label: 'معلومة', color: 'text-orange-500 bg-orange-100 dark:bg-orange-900/30' },
 };
 
-const HOME_CACHE_KEY = 'sada:home-cache';
+const HOME_CACHE_KEY = 'sada:home-cache-v2';
 const HOME_CACHE_MAX_AGE = 10 * 60 * 1000;
 
 interface HomeSnapshot {
@@ -51,22 +54,22 @@ const emptyStats = { missionsCompleted: 0, xp: 0, streak: 0 };
 export default function HomePage() {
   const { user, profile } = useAuth();
   const { progress } = useProgress();
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateKey();
   const cached = useMemo(() => (user ? readHomeCache(user.id, today) : null), [user, today]);
 
   const [stats, setStats] = useState(cached?.stats || emptyStats);
   const [todayMissions, setTodayMissions] = useState<UserMission[]>(cached?.missions || []);
   const [dailyTip, setDailyTip] = useState<Tip | null>(cached?.tip || null);
   const [tipLoading, setTipLoading] = useState(!cached);
+  const [dataReady, setDataReady] = useState(!!cached);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadHomeData = useCallback(async () => {
     if (!user) return;
-
+    setLoadError(null);
 
     // These calls do not depend on each other. Running them together removes
     // the old request waterfall that made the home page feel slow to open.
-    // Completed episodes come from ProgressContext, which counts only history
-    // rows marked completed (not episodes that were merely opened).
     const [completedRes, todayRes, tip] = await Promise.all([
       supabase
         .from('user_missions')
@@ -82,29 +85,32 @@ export default function HomePage() {
       getDailyTip(user, profile?.interests || []),
     ]);
 
+    // A failed read must never be painted or cached as a real zero.
+    if (completedRes.error || todayRes.error) {
+      setLoadError(completedRes.error?.message || todayRes.error?.message || 'تعذّر تحميل البيانات');
+      setTipLoading(false);
+      return;
+    }
+
     const completedMissions = completedRes.data || [];
     const todayData = todayRes.data || [];
 
-    // Calculate streak
     const allCompleted = completedMissions
       .filter((um) => um.completed_at)
-      .map((um) => new Date(um.completed_at!).toISOString().split('T')[0]);
+      .map((um) => localDateKeyFromIso(um.completed_at));
     const uniqueDates = [...new Set(allCompleted)].sort().reverse();
     let currentStreak = 0;
     if (uniqueDates.length > 0) {
-      const todayStr = new Date().toISOString().split('T')[0];
-      const yesterdayStr = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const todayMs = Date.parse(`${today}T00:00:00Z`);
+      const todayStr = localDateKey(todayMs, 'UTC');
+      const yesterdayStr = localDateKey(todayMs - 86400000, 'UTC');
       if (uniqueDates[0] === todayStr || uniqueDates[0] === yesterdayStr) {
         currentStreak = 1;
         for (let i = 1; i < uniqueDates.length; i++) {
-          const prev = new Date(uniqueDates[i - 1]);
-          const curr = new Date(uniqueDates[i]);
-          const diff = (prev.getTime() - curr.getTime()) / 86400000;
-          if (Math.round(diff) === 1) {
-            currentStreak++;
-          } else {
-            break;
-          }
+          const diff = (Date.parse(`${uniqueDates[i - 1]}T00:00:00Z`)
+            - Date.parse(`${uniqueDates[i]}T00:00:00Z`)) / 86400000;
+          if (diff === 1) currentStreak++;
+          else break;
         }
       }
     }
@@ -120,6 +126,7 @@ export default function HomePage() {
     setStats(nextStats);
     setDailyTip(tip);
     setTipLoading(false);
+    setDataReady(true);
 
     try {
       const snapshot: HomeSnapshot = {
@@ -154,8 +161,41 @@ export default function HomePage() {
   const todayProgressPct = todayMissions.length > 0 ? (todayCompleted / todayMissions.length) * 100 : 0;
   const nextMission = todayMissions.find((m) => m.status !== 'completed');
 
+  if (!dataReady) {
+    return (
+      <Layout title="الرئيسية">
+        <Card className="py-10 text-center">
+          <AlertCircle className="mx-auto mb-3 text-amber-500" size={32} />
+          <h2 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">تعذّر تحميل بياناتك اليومية</h2>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
+            {loadError || 'تحقّق من الاتصال وحاول مرة أخرى.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => { void loadHomeData(); }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white font-bold text-sm"
+          >
+            <RefreshCw size={15} /> إعادة المحاولة
+          </button>
+        </Card>
+      </Layout>
+    );
+  }
+
   return (
     <Layout title="الرئيسية">
+      {loadError && (
+        <div className="mb-4 flex items-center gap-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 p-3 text-sm text-amber-800 dark:text-amber-200">
+          <AlertCircle size={17} className="flex-shrink-0" />
+          <span className="flex-1">تعذّ تحديث البيانات: {loadError}. المعروض أدناه آخر قراءة ناجحة.</span>
+          <button type="button" onClick={() => { void loadHomeData(); }} className="font-bold underline whitespace-nowrap">
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
+
+      <PushCoveragePrompt />
+
       {/* Hero banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600 to-primary-800 p-8 lg:p-10 mb-6 animate-fade-in-up">
         <div className="absolute -top-8 -left-8 w-40 h-40 bg-accent-500/20 rounded-full blur-3xl" />
@@ -165,11 +205,11 @@ export default function HomePage() {
             <Sparkles size={14} className="ml-1" />
             أهلاً بك يا {displayName}
           </Badge>
-          <h1 className="text-2xl lg:text-3xl font-extrabold text-white mb-2 leading-tight">
+          <h2 className="text-2xl lg:text-3xl font-extrabold text-white mb-2 leading-tight">
             {stats.missionsCompleted === 0
               ? 'رحلتك نحو نسخة أفضل منك تبدأ هنا'
               : `أكملت ${stats.missionsCompleted} مهمة — واصل التقدّم!`}
-          </h1>
+          </h2>
           <p className="text-primary-100 text-base lg:text-lg mb-5 max-w-lg">
             بودكاست ملهم، مهام عملية، وتتبّع لتقدّمك — كل ما تحتاجه لتطوير ذاتك في مكان واحد.
           </p>
@@ -257,7 +297,7 @@ export default function HomePage() {
               {level}
             </div>
             <div>
-              <h3 className="font-bold text-neutral-900 dark:text-white">المستوى {level}</h3>
+              <h2 className="font-bold text-neutral-900 dark:text-white">المستوى {level}</h2>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 {xpProgress.needed - xpProgress.current} نقطة للمستوى التالي
               </p>
@@ -269,6 +309,9 @@ export default function HomePage() {
         </div>
         <ProgressBar value={xpProgress.percent} showLabel variant="accent" size="md" />
       </Card>
+
+      {/* Leaderboard — a real, always-visible competition feed */}
+      <LeaderboardPreviewCard />
 
       {/* Today's missions */}
       {todayMissions.length > 0 ? (
@@ -350,7 +393,7 @@ export default function HomePage() {
                 <Mic size={24} />
               </div>
               <div>
-                <h3 className="font-bold text-neutral-900 dark:text-neutral-100">استمع للبودكاست</h3>
+                <h2 className="font-bold text-neutral-900 dark:text-neutral-100">استمع للبودكاست</h2>
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">حلقات ملهمة في تطوير الذات</p>
               </div>
             </div>
@@ -363,7 +406,7 @@ export default function HomePage() {
                 <TrendingUp size={24} />
               </div>
               <div>
-                <h3 className="font-bold text-neutral-900 dark:text-neutral-100">تابع تقدّمك</h3>
+                <h2 className="font-bold text-neutral-900 dark:text-neutral-100">تابع تقدّمك</h2>
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">إحصائيات وإنجازات شخصية</p>
               </div>
             </div>

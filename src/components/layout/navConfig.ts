@@ -1,4 +1,4 @@
-import { Home, Mic, Users, Target, TrendingUp, Bell, User, Download, Settings2, Heart, type LucideIcon } from 'lucide-react';
+import { Home, Mic, Users, Target, Trophy, TrendingUp, Bell, User, Download, Settings2, Heart, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   label: string;
@@ -11,6 +11,7 @@ export const navItems: NavItem[] = [
   { label: 'البودكاست', path: '/podcasts', icon: Mic },
   { label: 'المقدمون', path: '/hosts', icon: Users },
   { label: 'المهام', path: '/missions', icon: Target },
+  { label: 'المتصدرون', path: '/leaderboard', icon: Trophy },
   { label: 'تقدّمي', path: '/progress', icon: TrendingUp },
   { label: 'التنزيلات', path: '/downloads', icon: Download },
   { label: 'المفضلة', path: '/favorites', icon: Heart },
@@ -20,6 +21,6 @@ export const navItems: NavItem[] = [
 ];
 
 // Bottom nav fits ~5 items on small screens; the full list lives in the sidebar
-const mobilePaths = new Set(['/', '/podcasts', '/hosts', '/missions', '/progress']);
+const mobilePaths = new Set(['/', '/podcasts', '/hosts', '/missions', '/leaderboard', '/progress']);
 
 export const mobileNavItems: NavItem[] = navItems.filter((i) => mobilePaths.has(i.path));

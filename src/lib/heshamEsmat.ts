@@ -39,6 +39,8 @@ export const HESHAM_ESMAT_HOST: Host = {
   category_id: null,
   is_verified: true,
   followers_count: 38600,
+  followers_source_url: HESHAM_ESMAT_SOURCE_URL,
+  followers_source_label: 'قناته الرسمية على يوتيوب',
   social_links: {
     youtube: HESHAM_ESMAT_SOURCE_URL,
   },

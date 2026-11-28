@@ -116,18 +116,23 @@ export function formatXp(xp: number): string {
   return xp.toString();
 }
 
+/**
+ * Exact listening duration: hours, minutes AND seconds. The old formatter
+ * dropped seconds once a minute or a day was reached, which made 24 h 1 m look
+ * like exactly one day. Everywhere this is used is an accounting figure, so the
+ * remainder must always be visible.
+ */
 export function formatListeningTime(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
-  if (total === 0) return '0 دقيقة';
-  const minutes = Math.floor(total / 60);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
   const remSeconds = total % 60;
-  // Show the seconds too, so 7:59 is never silently displayed as "7 دقيقة".
-  if (minutes === 0) return `${remSeconds} ثانية`;
-  if (minutes < 60) return remSeconds > 0 ? `${minutes} د ${remSeconds} ث` : `${minutes} دقيقة`;
-  const hours = Math.floor(minutes / 60);
-  const remMins = minutes % 60;
-  if (hours < 24) return remMins > 0 ? `${hours} س ${remMins} د` : `${hours} ساعة`;
-  const days = Math.floor(hours / 24);
-  const remHours = hours % 24;
-  return remHours > 0 ? `${days} ي ${remHours} س` : `${days} يوم`;
+  if (hours > 0) return `${hours} س ${minutes} د ${remSeconds} ث`;
+  if (minutes > 0) return `${minutes} د ${remSeconds} ث`;
+  return `${remSeconds} ث`;
+}
+
+/** Kept as a named alias for callers that explicitly want exact admin totals. */
+export function formatListeningTimePrecise(seconds: number): string {
+  return formatListeningTime(seconds);
 }

@@ -1,11 +1,10 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { Search, Headphones, X, SlidersHorizontal } from 'lucide-react';
+import { Search, Headphones, X, SlidersHorizontal, ChevronLeft, ChevronRight, Sparkles, Play } from 'lucide-react';
 import { Layout } from '@/components/layout';
 import { PodcastCard } from '@/components/PodcastCard';
 import { CarouselSection } from '@/components/CarouselSection';
 import { FeaturedHosts } from '@/components/FeaturedHosts';
 import { OptimizedImage } from '@/components/OptimizedImage';
-import { Badge } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { supabase } from '@/lib/supabase';
@@ -20,11 +19,77 @@ import {
   type PodcastLevel,
 } from '@/lib/podcastLevels';
 
-type FilterType = 'all' | 'religious' | 'scientific' | 'cultural' | 'motivational' | 'professional' | 'comedy' | 'leadership' | 'communication' | 'improv';
 type FilterLevel = 'all' | PodcastLevel;
 type CategoryWithCount = Category & { podcast_count?: number };
+type SortBy = 'newest' | 'alpha';
+
+interface TopicEpisode {
+  id: string;
+  title: string;
+  podcast_id: string;
+  audio_url?: string;
+  duration_seconds?: number;
+  image_url?: string | null;
+  podcast?: { id: string; title: string; cover_url?: string | null; host_name?: string | null } | null;
+}
+
+const TOPICS = [
+  { key: 'body-language', label: 'لغة الجسد', hint: 'حلقات مختارة من أكثر من بودكاست' },
+  { key: 'communication-arts', label: 'فنون التواصل', hint: 'بودكاستات التواصل والإقناع' },
+  { key: 'influence', label: 'الإقناع والتأثير', hint: 'حلقات عن فن التأثير' },
+] as const;
+type TopicKey = (typeof TOPICS)[number]['key'];
+const isTopicKey = (value: string): value is TopicKey => TOPICS.some((topic) => topic.key === value);
 
 const PAGE_SIZE = 24;
+const SECTION_SIZE = 8;
+
+/** Communication shows are grouped by what the show actually is, not by a loose keyword. */
+const isCommunicationPodcast = (podcast: Podcast): boolean =>
+  podcast.type === 'communication' ||
+  /فن العلاقات|The Art of Communication|من زكاها/.test(podcast.title);
+
+function TopicEpisodeCard({
+  episode,
+  compact,
+  onPlay,
+}: {
+  episode: TopicEpisode;
+  compact?: boolean;
+  onPlay: () => void;
+}) {
+  const cover = episode.image_url || episode.podcast?.cover_url;
+  return (
+    <button
+      onClick={onPlay}
+      className={`group text-right card-base p-3 card-hover ${compact ? 'w-72 flex-shrink-0' : 'w-full'}`}
+    >
+      <div className="relative w-full h-32 rounded-xl overflow-hidden mb-2 bg-neutral-200 dark:bg-neutral-800">
+        {cover ? (
+          <OptimizedImage
+            src={cover}
+            alt={episode.title}
+            width={480}
+            sizes="(max-width: 640px) 80vw, 288px"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-primary-700 to-primary-900 flex items-center justify-center text-white/90 text-3xl font-extrabold">
+            <Headphones size={30} />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+        <div className="absolute bottom-2 left-2 w-9 h-9 rounded-full bg-primary-600 text-white flex items-center justify-center shadow-lg">
+          <Play size={16} fill="currentColor" />
+        </div>
+      </div>
+      <p className="text-sm font-bold text-neutral-900 dark:text-white line-clamp-2">{episode.title}</p>
+      <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
+        {episode.podcast?.title || 'بودكاست'}
+      </p>
+    </button>
+  );
+}
 
 export default function PodcastsPage() {
   const { user, profile } = useAuth();
@@ -38,22 +103,29 @@ export default function PodcastsPage() {
     (cachedCatalog?.categories || []) as CategoryWithCount[]
   );
   const [continueEpisodes, setContinueEpisodes] = useState<(Episode & { podcast?: Podcast })[]>([]);
+  const [topicEpisodes, setTopicEpisodes] = useState<Record<TopicKey, TopicEpisode[]>>({
+    'body-language': [],
+    'communication-arts': [],
+    influence: [],
+  });
   const [loading, setLoading] = useState(!cachedCatalog);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [episodeCovers, setEpisodeCovers] = useState<Map<string, string>>(new Map());
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [filterType, setFilterType] = useState<FilterType>('all');
+  // `all`, a category name, or `topic:<key>` — one selection drives the strip.
+  const [selection, setSelection] = useState<string>('all');
+  const [filterType, setFilterType] = useState<string>('all');
   const [filterLevel, setFilterLevel] = useState<FilterLevel>('all');
+  const [sortBy, setSortBy] = useState<SortBy>('newest');
   const [showFilters, setShowFilters] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  // Rendering hundreds of covers at once starves the connection and makes
+  // Painting hundreds of covers at once starves the connection and makes
   // starting playback feel slow. Show a page at a time instead.
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [searchQuery, selectedCategory, filterType, filterLevel]);
+  }, [searchQuery, selection, filterType, filterLevel, sortBy]);
 
   // A horizontal chip row in an RTL page does not respond to a normal mouse
   // wheel. Translate vertical wheel movement into horizontal scrolling, while
@@ -77,9 +149,16 @@ export default function PodcastsPage() {
     return () => strip.removeEventListener('wheel', onWheel);
   }, []);
 
+  const scrollChips = (direction: 'next' | 'prev') => {
+    const strip = categoryStripRef.current;
+    if (!strip) return;
+    // RTL: scrolling towards later chips means a negative scrollLeft.
+    strip.scrollBy({ left: direction === 'next' ? -320 : 320, behavior: 'smooth' });
+  };
+
   const fetchPodcasts = useCallback(async () => {
     const [{ data: podcastsData }, { data: categoriesData }, { data: favData }, { data: episodeCoverData }] = await Promise.all([
-      // Only card/filter fields — pulling every long description for 766 shows
+      // Only card/filter fields — pulling every long description for 754 shows
       // made the list slower to open without being displayed anywhere.
       supabase
         .from('podcasts')
@@ -131,6 +210,33 @@ export default function PodcastsPage() {
     setLoading(false);
   }, [user]);
 
+  // Topic rails are built from real episode titles. A podcast is never
+  // relabelled as "body language" just because it has one such episode.
+  const fetchTopicEpisodes = useCallback(async () => {
+    const select = 'id,title,podcast_id,audio_url,duration_seconds,image_url,published_at,podcast:podcasts(id,title,cover_url,host_name)';
+    const [body, bodyAlt, influence] = await Promise.all([
+      supabase.from('episodes').select(select).ilike('title', '%لغة الجسد%').order('published_at', { ascending: false }).limit(30),
+      supabase.from('episodes').select(select).ilike('title', '%لغة جسدك%').order('published_at', { ascending: false }).limit(20),
+      supabase.from('episodes').select(select).ilike('title', '%الإقناع%').order('published_at', { ascending: false }).limit(30),
+    ]);
+    const merge = (...groups: (typeof body.data | null)[]) => {
+      const seen = new Set<string>();
+      const merged: TopicEpisode[] = [];
+      groups.forEach((group) => (group || []).forEach((row) => {
+        const episode = row as unknown as TopicEpisode;
+        if (!episode.id || seen.has(episode.id)) return;
+        seen.add(episode.id);
+        merged.push(episode);
+      }));
+      return merged;
+    };
+    setTopicEpisodes({
+      'body-language': merge(body.data, bodyAlt.data),
+      'communication-arts': [],
+      influence: merge(influence.data),
+    });
+  }, []);
+
   const fetchContinueListening = useCallback(async () => {
     if (!user) return;
     const { data: historyData } = await supabase
@@ -158,7 +264,8 @@ export default function PodcastsPage() {
   useEffect(() => {
     fetchPodcasts();
     fetchContinueListening();
-  }, [fetchPodcasts, fetchContinueListening]);
+    fetchTopicEpisodes();
+  }, [fetchPodcasts, fetchContinueListening, fetchTopicEpisodes]);
 
   const toggleFavorite = useCallback(async (podcastId: string) => {
     if (!user) return;
@@ -199,6 +306,28 @@ export default function PodcastsPage() {
     );
   }, [categories]);
 
+  const activeTopic = selection.startsWith('topic:') && isTopicKey(selection.slice(6))
+    ? selection.slice(6) as TopicKey
+    : null;
+  const selectedCategory = activeTopic ? 'all' : selection;
+
+  const communicationPodcasts = useMemo(
+    () => allPodcasts.filter(isCommunicationPodcast).sort((a, b) => a.title.localeCompare(b.title, 'ar')),
+    [allPodcasts]
+  );
+
+  // Category sections: every podcast appears exactly once, under its own
+  // category, ordered alphabetically so a category reads like a catalogue.
+  const categoryGroups = useMemo(
+    () => categoryOptions.map((category) => ({
+      name: category.name_ar,
+      podcasts: allPodcasts
+        .filter((p) => p.category?.name_ar === category.name_ar)
+        .sort((a, b) => a.title.localeCompare(b.title, 'ar')),
+    })).filter((group) => group.podcasts.length > 0),
+    [categoryOptions, allPodcasts]
+  );
+
   // Everything except the level filter. The level chips are built from this
   // set, so they only offer levels that actually exist for the current search,
   // category and type — with the number of podcasts each one will show.
@@ -219,11 +348,22 @@ export default function PodcastsPage() {
         // The categories table contains several rows with the same Arabic name,
         // so filter by the joined name, not by one specific duplicate id.
         if (selectedCategory !== 'all' && p.category?.name_ar !== selectedCategory) return false;
+        if (activeTopic === 'communication-arts' && !isCommunicationPodcast(p)) return false;
         if (filterType !== 'all' && p.type !== filterType) return false;
         return true;
       }),
-    [allPodcasts, searchQuery, selectedCategory, filterType]
+    [allPodcasts, searchQuery, selectedCategory, activeTopic, filterType]
   );
+
+  const typeOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    allPodcasts.forEach((p) => {
+      if (p.type) counts.set(p.type, (counts.get(p.type) || 0) + 1);
+    });
+    return [...counts.entries()]
+      .map(([value, count]) => ({ value, count, label: typeLabels[value] || value }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'ar'));
+  }, [allPodcasts]);
 
   const levelOptions = useMemo(() => {
     const counts = new Map<PodcastLevel, number>();
@@ -249,9 +389,21 @@ export default function PodcastsPage() {
     }
   }, [filterLevel, levelOptions]);
 
-  const filteredPodcasts = podcastsBeforeLevelFilter.filter(
-    (p) => filterLevel === 'all' || normalizePodcastLevel(p.audience_level) === filterLevel
-  );
+  const filteredPodcasts = useMemo(() => {
+    const list = podcastsBeforeLevelFilter.filter(
+      (p) => filterLevel === 'all' || normalizePodcastLevel(p.audience_level) === filterLevel
+    );
+    return [...list].sort((a, b) => sortBy === 'alpha'
+      ? a.title.localeCompare(b.title, 'ar')
+      : new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }, [podcastsBeforeLevelFilter, filterLevel, sortBy]);
+
+  const filteredTopicEpisodes = useMemo(() => {
+    if (!activeTopic || activeTopic === 'communication-arts') return [];
+    const list = topicEpisodes[activeTopic];
+    if (!searchQuery) return list;
+    return list.filter((ep) => matchesAnyArabicSearch(searchQuery, ep.title, ep.podcast?.title));
+  }, [activeTopic, topicEpisodes, searchQuery]);
 
   // Recommended: match user interests to category names
   const recommended = profile?.interests && profile.interests.length > 0
@@ -261,17 +413,30 @@ export default function PodcastsPage() {
           return profile.interests.some((interest) => interestToCategoryMap[interest] === catName);
         })
         .slice(0, 12)
-    : allPodcasts.slice(0, 12);
+    : [];
 
-  // New this week: created in last 7 days. The catalog was imported at once,
-  // so cap the carousel — rendering all 740 covers here delays playback.
-  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const newThisWeek = allPodcasts.filter((p) => new Date(p.created_at) > weekAgo).slice(0, 12);
+  const hasActiveFilters = Boolean(searchQuery) || selection !== 'all' || filterType !== 'all' || filterLevel !== 'all';
 
-  // Most popular: just use all for now (would need play counts)
-  const mostPopular = [...allPodcasts].sort((a, b) => a.title.localeCompare(b.title)).slice(0, 10);
+  const selectFilter = (value: string) => {
+    setSelection(value);
+    setFilterType('all');
+    setFilterLevel('all');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  const hasActiveFilters = searchQuery || selectedCategory !== 'all' || filterType !== 'all' || filterLevel !== 'all';
+  const clearFilters = () => {
+    setSearchQuery('');
+    setSelection('all');
+    setFilterType('all');
+    setFilterLevel('all');
+    setSortBy('newest');
+  };
+
+  const playTopicEpisode = (episode: TopicEpisode) => {
+    const ep = episode as unknown as Episode;
+    const podcast = episode.podcast as unknown as Podcast | undefined;
+    playEpisode(ep, podcast, [ep]);
+  };
 
   const handlePlayEpisodeFromHistory = (ep: Episode & { podcast?: Podcast; resumeAt?: number }) => {
     if (ep.podcast) {
@@ -320,33 +485,63 @@ export default function PodcastsPage() {
         )}
       </div>
 
-      {/* Category chips + filter toggle */}
+      {/* Category + topic strip, then the filter button */}
       <div className="flex items-center gap-2 mb-4">
+        <button
+          onClick={() => scrollChips('prev')}
+          className="flex-shrink-0 hidden sm:flex items-center justify-center w-8 h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-primary-600 hover:border-primary-300 transition-all"
+          aria-label="الفئات السابقة"
+        >
+          <ChevronRight size={17} />
+        </button>
         <div ref={categoryStripRef} className="flex-1 flex gap-2 overflow-x-auto no-scrollbar">
           <button
-            onClick={() => setSelectedCategory('all')}
+            onClick={() => selectFilter('all')}
             className={`px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all ${
-              selectedCategory === 'all'
+              selection === 'all'
                 ? 'bg-primary-600 text-white'
                 : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
             }`}
           >
-            الكل
+            الكل <span className="opacity-70">({allPodcasts.length})</span>
           </button>
           {categoryOptions.map((cat) => (
             <button
-              key={cat.name_ar}
-              onClick={() => setSelectedCategory(cat.name_ar)}
+              key={cat.id}
+              onClick={() => selectFilter(cat.name_ar)}
               className={`px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all ${
                 selectedCategory === cat.name_ar
                   ? 'bg-primary-600 text-white'
                   : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
               }`}
             >
-              {cat.name_ar}
+              {cat.name_ar} <span className="opacity-60">({cat.podcast_count || 0})</span>
+            </button>
+          ))}
+          <span className="w-px flex-shrink-0 bg-neutral-200 dark:bg-neutral-700 my-1" aria-hidden="true" />
+          {TOPICS.map((topic) => (
+            <button
+              key={topic.key}
+              onClick={() => selectFilter(`topic:${topic.key}`)}
+              title={topic.hint}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all ${
+                activeTopic === topic.key
+                  ? 'bg-accent-500 text-white'
+                  : 'bg-accent-50 dark:bg-accent-900/20 text-accent-700 dark:text-accent-300 hover:bg-accent-100 dark:hover:bg-accent-900/40'
+              }`}
+            >
+              <Sparkles size={14} className="flex-shrink-0" />
+              {topic.label}
             </button>
           ))}
         </div>
+        <button
+          onClick={() => scrollChips('next')}
+          className="flex-shrink-0 hidden sm:flex items-center justify-center w-8 h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-primary-600 hover:border-primary-300 transition-all"
+          aria-label="الفئات التالية"
+        >
+          <ChevronLeft size={17} />
+        </button>
         <button
           onClick={() => setShowFilters(!showFilters)}
           className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-sm transition-all ${
@@ -363,21 +558,29 @@ export default function PodcastsPage() {
       {/* Expandable filters */}
       {showFilters && (
         <div className="mb-6 p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 animate-fade-in-up">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-2">النوع</p>
               <div className="flex flex-wrap gap-2">
-                {(['all', 'religious', 'scientific', 'cultural', 'motivational', 'professional', 'comedy', 'leadership', 'communication', 'improv'] as FilterType[]).map((t) => (
+                <button
+                  onClick={() => setFilterType('all')}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                    filterType === 'all' ? 'bg-primary-600 text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
+                  }`}
+                >
+                  الكل ({allPodcasts.length})
+                </button>
+                {typeOptions.map((option) => (
                   <button
-                    key={t}
-                    onClick={() => setFilterType(t)}
+                    key={option.value}
+                    onClick={() => setFilterType(option.value)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all ${
-                      filterType === t
+                      filterType === option.value
                         ? 'bg-primary-600 text-white'
-                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
+                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700'
                     }`}
                   >
-                    {t === 'all' ? 'الكل' : typeLabels[t]}
+                    {option.label} ({option.count})
                   </button>
                 ))}
               </div>
@@ -397,18 +600,36 @@ export default function PodcastsPage() {
                         : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700'
                     }`}
                   >
-                    {option.label}
+                    {option.label} ({option.count})
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-2">الترتيب</p>
+              <div className="flex flex-wrap gap-2">
+                {([['newest', 'الأحدث'], ['alpha', 'أبجدياً']] as [SortBy, string][]).map(([value, label]) => (
+                  <button
+                    key={value}
+                    onClick={() => setSortBy(value)}
+                    className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                      sortBy === value
+                        ? 'bg-primary-600 text-white'
+                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700'
+                    }`}
+                  >
+                    {label}
                   </button>
                 ))}
               </div>
             </div>
           </div>
-          {(filterType !== 'all' || filterLevel !== 'all') && (
+          {hasActiveFilters && (
             <button
-              onClick={() => { setFilterType('all'); setFilterLevel('all'); }}
+              onClick={clearFilters}
               className="mt-3 text-sm font-semibold text-primary-600 dark:text-primary-400 hover:underline"
             >
-              مسح الفلاتر
+              مسح كل الفلاتر
             </button>
           )}
         </div>
@@ -419,17 +640,35 @@ export default function PodcastsPage() {
           <div className="w-10 h-10 rounded-full border-4 border-primary-600 border-t-transparent animate-spin" />
         </div>
       ) : hasActiveFilters ? (
-        // Grid view when searching/filtering
+        // Focused grid view when searching, filtering or browsing a topic
         <div>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
-            {filteredPodcasts.length} نتيجة
+            {activeTopic && activeTopic !== 'communication-arts'
+              ? `${filteredTopicEpisodes.length} حلقة`
+              : `${filteredPodcasts.length} نتيجة`}
             {filterLevel !== 'all' && (
               <span className="font-bold text-primary-600 dark:text-primary-400">
                 {' · '}المستوى: {podcastLevelLabel(filterLevel)}
               </span>
             )}
           </p>
-          {filteredPodcasts.length === 0 ? (
+
+          {activeTopic && activeTopic !== 'communication-arts' ? (
+            filteredTopicEpisodes.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
+                  <Search size={28} />
+                </div>
+                <p className="text-neutral-500 dark:text-neutral-400 font-semibold">لا توجد حلقات مطابقة</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredTopicEpisodes.slice(0, visibleCount).map((ep) => (
+                  <TopicEpisodeCard key={ep.id} episode={ep} onPlay={() => playTopicEpisode(ep)} />
+                ))}
+              </div>
+            )
+          ) : filteredPodcasts.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
                 <Search size={28} />
@@ -455,17 +694,21 @@ export default function PodcastsPage() {
               ))}
             </div>
           )}
-          {filteredPodcasts.length > visibleCount && (
+
+          {((activeTopic && activeTopic !== 'communication-arts' && filteredTopicEpisodes.length > visibleCount) ||
+            (!activeTopic && filteredPodcasts.length > visibleCount)) && (
             <button
               onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-200 bg-primary-50/60 py-3 text-sm font-bold text-primary-700 transition-all hover:border-primary-400 hover:bg-primary-100 dark:border-primary-900 dark:bg-primary-950/20 dark:text-primary-300 dark:hover:bg-primary-900/30"
             >
-              عرض المزيد ({filteredPodcasts.length - visibleCount} بودكاست متبقٍ)
+              عرض المزيد (
+              {(activeTopic ? filteredTopicEpisodes : filteredPodcasts).length - visibleCount}
+              {' متبقٍ'}
             </button>
           )}
         </div>
       ) : (
-        // Carousel view: show curated sections
+        // Default view: everything grouped under its own category
         <div>
           {/* Continue listening */}
           {continueEpisodes.length > 0 && (
@@ -503,7 +746,7 @@ export default function PodcastsPage() {
           {recommended.length > 0 && (
             <CarouselSection
               title="موصى لك"
-              subtitle={profile?.interests?.length ? "بناءً على اهتماماتك" : "اختيارات مميزة"}
+              subtitle="بناءً على اهتماماتك"
             >
               {recommended.map((p) => (
                 <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} episodeCover={episodeCovers.get(p.id)} compact />
@@ -511,39 +754,65 @@ export default function PodcastsPage() {
             </CarouselSection>
           )}
 
-          {/* New this week */}
-          {newThisWeek.length > 0 && (
-            <CarouselSection title="جديد هذا الأسبوع" subtitle="أحدث الإضافات">
-              {newThisWeek.map((p) => (
+          {/* Curated topic rails — real episodes, never a relabelled podcast */}
+          {topicEpisodes['body-language'].length > 0 && (
+            <CarouselSection
+              title="لغة الجسد"
+              subtitle={`${topicEpisodes['body-language'].length} حلقة من بودكاستات مختلفة`}
+              action={
+                <button
+                  onClick={() => selectFilter('topic:body-language')}
+                  className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap"
+                >
+                  عرض الكل
+                </button>
+              }
+            >
+              {topicEpisodes['body-language'].slice(0, 10).map((ep) => (
+                <TopicEpisodeCard key={ep.id} episode={ep} compact onPlay={() => playTopicEpisode(ep)} />
+              ))}
+            </CarouselSection>
+          )}
+
+          {communicationPodcasts.length > 0 && (
+            <CarouselSection
+              title="فنون التواصل"
+              subtitle={`${communicationPodcasts.length} بودكاست في التواصل والإقناع`}
+              action={
+                <button
+                  onClick={() => selectFilter('topic:communication-arts')}
+                  className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap"
+                >
+                  عرض الكل
+                </button>
+              }
+            >
+              {communicationPodcasts.slice(0, 12).map((p) => (
                 <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} episodeCover={episodeCovers.get(p.id)} compact />
               ))}
             </CarouselSection>
           )}
 
-          {/* Most popular */}
-          <CarouselSection title="الأكثر استماعاً" subtitle="ما يستمع إليه الجميع">
-            {mostPopular.map((p) => (
-              <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} episodeCover={episodeCovers.get(p.id)} compact />
-            ))}
-          </CarouselSection>
-
-          {/* Browse all */}
-          <div className="mb-4">
-            <h2 className="text-lg font-extrabold text-neutral-900 dark:text-white mb-4">تصفّح الكل</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-              {allPodcasts.slice(0, visibleCount).map((p) => (
-                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} episodeCover={episodeCovers.get(p.id)} />
+          {/* The full catalogue, filed under one category each */}
+          {categoryGroups.map((group) => (
+            <CarouselSection
+              key={group.name}
+              title={group.name}
+              subtitle={`${group.podcasts.length} بودكاست`}
+              action={
+                <button
+                  onClick={() => selectFilter(group.name)}
+                  className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap"
+                >
+                  عرض الكل ({group.podcasts.length})
+                </button>
+              }
+            >
+              {group.podcasts.slice(0, SECTION_SIZE).map((p) => (
+                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} episodeCover={episodeCovers.get(p.id)} compact />
               ))}
-            </div>
-            {allPodcasts.length > visibleCount && (
-              <button
-                onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-200 bg-primary-50/60 py-3 text-sm font-bold text-primary-700 transition-all hover:border-primary-400 hover:bg-primary-100 dark:border-primary-900 dark:bg-primary-950/20 dark:text-primary-300 dark:hover:bg-primary-900/30"
-              >
-                عرض المزيد ({allPodcasts.length - visibleCount} بودكاست متبقٍ)
-              </button>
-            )}
-          </div>
+            </CarouselSection>
+          ))}
         </div>
       )}
     </Layout>

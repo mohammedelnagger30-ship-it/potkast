@@ -127,7 +127,7 @@ export function ProfileIdentityCard({ compact = false }: { compact?: boolean }) 
 
           <div>
             <h2 className="text-xl font-extrabold">{displayName}</h2>
-            <p className="text-sm text-primary-100 mt-0.5" dir="ltr">{user?.email}</p>
+            <p className="text-sm text-primary-100 mt-0.5 break-all" dir="ltr">{user?.email}</p>
             {memberSince && (
               <p className="text-xs text-primary-200/80 mt-1">عضو منذ {memberSince}</p>
             )}

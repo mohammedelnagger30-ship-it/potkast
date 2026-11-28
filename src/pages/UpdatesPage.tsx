@@ -15,7 +15,7 @@ export default function UpdatesPage() {
           <RefreshCw size={22} />
         </div>
         <div>
-          <h1 className="text-xl font-extrabold text-neutral-900 dark:text-white">تحديثات التطبيق</h1>
+          <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">تحديثات التطبيق</h2>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             تابع أحدث النسخ، ونزّل التحديث وثبّته من جوه التطبيق
           </p>

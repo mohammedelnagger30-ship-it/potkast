@@ -23,26 +23,11 @@ const COVER_OVERRIDES: Record<string, string> = {
   '053d2ac3-bb78-5607-afde-e4342aca6cc4': 'https://i.ytimg.com/vi/uyKVwqs3iIY/maxresdefault.jpg', // قصة التأهيل
   '87bc3a87-dbaa-5311-ac97-ba2f0c9f6b23': 'https://i.ytimg.com/vi/RkHvi2E8NnE/sddefault.jpg', // أضلني صاحبي
   '97e440b7-bef7-597c-a67c-40dbfa6ef98a': 'https://i.ytimg.com/vi/BE5-FL-t1R8/maxresdefault.jpg', // محاضرات متنوعة
+
+  // محمد السعدني — the feed's Simplecast artwork now returns 403, so use the
+  // official artwork of «في الحضارة» (Al Araby programme promo) instead.
+  '5be81f1d-dced-4872-95c6-b5fe349cdfbd': 'https://i.ytimg.com/vi/namSSqEcrGQ/maxresdefault.jpg', // في الحضارة
 };
-
-function isReusedPortrait(url: string, host?: Podcast['host']): boolean {
-  try {
-    const parsed = new URL(url);
-    const hostname = parsed.hostname.toLowerCase();
-    const path = parsed.pathname.toLowerCase();
-
-    if (hostname.endsWith('facebook.com') && path.includes('/picture')) return true;
-    if (hostname === 'raw.githubusercontent.com' && path.endsWith('/a-abdelmonem.jpg')) return true;
-
-    if (host?.photo_url) {
-      const portrait = new URL(host.photo_url);
-      if (portrait.href === parsed.href) return true;
-    }
-  } catch {
-    // Malformed URLs are handled by the image component; never override here.
-  }
-  return false;
-}
 
 /**
  * Cover of the first episode when available, then verified series artwork,

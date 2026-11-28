@@ -1,9 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Layout } from '@/components/layout';
-import { Card, CardHeader, Button } from '@/components/ui';
+import { Card, CardHeader } from '@/components/ui';
 import {
-  Bell, BellOff, Lightbulb, Clock, Target, Check, ChevronLeft,
-  Send, AlertCircle, Zap,
+  Bell, BellOff, Lightbulb, Clock, Target, ChevronLeft, AlertCircle, Zap,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -12,10 +11,9 @@ import {
   updateNotificationSettings,
   subscribeToPush,
   unsubscribeFromPush,
-  createNotification,
-  sendTestPush,
   getPushPermission,
   isNativePush,
+  resumePushForUser,
   NOTIFICATION_TYPE_OPTIONS,
   type NotificationSettings,
   type NotificationType,
@@ -42,12 +40,13 @@ export default function NotificationSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [pushStatus, setPushStatus] = useState<NotificationPermission>('default');
-  const [testSent, setTestSent] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const loadSettings = useCallback(async () => {
     if (!user) return;
     setLoading(true);
+    // Repair a missing/rotated token before reading the saved state, so the
+    // screen never reports "enabled" while the device cannot receive push.
+    await resumePushForUser(user.id);
     let s = await ensureNotificationSettings(user.id);
     const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     if (s && 'timezone' in s && s.timezone !== browserZone) {
@@ -63,21 +62,39 @@ export default function NotificationSettingsPage() {
     loadSettings();
   }, [loadSettings]);
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 5000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
-  const updateSetting = async (key: keyof NotificationSettings, value: any) => {
+  const updateSetting = async <K extends keyof NotificationSettings>(
+    key: K,
+    value: NotificationSettings[K]
+  ) => {
     if (!user || !settings) return;
-    if (!(key in settings)) {
-      setNotice('حدّث قاعدة البيانات أولاً لتفعيل هذا الإعداد.');
-      return;
-    }
+    if (!(key in settings)) return;
     setSaving(true);
     setSettings({ ...settings, [key]: value });
-    await updateNotificationSettings(user.id, { [key]: value } as any);
+    await updateNotificationSettings(user.id, { [key]: value } as Partial<NotificationSettings>);
+    setSaving(false);
+  };
+
+  // The digest Edge Function reads `types_enabled`, not these two master
+  // switches. Keep both in sync so turning a master switch off really stops
+  // that notification type.
+  const updateMasterToggle = async (
+    key: 'daily_tip_enabled' | 'reminder_enabled',
+    value: boolean,
+    type: NotificationType
+  ) => {
+    if (!user || !settings || saving) return;
+    const current = settings.types_enabled?.length
+      ? settings.types_enabled
+      : NOTIFICATION_TYPE_OPTIONS.map((option) => option.key);
+    const types = value
+      ? Array.from(new Set([...current, type]))
+      : current.filter((item) => item !== type);
+    setSettings({ ...settings, [key]: value, types_enabled: types });
+    setSaving(true);
+    await updateNotificationSettings(user.id, {
+      [key]: value,
+      types_enabled: types,
+    } as Partial<NotificationSettings>);
     setSaving(false);
   };
 
@@ -122,24 +139,6 @@ export default function NotificationSettingsPage() {
     updateSetting('types_enabled', updated);
   };
 
-  const sendTestNotification = async () => {
-    if (!user) return;
-    const delivered = await sendTestPush();
-    if (!delivered) {
-      await createNotification(
-        user.id,
-        'tip',
-        'إشعار تجريبي',
-        'تم تفعيل الإشعارات بنجاح! ستصلك نصائح يومية وتذكيرات مهام هنا.',
-        null,
-        true
-      );
-    }
-    setNotice(delivered ? 'وصل الإشعار التجريبي إلى جهازك وداخل التطبيق' : 'الإشعار التجريبي ظهر داخل التطبيق فقط — راجع إعداد الـ Push من Supabase');
-    setTestSent(true);
-    setTimeout(() => setTestSent(false), 5000);
-  };
-
   if (loading) {
     return (
       <Layout title="إعدادات الإشعارات">
@@ -152,12 +151,6 @@ export default function NotificationSettingsPage() {
 
   return (
     <Layout title="إعدادات الإشعارات">
-      {notice && (
-        <div className="mb-4 rounded-xl bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 px-4 py-3 text-sm font-semibold text-primary-800 dark:text-primary-200">
-          {notice}
-        </div>
-      )}
-
       {/* Push notification card */}
       <Card className="mb-6">
         <CardHeader
@@ -185,6 +178,13 @@ export default function NotificationSettingsPage() {
                     ? `الإشعارات مفعّلة على ${isNativePush() ? 'هذا الجهاز' : 'المتصفح'}`
                     : 'اضغط لتفعيل الإشعارات'}
                 </p>
+                {settings?.push_enabled && (
+                  <p className="text-[11px] font-semibold text-success-600 dark:text-success-400 mt-0.5">
+                    {isNativePush()
+                      ? settings.device_token ? 'جاهز للإرسال إلى الجهاز' : 'جارٍ تسجيل الجهاز…'
+                      : settings.push_subscription ? 'جاهز للإرسال إلى المتصفح' : 'جارٍ تسجيل المتصفح…'}
+                  </p>
+                )}
               </div>
             </div>
             <button
@@ -209,17 +209,9 @@ export default function NotificationSettingsPage() {
             </div>
           )}
 
-          {settings?.push_enabled && (
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={sendTestNotification}
-              leftIcon={testSent ? <Check size={16} /> : <Send size={16} />}
-              className="w-full"
-            >
-              {testSent ? 'تم إرسال إشعار تجريبي' : 'إرسال إشعار تجريبي'}
-            </Button>
-          )}
+          <p className="text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+            الإشعارات هنا مرتبطة بأحداث حقيقية في التطبيق: نصيحة اليوم، مهامك، إنجازاتك، حلقات المقدمين اللي بتتابعهم، وتحديثات سدى. لا توجد إشعارات تجريبية.
+          </p>
         </div>
       </Card>
 
@@ -242,7 +234,7 @@ export default function NotificationSettingsPage() {
             </div>
           </div>
           <button
-            onClick={() => updateSetting('daily_tip_enabled', !settings?.daily_tip_enabled)}
+            onClick={() => updateMasterToggle('daily_tip_enabled', !settings?.daily_tip_enabled, 'tip')}
             className={`relative w-12 h-7 rounded-full transition-all ${
               settings?.daily_tip_enabled ? 'bg-success-500' : 'bg-neutral-300 dark:bg-neutral-600'
             }`}
@@ -274,7 +266,7 @@ export default function NotificationSettingsPage() {
               </div>
             </div>
             <button
-              onClick={() => updateSetting('reminder_enabled', !settings?.reminder_enabled)}
+              onClick={() => updateMasterToggle('reminder_enabled', !settings?.reminder_enabled, 'reminder')}
               className={`relative w-12 h-7 rounded-full transition-all ${
                 settings?.reminder_enabled ? 'bg-success-500' : 'bg-neutral-300 dark:bg-neutral-600'
               }`}

@@ -10,7 +10,7 @@ export function UpdateCard() {
   const {
     currentVersion, latest, available, checking, lastCheckedAt, error,
     download, checkForUpdates, dismissUpdate, startDownload, installUpdate,
-    cancelDownload,
+    cancelDownload, openDownloadUrl,
   } = useUpdate();
 
   const busy = download.status === 'starting'
@@ -97,7 +97,24 @@ export function UpdateCard() {
           </div>
 
           {download.error && (
-            <p className="mt-3 pr-[52px] text-xs font-semibold text-error-600 dark:text-error-400">{download.error}</p>
+            <div className="mt-3 pr-[52px] space-y-2">
+              <p className="text-xs font-semibold text-error-600 dark:text-error-400">{download.error}</p>
+              {download.errorDetail && (
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 break-words" dir="auto">
+                  السبب: {download.errorDetail}
+                </p>
+              )}
+              {latest.apkUrl && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={openDownloadUrl}
+                  leftIcon={<ExternalLink size={14} />}
+                >
+                  افتح رابط التحميل في المتصفح
+                </Button>
+              )}
+            </div>
           )}
         </div>
       ) : (

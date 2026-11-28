@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Layout } from '@/components/layout';
 import { Card, CardHeader, Badge, ProgressBar } from '@/components/ui';
 import {
-  TrendingUp, Award, Calendar, Zap, Flame, Mic, Target,
+  Activity, Award, Calendar, Zap, Flame, Mic, Target,
   BookOpen, Footprints, CheckCircle, Sparkles, Trophy, Clock, Headphones,
+  AlertCircle, RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -12,7 +13,8 @@ import {
   formatListeningTime, type Achievement,
 } from '@/lib/gamification';
 import { CategoryRadarChart, WeeklyBarChart, CalendarHeatmap } from '@/components/Charts';
-import type { UserMission } from '@/types/mission';
+import { LISTENING_CREDITED_EVENT } from '@/lib/progress';
+import { localDateKey, localDateKeyFromIso } from '@/lib/appDate';
 
 const iconMap: Record<string, typeof Award> = {
   footprints: Footprints,
@@ -46,9 +48,100 @@ interface HeatmapDay {
   level: number;
 }
 
+interface UserActivityEvent {
+  type: string;
+  label: string;
+  item: string;
+  amount: number;
+  at: string;
+}
+
+interface HistoryItem {
+  episode_id: string;
+  progress_seconds: number;
+  completed: boolean;
+  updated_at: string;
+  episode?: {
+    id: string;
+    title: string;
+    duration_seconds: number;
+    podcast?: {
+      id: string;
+      title: string;
+      category_id: string | null;
+      host?: { id: string; name_ar: string; slug: string } | null;
+      category?: { id: string; name_ar: string; color: string; icon: string } | null;
+    } | null;
+  } | null;
+}
+
+interface CompletedMission {
+  id: string;
+  completed_at: string | null;
+  assigned_date: string | null;
+  status: string;
+  mission?: {
+    id: string;
+    title: string;
+    xp_reward: number;
+    category_id: string | null;
+    category?: { id: string; name_ar: string; color: string; icon: string } | null;
+  } | null;
+}
+
+interface ProgressPayload {
+  success: boolean;
+  today: string;
+  timezone: string;
+  stats: {
+    xp: number;
+    totalListeningSeconds: number;
+    missionsCompleted: number;
+    currentStreak: number;
+    longestStreak: number;
+    lastActiveDate: string | null;
+  };
+  history: HistoryItem[];
+  completedMissions: CompletedMission[];
+  dailyListening: Record<string, number>;
+  categoryListeningSeconds: Record<string, number>;
+  categories: Array<{ id: string; name_ar: string; icon: string; color: string }>;
+  activity: UserActivityEvent[];
+}
+
+const dateValue = (key: string) => Date.parse(`${key}T00:00:00Z`);
+
+function streakFromDates(dates: string[], today: string) {
+  const unique = [...new Set(dates.filter(Boolean))].sort().reverse();
+  let current = 0;
+  if (unique.length > 0) {
+    const yesterday = localDateKey(dateValue(today) - 86400000, 'UTC');
+    if (unique[0] === today || unique[0] === yesterday) {
+      current = 1;
+      for (let i = 1; i < unique.length; i++) {
+        if ((dateValue(unique[i - 1]) - dateValue(unique[i])) / 86400000 === 1) current++;
+        else break;
+      }
+    }
+  }
+
+  const ascending = [...unique].sort();
+  let longest = 0;
+  let running = 0;
+  ascending.forEach((day, index) => {
+    if (index === 0 || (dateValue(day) - dateValue(ascending[index - 1])) / 86400000 !== 1) running = 1;
+    else running++;
+    longest = Math.max(longest, running);
+  });
+
+  return { current, longest, activeDays: unique.length };
+}
+
 export default function ProgressPage() {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [dataReady, setDataReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [xp, setXp] = useState(0);
   const [missionsCompleted, setMissionsCompleted] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -60,220 +153,157 @@ export default function ProgressPage() {
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [weeklyActivity, setWeeklyActivity] = useState<WeeklyActivity[]>([]);
   const [heatmapDays, setHeatmapDays] = useState<HeatmapDay[]>([]);
+  const [activity, setActivity] = useState<UserActivityEvent[]>([]);
+  const todaySecondsRef = useRef(0);
 
   const loadProgress = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
     setLoading(true);
+    setLoadError(null);
 
-    // Fetch completed missions with category info
-    const { data: completedMissions } = await supabase
-      .from('user_missions')
-      .select('id, completed_at, assigned_date, status, mission:missions(*, category:categories(*))')
-      .eq('user_id', user.id)
-      .eq('status', 'completed');
+    try {
+      // Every number on this screen comes from one owner-only RPC. A failed
+      // read throws here; it is never converted into a zero or cached.
+      const { data, error } = await supabase.rpc('get_my_progress', { p_days: 84 });
+      if (error) throw new Error(error.message);
+      const payload = data as ProgressPayload | null;
+      if (!payload || payload.success !== true) {
+        throw new Error('تعذّر قراءة بيانات التقدّم من الخادم.');
+      }
 
-    const completed = (completedMissions as unknown as UserMission[]) || [];
-    setMissionsCompleted(completed.length);
+      const stats = payload.stats || {};
+      const currentXp = Math.max(0, Math.floor(stats.xp || 0));
+      const history = payload.history || [];
+      const completed = payload.completedMissions || [];
+      const daily = payload.dailyListening || {};
+      const todayKey = payload.today || localDateKey();
 
-    // Fetch listening history with episode duration info
-    const { data: listened } = await supabase
-      .from('listening_history')
-      .select('id, episode_id, progress_seconds, completed, updated_at, episode:episodes(*, podcast:podcasts(*, category:categories(*), host:hosts(*)))')
-      .eq('user_id', user.id);
+      setXp(currentXp);
+      setMissionsCompleted(Math.max(0, Math.floor(stats.missionsCompleted ?? completed.length)));
+      setTotalListeningSeconds(Math.max(0, Math.floor(stats.totalListeningSeconds || 0)));
+      setListenedCount(history.length);
+      todaySecondsRef.current = daily[todayKey] || 0;
+      setActivity(payload.activity || []);
 
-    const listenedData = listened || [];
-    setListenedCount(listenedData.length);
+      const completedDates = completed
+        .filter((um) => um.completed_at)
+        .map((um) => localDateKeyFromIso(um.completed_at));
+      const computed = streakFromDates(completedDates, todayKey);
+      setStreak(computed.current);
+      setActiveDays(computed.activeDays);
+      setLongestStreak(Math.max(computed.longest, Math.max(0, Math.floor(stats.longestStreak || 0))));
 
-    // Total listening seconds
-    const totalSeconds = listenedData.reduce((sum: number, item: any) => {
-      const progress = item.progress_seconds || 0;
-      return sum + progress;
-    }, 0);
-    setTotalListeningSeconds(totalSeconds);
-
-    // XP
-    const currentXp = profile?.xp || 0;
-    setXp(currentXp);
-
-    // Calculate streak from completed mission dates
-    const allCompletedDates = completed
-      .filter((um) => um.completed_at)
-      .map((um) => new Date(um.completed_at!).toISOString().split('T')[0]);
-    const uniqueDates = [...new Set(allCompletedDates)].sort().reverse();
-
-    let currentStreak = 0;
-    if (uniqueDates.length > 0) {
-      const todayStr = new Date().toISOString().split('T')[0];
-      const yesterdayStr = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-      if (uniqueDates[0] === todayStr || uniqueDates[0] === yesterdayStr) {
-        currentStreak = 1;
-        for (let i = 1; i < uniqueDates.length; i++) {
-          const prev = new Date(uniqueDates[i - 1]);
-          const curr = new Date(uniqueDates[i]);
-          const diff = (prev.getTime() - curr.getTime()) / 86400000;
-          if (Math.round(diff) === 1) {
-            currentStreak++;
-          } else {
-            break;
-          }
+      const catMissionMap: Record<string, number> = {};
+      const catXpMap: Record<string, number> = {};
+      const catListenMap: Record<string, number> = {};
+      completed.forEach((um) => {
+        const catId = um.mission?.category_id;
+        if (catId) {
+          catMissionMap[catId] = (catMissionMap[catId] || 0) + 1;
+          catXpMap[catId] = (catXpMap[catId] || 0) + (um.mission?.xp_reward || 0);
         }
-      }
-    }
-    setStreak(currentStreak);
-    setActiveDays(uniqueDates.length);
+      });
+      // Category minutes come from the credited ledger, not from furthest
+      // playback position. Seeking forward must never look like listening.
+      const categorySeconds = payload.categoryListeningSeconds || {};
+      Object.entries(categorySeconds).forEach(([catId, seconds]) => {
+        catListenMap[catId] = Math.max(0, Math.floor(seconds / 60));
+      });
 
-    // Calculate longest streak
-    let maxStreak = 0;
-    let tempStreak = 0;
-    const sortedAsc = [...uniqueDates].sort();
-    for (let i = 0; i < sortedAsc.length; i++) {
-      if (i === 0) {
-        tempStreak = 1;
-      } else {
-        const prev = new Date(sortedAsc[i - 1]);
-        const curr = new Date(sortedAsc[i]);
-        const diff = (curr.getTime() - prev.getTime()) / 86400000;
-        if (Math.round(diff) === 1) {
-          tempStreak++;
-        } else {
-          tempStreak = 1;
+      const maxMissions = Math.max(...Object.values(catMissionMap), 1);
+      const maxListen = Math.max(...Object.values(catListenMap), 1);
+      const catData: CategoryProgressData[] = (payload.categories || []).map((cat) => {
+        const missions = catMissionMap[cat.id] || 0;
+        const minutes = catListenMap[cat.id] || 0;
+        const missionPct = (missions / maxMissions) * 100;
+        const listenPct = (minutes / maxListen) * 100;
+        return {
+          label: cat.name_ar,
+          value: Math.round((missionPct + listenPct) / 2),
+          missionsCompleted: missions,
+          minutesListened: minutes,
+          xp: catXpMap[cat.id] || 0,
+        };
+      }).filter((c) => c.missionsCompleted > 0 || c.minutesListened > 0)
+        .sort((a, b) => b.value - a.value);
+      setCategoryProgress(catData);
+
+      const dayLabels = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+      const weekData: WeeklyActivity[] = [];
+      for (let i = 6; i >= 0; i--) {
+        const date = new Date(dateValue(todayKey) - i * 86400000);
+        const dateStr = localDateKey(date, 'UTC');
+        const dayMissions = completed.filter((um) => localDateKeyFromIso(um.completed_at) === dateStr);
+        weekData.push({
+          day: dayLabels[date.getUTCDay()],
+          missions: dayMissions.length,
+          xp: dayMissions.reduce((sum, um) => sum + (um.mission?.xp_reward || 0), 0),
+          listening: Math.floor((daily[dateStr] || 0) / 60),
+        });
+      }
+      setWeeklyActivity(weekData);
+
+      const dateCountMap: Record<string, number> = {};
+      completedDates.forEach((day) => {
+        dateCountMap[day] = (dateCountMap[day] || 0) + 1;
+      });
+      Object.entries(daily).forEach(([day, seconds]) => {
+        if (seconds > 0) dateCountMap[day] = (dateCountMap[day] || 0) + 1;
+      });
+      const maxCount = Math.max(...Object.values(dateCountMap), 1);
+      const heatDays: HeatmapDay[] = [];
+      for (let i = 83; i >= 0; i--) {
+        const dateStr = localDateKey(dateValue(todayKey) - i * 86400000, 'UTC');
+        const count = dateCountMap[dateStr] || 0;
+        heatDays.push({ date: dateStr, count, level: count === 0 ? 0 : Math.ceil((count / maxCount) * 4) });
+      }
+      setHeatmapDays(heatDays);
+
+      setAchievements(achievementDefs.map((def) => {
+        let unlocked = false;
+        switch (def.metric) {
+          case 'missions': unlocked = completed.length >= def.threshold; break;
+          case 'streak': unlocked = computed.longest >= def.threshold; break;
+          case 'xp': unlocked = currentXp >= def.threshold; break;
+          case 'podcasts': unlocked = history.length >= def.threshold; break;
         }
-      }
-      maxStreak = Math.max(maxStreak, tempStreak);
+        return { ...def, unlocked };
+      }));
+
+      setDataReady(true);
+    } catch (err) {
+      // Keep the last successful snapshot. A network/permission failure is not
+      // a real zero and must never overwrite data the user already saw.
+      setLoadError(err instanceof Error ? err.message : 'تعذّر تحميل التقدّم.');
+    } finally {
+      setLoading(false);
     }
-    setLongestStreak(maxStreak);
-
-    // Fetch all categories for radar chart
-    const { data: allCategories } = await supabase
-      .from('categories')
-      .select('id, name_ar, icon, color')
-      .order('name_ar');
-
-    // Build category progress data
-    const catMissionMap: Record<string, number> = {};
-    const catXpMap: Record<string, number> = {};
-    const catListenMap: Record<string, number> = {};
-
-    completed.forEach((um) => {
-      const catId = um.mission?.category_id;
-      if (catId) {
-        catMissionMap[catId] = (catMissionMap[catId] || 0) + 1;
-        catXpMap[catId] = (catXpMap[catId] || 0) + (um.mission?.xp_reward || 0);
-      }
-    });
-
-    listenedData.forEach((item: any) => {
-      const catId = item.episode?.podcast?.category_id;
-      if (catId) {
-        catListenMap[catId] = (catListenMap[catId] || 0) + Math.floor((item.progress_seconds || 0) / 60);
-      }
-    });
-
-    const maxMissions = Math.max(...Object.values(catMissionMap), 1);
-    const maxListen = Math.max(...Object.values(catListenMap), 1);
-
-    const catData: CategoryProgressData[] = (allCategories || []).map((cat: any) => {
-      const missions = catMissionMap[cat.id] || 0;
-      const minutes = catListenMap[cat.id] || 0;
-      const catXp = catXpMap[cat.id] || 0;
-      const missionPct = (missions / maxMissions) * 100;
-      const listenPct = (minutes / maxListen) * 100;
-      return {
-        label: cat.name_ar,
-        value: Math.round((missionPct + listenPct) / 2),
-        missionsCompleted: missions,
-        minutesListened: minutes,
-        xp: catXp,
-      };
-    }).filter((c) => c.missionsCompleted > 0 || c.minutesListened > 0)
-      .sort((a, b) => b.value - a.value);
-
-    setCategoryProgress(catData);
-
-    // Weekly activity (last 7 days)
-    const dayLabels = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-    const today = new Date();
-    const weekData: WeeklyActivity[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const date = new Date(today);
-      date.setDate(today.getDate() - i);
-      const dateStr = date.toISOString().split('T')[0];
-      const dayName = dayLabels[date.getDay()];
-
-      const dayMissions = completed.filter((um) => {
-        if (!um.completed_at) return false;
-        return new Date(um.completed_at).toISOString().split('T')[0] === dateStr;
-      });
-
-      const dayXp = dayMissions.reduce((sum, um) => sum + (um.mission?.xp_reward || 0), 0);
-
-      const dayListening = listenedData.filter((item: any) => {
-        if (!item.updated_at) return false;
-        return new Date(item.updated_at).toISOString().split('T')[0] === dateStr;
-      });
-      const listenSeconds = dayListening.reduce((sum: number, item: any) => sum + (item.progress_seconds || 0), 0);
-
-      weekData.push({
-        day: dayName,
-        missions: dayMissions.length,
-        xp: dayXp,
-        listening: Math.floor(listenSeconds / 60),
-      });
-    }
-    setWeeklyActivity(weekData);
-
-    // Calendar heatmap (last 84 days = 12 weeks)
-    const heatDays: HeatmapDay[] = [];
-    const dateCountMap: Record<string, number> = {};
-    completed.forEach((um) => {
-      if (um.completed_at) {
-        const d = new Date(um.completed_at).toISOString().split('T')[0];
-        dateCountMap[d] = (dateCountMap[d] || 0) + 1;
-      }
-    });
-    listenedData.forEach((item: any) => {
-      if (item.updated_at) {
-        const d = new Date(item.updated_at).toISOString().split('T')[0];
-        dateCountMap[d] = (dateCountMap[d] || 0) + 1;
-      }
-    });
-
-    const maxCount = Math.max(...Object.values(dateCountMap), 1);
-    for (let i = 83; i >= 0; i--) {
-      const date = new Date(today);
-      date.setDate(today.getDate() - i);
-      const dateStr = date.toISOString().split('T')[0];
-      const count = dateCountMap[dateStr] || 0;
-      const level = count === 0 ? 0 : Math.ceil((count / maxCount) * 4);
-      heatDays.push({ date: dateStr, count, level });
-    }
-    setHeatmapDays(heatDays);
-
-    // Achievements
-    const unlockedAchievements: Achievement[] = achievementDefs.map((def) => {
-      let unlocked = false;
-      switch (def.metric) {
-        case 'missions': unlocked = completed.length >= def.threshold; break;
-        case 'streak': unlocked = maxStreak >= def.threshold; break;
-        case 'xp': unlocked = currentXp >= def.threshold; break;
-        case 'podcasts': unlocked = listenedData.length >= def.threshold; break;
-      }
-      return { ...def, unlocked };
-    });
-    setAchievements(unlockedAchievements);
-
-    setLoading(false);
-  }, [user, profile]);
+  }, [user?.id]);
 
   useEffect(() => {
-    loadProgress();
+    void loadProgress();
   }, [loadProgress]);
+
+  useEffect(() => {
+    const onCredit = (event: Event) => {
+      const seconds = (event as CustomEvent<{ seconds?: number }>).detail?.seconds || 0;
+      if (seconds <= 0) return;
+      setTotalListeningSeconds((current) => current + seconds);
+      todaySecondsRef.current += seconds;
+      setWeeklyActivity((current) => current.map((day, index) =>
+        index === current.length - 1
+          ? { ...day, listening: Math.floor(todaySecondsRef.current / 60) }
+          : day
+      ));
+    };
+    window.addEventListener(LISTENING_CREDITED_EVENT, onCredit);
+    return () => window.removeEventListener(LISTENING_CREDITED_EVENT, onCredit);
+  }, []);
 
   const levelInfo = getLevelInfo(xp);
   const xpProgress = xpProgressInLevel(xp);
   const overallPercent = xpProgress.percent;
 
-  // Radar chart data from category progress
   const radarData = categoryProgress.map((c) => ({
     category: c.label.length > 10 ? c.label.substring(0, 8) + '…' : c.label,
     value: c.value,
@@ -289,12 +319,42 @@ export default function ProgressPage() {
     );
   }
 
+  if (!dataReady) {
+    return (
+      <Layout title="تقدّمي">
+        <Card className="py-10 text-center">
+          <AlertCircle className="mx-auto mb-3 text-amber-500" size={32} />
+          <h2 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">تعذّر تحميل بيانات التقدّم</h2>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
+            {loadError || 'تحقّق من الاتصال وحاول مرة أخرى.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => { void loadProgress(); }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white font-bold text-sm"
+          >
+            <RefreshCw size={15} /> إعادة المحاولة
+          </button>
+        </Card>
+      </Layout>
+    );
+  }
+
   return (
     <Layout title="تقدّمي">
-      {/* Overall progress ring + level info */}
+      {loadError && (
+        <div className="mb-4 flex items-center gap-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 p-3 text-sm text-amber-800 dark:text-amber-200">
+          <AlertCircle size={17} className="flex-shrink-0" />
+          <span className="flex-1">تعذّ تحديث بعض البيانات: {loadError}. المعروض أدناه آخر قراءة ناجحة.</span>
+          <button type="button" onClick={() => { void loadProgress(); }} className="font-bold underline whitespace-nowrap">
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
+
       <div className="mb-6">
-        <Card className="flex items-center gap-6">
-          <div className="relative w-32 h-32 flex-shrink-0">
+        <Card className="flex flex-col items-center gap-4 text-center sm:flex-row sm:gap-6 sm:text-left">
+          <div className="relative w-24 h-24 sm:w-32 sm:h-32 flex-shrink-0">
             <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
               <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" className="stroke-neutral-200 dark:stroke-neutral-800" />
               <circle
@@ -310,8 +370,8 @@ export default function ProgressPage() {
               <span className="text-xs text-neutral-500 dark:text-neutral-400">المستوى {levelInfo.level}</span>
             </div>
           </div>
-          <div>
-            <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white mb-1">
+          <div className="min-w-0">
+            <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white mb-1 break-words">
               {levelInfo.title}
             </h2>
             <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -331,7 +391,6 @@ export default function ProgressPage() {
         </Card>
       </div>
 
-      {/* Stats grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
           { icon: Zap, label: 'نقاط الخبرة', value: xp.toLocaleString('ar-EG'), color: 'text-accent-500' },
@@ -349,7 +408,6 @@ export default function ProgressPage() {
         ))}
       </div>
 
-      {/* Radar chart */}
       {radarData.length >= 3 && (
         <Card className="mb-6">
           <CardHeader title="خريطة التطوّر" subtitle="تقدّمك في كل مجال تطويري" />
@@ -357,13 +415,11 @@ export default function ProgressPage() {
         </Card>
       )}
 
-      {/* Weekly activity bar chart */}
       <Card className="mb-6">
         <CardHeader title="نشاط هذا الأسبوع" subtitle="المهام المكتملة خلال آخر 7 أيام" />
         <WeeklyBarChart data={weeklyActivity} />
       </Card>
 
-      {/* Category progress bars */}
       {categoryProgress.length > 0 && (
         <Card className="mb-6">
           <CardHeader title="التقدّم حسب المجال" subtitle="نسبة إنجازك في كل مجال" />
@@ -388,38 +444,64 @@ export default function ProgressPage() {
         </Card>
       )}
 
-      {/* Listening stats */}
       <Card className="mb-6">
         <CardHeader title="نشاط الاستماع" subtitle="إحصائيات البودكاست" />
-        <div className="grid grid-cols-2 gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400">
               <Headphones size={26} />
             </div>
-            <div>
-              <p className="text-2xl font-extrabold text-neutral-900 dark:text-white">{listenedCount}</p>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-extrabold text-neutral-900 dark:text-white">{listenedCount}</p>
               <p className="text-sm text-neutral-500 dark:text-neutral-400">حلقة استمعت لها</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-accent-100 dark:bg-accent-900/30 text-accent-600 dark:text-accent-400">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-accent-100 dark:bg-accent-900/30 text-accent-600 dark:text-accent-400">
               <Clock size={26} />
             </div>
-            <div>
-              <p className="text-2xl font-extrabold text-neutral-900 dark:text-white">{formatListeningTime(totalListeningSeconds)}</p>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-extrabold text-neutral-900 dark:text-white break-words">{formatListeningTime(totalListeningSeconds)}</p>
               <p className="text-sm text-neutral-500 dark:text-neutral-400">وقت الاستماع</p>
             </div>
           </div>
         </div>
       </Card>
 
-      {/* Calendar heatmap */}
       <Card className="mb-6">
         <CardHeader title="خريطة النشاط" subtitle="آخر 12 أسبوع" />
         <CalendarHeatmap days={heatmapDays} />
       </Card>
 
-      {/* Achievements */}
+      <Card className="mb-6">
+        <CardHeader title="سجل نشاطك" subtitle="آخر 20 حدثاً — استماع ومهام ومفضلة ويوميات وأكثر" />
+        {activity.length === 0 ? (
+          <p className="text-sm text-neutral-400 py-4 text-center">لا توجد نشاطات بعد.</p>
+        ) : (
+          <div className="space-y-2">
+            {activity.map((event, index) => (
+              <div key={`${event.at}-${index}`} className="flex items-center gap-3 rounded-lg bg-neutral-50 dark:bg-neutral-800/40 p-2.5">
+                <div className="w-8 h-8 rounded-lg bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center flex-shrink-0">
+                  <Activity size={16} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">
+                    {event.label}
+                    {event.type === 'listen' && event.amount > 0 && (
+                      <span className="font-normal text-neutral-400"> · {formatListeningTime(event.amount)}</span>
+                    )}
+                  </p>
+                  <p className="text-[11px] text-neutral-400 truncate">{event.item}</p>
+                </div>
+                <span className="hidden text-[10px] text-neutral-400 sm:inline">
+                  {new Date(event.at).toLocaleDateString('ar-EG')}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       <Card>
         <CardHeader title="الإنجازات" subtitle={`${achievements.filter(a => a.unlocked).length} من ${achievements.length} وسام`} />
         <div className="grid grid-cols-3 lg:grid-cols-4 gap-3">

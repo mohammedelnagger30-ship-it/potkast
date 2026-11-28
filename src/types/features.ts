@@ -44,12 +44,16 @@ export interface LearningPath {
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   cover_emoji: string;
   created_at: string;
+  /** خلاصة مختصرة للأساس العلمي الذي بُني عليه المسار. */
+  evidence_summary?: string | null;
 }
 
 export interface LearningPathStep {
   id: string;
   path_id: string;
   step_order: number;
+  /** 1 = التأسيس، 2 = التطبيق، 3 = الإتقان. القيمة الافتراضية 1 للبيانات القديمة. */
+  stage?: number | null;
   title: string;
   description: string;
   step_type: 'podcast' | 'mission' | 'tip' | 'reflection';
@@ -57,6 +61,12 @@ export interface LearningPathStep {
   linked_mission_id: string | null;
   tip_text: string | null;
   xp_reward: number;
+  /** التبرير العلمي المختصر وراء الخطوة. */
+  evidence_text?: string | null;
+  /** اسم الجهة أو الدليل المرجعي (مثل WHO أو NIST). */
+  source_label?: string | null;
+  /** رابط المصدر الموثوق. */
+  source_url?: string | null;
 }
 
 export interface UserPathEnrollment {

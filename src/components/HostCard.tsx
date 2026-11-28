@@ -7,9 +7,18 @@ import type { Host } from '@/types/podcast';
 interface HostCardProps {
   host: Host;
   compact?: boolean;
+  badge?: string;
+  followerLabel?: string;
+  followerSource?: string;
 }
 
-export function HostCard({ host, compact = false }: HostCardProps) {
+export function HostCard({
+  host,
+  compact = false,
+  badge,
+  followerLabel,
+  followerSource,
+}: HostCardProps) {
   const name = host.name_ar;
   const title = host.title_ar ? `${host.title_ar} ${name}` : name;
   const photoUrl = hostPhotoUrl(host);
@@ -75,6 +84,19 @@ export function HostCard({ host, compact = false }: HostCardProps) {
       )}
       {host.country && (
         <p className="text-[11px] text-neutral-400 mt-0.5">{host.country}</p>
+      )}
+      {badge && (
+        <span className="mt-2 inline-flex items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-[10px] font-bold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+          {badge}
+        </span>
+      )}
+      {followerLabel && (
+        <p
+          className="mt-1 text-[10px] font-semibold text-neutral-500 dark:text-neutral-400"
+          title={followerSource ? `عدد المتابعين موثّق من: ${followerSource}` : undefined}
+        >
+          {followerLabel} متابع
+        </p>
       )}
     </Link>
   );

@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { Fragment, useEffect, useMemo, useState, useCallback } from 'react';
 import { Layout } from '@/components/layout';
 import { Card, Badge, ProgressBar, Button } from '@/components/ui';
 import {
   Route, CheckCircle2, Circle, Play, ArrowLeft, Mic, Target, Lightbulb,
   PenLine, Lock, BookOpen, Clock, Sparkles, Filter, AlertCircle,
+  ExternalLink, ShieldCheck,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { awardXp } from '@/lib/statsHelper';
 import { pathDifficultyLabels, type LearningPath, type LearningPathStep, type UserPathEnrollment } from '@/types/features';
 
 type StepType = 'podcast' | 'mission' | 'tip' | 'reflection';
@@ -27,6 +27,12 @@ const stepTypeLabel: Record<string, string> = {
   reflection: 'تأمل',
 };
 
+const stageMeta: Record<number, { ordinal: string; name: string; hint: string }> = {
+  1: { ordinal: 'الأولى', name: 'التأسيس', hint: 'ابدأ بالأساسيات وافهم الفكرة من جذورها' },
+  2: { ordinal: 'الثانية', name: 'التطبيق', hint: 'حوّل الفهم إلى ممارسة عملية' },
+  3: { ordinal: 'الثالثة', name: 'الإتقان', hint: 'ثبّت ما تعلّمته وشاركه مع غيرك' },
+};
+
 const difficultyStyles: Record<string, string> = {
   beginner: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
   intermediate: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
@@ -38,6 +44,24 @@ interface LinkedEpisode {
   title: string;
   podcast_id: string;
   podcast?: { id: string; title: string; cover_url?: string; host_name?: string } | null;
+}
+
+interface LinkedMission {
+  id: string;
+  title: string;
+  xp_reward?: number | null;
+}
+
+type LinkedPodcast = NonNullable<LinkedEpisode['podcast']>;
+type LinkedEpisodeRow = {
+  id: string;
+  title: string;
+  podcast_id: string;
+  podcast?: LinkedPodcast | LinkedPodcast[] | null;
+};
+
+interface StepProgressRow {
+  step_id: string;
 }
 
 interface PathWithProgress {
@@ -53,7 +77,7 @@ function getErrorMessage(err: unknown) {
   if (!err) return 'حدث خطأ غير متوقع';
   if (typeof err === 'string') return err;
   if (typeof err === 'object' && err && 'message' in err) {
-    const msg = (err as any).message;
+    const msg = (err as { message?: unknown }).message;
     if (typeof msg === 'string') return msg;
   }
   return 'تعذر تحميل مسارات التعلّم';
@@ -63,6 +87,7 @@ export default function LearningPathsPage() {
   const { user } = useAuth();
   const [paths, setPaths] = useState<PathWithProgress[]>([]);
   const [episodesById, setEpisodesById] = useState<Record<string, LinkedEpisode>>({});
+  const [missionsById, setMissionsById] = useState<Record<string, LinkedMission>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [expandedPath, setExpandedPath] = useState<string | null>(null);
@@ -90,17 +115,20 @@ export default function LearningPathsPage() {
 
       const allPaths = (pathsRes.data || []) as LearningPath[];
       const allSteps = (stepsRes.data || []) as LearningPathStep[];
+      // Older seed runs left several copies of each path with no steps at all.
+      // They render as empty cards, so never show a path that has no content.
+      const usablePaths = allPaths.filter((p) => allSteps.some((s) => s.path_id === p.id));
       const categories = (catsRes.data || []) as Array<{ id: string; name_ar: string }>;
       const catMap = new Map(categories.map((c) => [c.id, c.name_ar]));
 
       const episodeIds = Array.from(new Set(allSteps.map((s) => s.linked_episode_id).filter(Boolean))) as string[];
-      let episodeMap: Record<string, LinkedEpisode> = {};
+      const episodeMap: Record<string, LinkedEpisode> = {};
       if (episodeIds.length > 0) {
         const { data: episodes } = await supabase
           .from('episodes')
           .select('id,title,podcast_id,podcast:podcasts(id,title,cover_url,host_name)')
           .in('id', episodeIds);
-        for (const ep of (episodes || []) as any[]) {
+        for (const ep of (episodes || []) as LinkedEpisodeRow[]) {
           episodeMap[ep.id] = {
             id: ep.id,
             title: ep.title,
@@ -111,10 +139,23 @@ export default function LearningPathsPage() {
       }
       setEpisodesById(episodeMap);
 
-      const completedSet = new Set((stepProgress as any[]).map((sp) => sp.step_id));
-      const enrollMap = new Map((enrollments as any[]).map((e) => [e.path_id, e]));
+      const missionIds = Array.from(new Set(allSteps.map((s) => s.linked_mission_id).filter(Boolean))) as string[];
+      const missionMap: Record<string, LinkedMission> = {};
+      if (missionIds.length > 0) {
+        const { data: missions } = await supabase
+          .from('missions')
+          .select('id,title,xp_reward')
+          .in('id', missionIds);
+        for (const m of (missions || []) as LinkedMission[]) {
+          missionMap[m.id] = m;
+        }
+      }
+      setMissionsById(missionMap);
 
-      const result: PathWithProgress[] = allPaths.map((p) => ({
+      const completedSet = new Set((stepProgress as StepProgressRow[]).map((sp) => sp.step_id));
+      const enrollMap = new Map((enrollments as UserPathEnrollment[]).map((e) => [e.path_id, e]));
+
+      const result: PathWithProgress[] = usablePaths.map((p) => ({
         path: p,
         steps: allSteps.filter((s) => s.path_id === p.id),
         enrolled: enrollMap.has(p.id),
@@ -153,15 +194,15 @@ export default function LearningPathsPage() {
   const toggleStepComplete = async (stepId: string, isComplete: boolean) => {
     if (!user) return;
     try {
-      if (isComplete) {
-        await supabase.from('user_path_step_progress').delete().eq('user_id', user.id).eq('step_id', stepId);
-      } else {
-        const { error } = await supabase.from('user_path_step_progress').insert({ user_id: user.id, step_id: stepId });
-        if (error) throw error;
-        const { data: step } = await supabase.from('learning_path_steps').select('xp_reward').eq('id', stepId).maybeSingle();
-        if (step && step.xp_reward > 0) {
-          await awardXp(user.id, step.xp_reward);
-        }
+      // The RPC writes progress and pays the DB-defined reward in one
+      // transaction, so the client cannot choose its own XP amount.
+      const { data, error } = await supabase.rpc('complete_learning_step', {
+        p_step_id: stepId,
+        p_completed: !isComplete,
+      });
+      if (error) throw error;
+      if (!(data as { success?: boolean } | null)?.success) {
+        throw new Error('تعذّر حفظ حالة الخطوة.');
       }
       await loadPaths();
     } catch (err) {
@@ -294,6 +335,15 @@ export default function LearningPathsPage() {
                           <Badge variant="neutral" size="sm"><span className="inline-flex items-center gap-1"><Clock size={12} />{path.duration_weeks} أسابيع</span></Badge>
                           <Badge variant="accent" size="sm">{steps.length} خطوات</Badge>
                           <Badge variant="primary" size="sm">{totalXp} XP</Badge>
+                          {path.evidence_summary && (
+                            <span
+                              title={path.evidence_summary}
+                              className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 text-xs font-bold text-sky-700 dark:bg-sky-900/30 dark:text-sky-300"
+                            >
+                              <ShieldCheck size={12} />
+                              مبني على أدلة
+                            </span>
+                          )}
                           {enrolled && <Badge variant="success" size="sm">{completedCount}/{steps.length} مكتمل</Badge>}
                         </div>
                       </div>
@@ -333,63 +383,137 @@ export default function LearningPathsPage() {
                         const locked = !prevComplete && !isComplete;
                         const linked = step.linked_episode_id ? episodesById[step.linked_episode_id] : undefined;
                         const podcast = linked?.podcast;
+                        const stageNumber = step.stage || 1;
+                        const stage = stageMeta[stageNumber] || { ordinal: String(stageNumber), name: 'تقدّم', hint: '' };
+                        const startsStage = idx === 0 || (steps[idx - 1].stage || 1) !== stageNumber;
 
                         return (
-                          <div
-                            key={step.id}
-                            className={`flex gap-3 rounded-2xl border p-4 transition ${
-                              isComplete
-                                ? 'border-success-200 bg-success-50/70 dark:border-success-900/40 dark:bg-success-900/10'
-                                : locked
-                                ? 'border-neutral-200 bg-neutral-50/70 opacity-70 dark:border-neutral-800 dark:bg-neutral-800/30'
-                                : 'border-primary-100 bg-white dark:border-primary-900/30 dark:bg-neutral-900/30'
-                            }`}
-                          >
-                            <button
-                              onClick={() => !locked && toggleStepComplete(step.id, isComplete)}
-                              disabled={locked}
-                              className="mt-0.5 shrink-0 rounded-full"
-                              aria-label={isComplete ? 'إلغاء الإكمال' : 'تحديد كمكتمل'}
-                            >
-                              {isComplete ? <CheckCircle2 size={24} className="text-success-600" /> : locked ? <Lock size={22} className="text-neutral-400" /> : <Circle size={24} className="text-neutral-300 dark:text-neutral-600" />}
-                            </button>
-
-                            <div className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isComplete ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300' : 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'}`}>
-                              <Icon size={18} />
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-xs font-bold text-neutral-400">الخطوة {step.step_order}</span>
-                                <span className="text-xs font-semibold text-primary-600 dark:text-primary-400">{stepTypeLabel[type]}</span>
-                                {step.xp_reward > 0 && <span className="text-xs font-bold text-accent-600">+{step.xp_reward} XP</span>}
+                          <Fragment key={step.id}>
+                            {startsStage && (
+                              <div className="flex items-center gap-3 pt-2 first:pt-0">
+                                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-sm font-extrabold text-white">{stageNumber}</span>
+                                <div className="min-w-0">
+                                  <p className="text-sm font-extrabold text-neutral-900 dark:text-white">المرحلة {stage.ordinal}: {stage.name}</p>
+                                  <p className="text-xs text-neutral-500 dark:text-neutral-400">{stage.hint}</p>
+                                </div>
                               </div>
-                              <p className={`mt-1 font-bold ${isComplete ? 'text-neutral-500 line-through' : 'text-neutral-900 dark:text-white'}`}>{step.title}</p>
-                              {step.description && <p className="mt-1 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{step.description}</p>}
-                              {step.tip_text && (
-                                <div className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-                                  <span className="font-bold">نصيحة: </span>{step.tip_text}
-                                </div>
-                              )}
+                            )}
 
-                              {type === 'podcast' && linked && (
-                                <div className="mt-3 flex flex-col gap-2 rounded-xl bg-neutral-50 p-3 dark:bg-neutral-800/60 sm:flex-row sm:items-center sm:justify-between">
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">محتوى مرتبط من المنصة</p>
-                                    <p className="truncate text-sm font-bold text-neutral-800 dark:text-neutral-100">{podcast?.title || 'بودكاست'}</p>
-                                    <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">{linked.title}{podcast?.host_name ? ` • ${podcast.host_name}` : ''}</p>
-                                  </div>
-                                  <Link
-                                    to={`/podcasts/${linked.podcast_id}`}
-                                    className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg bg-primary-600 px-3 py-2 text-xs font-bold text-white hover:bg-primary-700"
-                                  >
-                                    افتح البودكاست
-                                    <ArrowLeft size={14} />
-                                  </Link>
+                            <div
+                              className={`flex gap-3 rounded-2xl border p-4 transition ${
+                                isComplete
+                                  ? 'border-success-200 bg-success-50/70 dark:border-success-900/40 dark:bg-success-900/10'
+                                  : locked
+                                  ? 'border-neutral-200 bg-neutral-50/70 opacity-70 dark:border-neutral-800 dark:bg-neutral-800/30'
+                                  : 'border-primary-100 bg-white dark:border-primary-900/30 dark:bg-neutral-900/30'
+                              }`}
+                            >
+                              <button
+                                onClick={() => !locked && toggleStepComplete(step.id, isComplete)}
+                                disabled={locked}
+                                className="mt-0.5 shrink-0 rounded-full"
+                                aria-label={isComplete ? 'إلغاء الإكمال' : locked ? 'أكمل الخطوة السابقة لفتح هذه الخطوة' : 'تحديد كمكتمل'}
+                                title={locked ? 'أكمل الخطوة السابقة أولاً' : undefined}
+                              >
+                                {isComplete ? <CheckCircle2 size={24} className="text-success-600" /> : locked ? <Lock size={22} className="text-neutral-400" /> : <Circle size={24} className="text-neutral-300 dark:text-neutral-600" />}
+                              </button>
+
+                              <div className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isComplete ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300' : 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'}`}>
+                                <Icon size={18} />
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-xs font-bold text-neutral-400">الخطوة {step.step_order}</span>
+                                  <span className="text-xs font-semibold text-primary-600 dark:text-primary-400">{stepTypeLabel[type]}</span>
+                                  {step.xp_reward > 0 && <span className="text-xs font-bold text-accent-600">+{step.xp_reward} XP</span>}
                                 </div>
-                              )}
+                                <p className={`mt-1 font-bold ${isComplete ? 'text-neutral-500 line-through' : 'text-neutral-900 dark:text-white'}`}>{step.title}</p>
+                                {step.description && <p className="mt-1 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{step.description}</p>}
+                                {step.tip_text && (
+                                  <div className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+                                    <span className="font-bold">نصيحة: </span>{step.tip_text}
+                                  </div>
+                                )}
+
+                                {type === 'podcast' && linked && (
+                                  <div className="mt-3 flex flex-col gap-2 rounded-xl bg-neutral-50 p-3 dark:bg-neutral-800/60 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">الحلقة المرتبطة</p>
+                                      <p className="truncate text-sm font-bold text-neutral-800 dark:text-neutral-100">{podcast?.title || 'بودكاست'}</p>
+                                      <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">{linked.title}{podcast?.host_name ? ` • ${podcast.host_name}` : ''}</p>
+                                    </div>
+                                    {locked ? (
+                                      <span
+                                        title="أكمل الخطوة السابقة لفتح الحلقة"
+                                        className="inline-flex shrink-0 cursor-not-allowed items-center justify-center gap-1 rounded-lg bg-neutral-200 px-3 py-2 text-xs font-bold text-neutral-500 dark:bg-neutral-700 dark:text-neutral-300"
+                                      >
+                                        <Lock size={14} />
+                                        مقفل
+                                      </span>
+                                    ) : (
+                                      <Link
+                                        to={`/podcasts/${linked.podcast_id}`}
+                                        className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg bg-primary-600 px-3 py-2 text-xs font-bold text-white hover:bg-primary-700"
+                                      >
+                                        افتح البودكاست
+                                        <ArrowLeft size={14} />
+                                      </Link>
+                                    )}
+                                  </div>
+                                )}
+
+                                {type === 'mission' && step.linked_mission_id && (
+                                  <div className="mt-3 flex flex-col gap-2 rounded-xl bg-neutral-50 p-3 dark:bg-neutral-800/60 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">المهمة المرتبطة</p>
+                                      <p className="truncate text-sm font-bold text-neutral-800 dark:text-neutral-100">
+                                        {missionsById[step.linked_mission_id]?.title || 'مهمة من المنصة'}
+                                      </p>
+                                    </div>
+                                    {locked ? (
+                                      <span
+                                        title="أكمل الخطوة السابقة لفتح المهمة"
+                                        className="inline-flex shrink-0 cursor-not-allowed items-center justify-center gap-1 rounded-lg bg-neutral-200 px-3 py-2 text-xs font-bold text-neutral-500 dark:bg-neutral-700 dark:text-neutral-300"
+                                      >
+                                        <Lock size={14} />
+                                        مقفل
+                                      </span>
+                                    ) : (
+                                      <Link
+                                        to="/missions"
+                                        className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg bg-primary-600 px-3 py-2 text-xs font-bold text-white hover:bg-primary-700"
+                                      >
+                                        افتح المهمة
+                                        <ArrowLeft size={14} />
+                                      </Link>
+                                    )}
+                                  </div>
+                                )}
+
+                                {(step.evidence_text || step.source_url) && (
+                                  <details className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:bg-sky-900/20 dark:text-sky-100">
+                                    <summary className="flex cursor-pointer items-center gap-1 font-bold">
+                                      <ShieldCheck size={13} />
+                                      الدليل العلمي{step.source_label ? `: ${step.source_label}` : ''}
+                                    </summary>
+                                    {step.evidence_text && <p className="mt-2 leading-6">{step.evidence_text}</p>}
+                                    {step.source_url && (
+                                      <a
+                                        href={step.source_url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-1 inline-flex items-center gap-1 font-bold text-sky-700 underline dark:text-sky-300"
+                                      >
+                                        افتح المصدر
+                                        <ExternalLink size={12} />
+                                      </a>
+                                    )}
+                                  </details>
+                                )}
+                              </div>
                             </div>
-                          </div>
+                          </Fragment>
                         );
                       })}
                     </div>

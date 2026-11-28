@@ -1,22 +1,27 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Layout } from '@/components/layout';
 import { Card, ProgressBar } from '@/components/ui';
 import { MissionCard } from '@/components/MissionCard';
-import { ConfettiLoader, fireConfetti } from '@/components/Confetti';
+import { ConfettiLoader } from '@/components/Confetti';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { Target, Flame, CheckCircle2, Zap, RefreshCw, Plus, Clock } from 'lucide-react';
+import { localDateKey, localDateKeyFromIso, previousLocalDateKey } from '@/lib/appDate';
+import { AlertCircle, CheckCircle2, Clock, Flame, Plus, RefreshCw, ShieldCheck, Target, X, Zap } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
-import { awardXp, updateStatsOnMissionComplete } from '@/lib/statsHelper';
+import {
+  requestMissionApproval,
+  startMission,
+  submitMissionProof,
+  type MissionProofResult,
+} from '@/lib/missionReview';
 import {
   type Mission,
   type UserMission,
   type MissionType,
-  type UserMissionStatus,
   difficultyLabels,
   difficultyBadgeVariant,
   formatDurationShort,
-  interestToCategoryMap,
 } from '@/types/mission';
 
 type TabKey = 'daily' | 'weekly' | 'challenges' | 'completed';
@@ -35,7 +40,8 @@ const tabs: TabConfig[] = [
 ];
 
 export default function MissionsPage() {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<TabKey>('daily');
   const [userMissions, setUserMissions] = useState<UserMission[]>([]);
@@ -46,96 +52,37 @@ export default function MissionsPage() {
   const [autoAssigning, setAutoAssigning] = useState(false);
   const [availableMissions, setAvailableMissions] = useState<Mission[]>([]);
   const [showAvailable, setShowAvailable] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
 
-  // Auto-assign 3 daily missions based on user interests
+  // Daily assignment is a server action now: it uses the user's local day,
+  // enforces one mission per difficulty and cannot be forged from the browser.
   const autoAssignDailyMissions = useCallback(async (): Promise<UserMission[]> => {
-    if (!user || !profile) return [];
-
-    const today = new Date().toISOString().split('T')[0];
-
-    // Only active daily missions count. Rows from an archived catalogue used
-    // to block new assignments while being invisible in the daily tab.
-    const { data: existing } = await supabase
-      .from('user_missions')
-      .select('id, mission_id, mission:missions(type, difficulty)')
-      .eq('user_id', user.id)
-      .eq('assigned_date', today);
-
-    const assignedIds = new Set((existing || []).map((row: any) => row.mission_id));
-    const existingDaily = (existing || []).filter((row: any) => row.mission?.type === 'daily');
-    const coveredLevels = new Set(existingDaily.map((row: any) => row.mission?.difficulty));
-
-    if (existingDaily.length >= 3) return [];
-
+    if (!user?.id) return [];
     setAutoAssigning(true);
-
-    // Get user's interest category IDs
-    const interestCategoryNames = (profile.interests || []).map(
-      (interest) => interestToCategoryMap[interest]
-    ).filter(Boolean);
-
-    // Fetch all daily missions
-    const { data: allDailyMissions } = await supabase
-      .from('missions')
-      .select('*, category:categories(*)')
-      .eq('type', 'daily');
-
-    if (!allDailyMissions || allDailyMissions.length === 0) {
-      setAutoAssigning(false);
+    try {
+      const { data, error } = await supabase.rpc('assign_my_daily_missions');
+      if (error) throw error;
+      const result = data as { success?: boolean } | null;
+      if (!result?.success) throw new Error('تعذّر تعيين مهام اليوم. حاول تحديث الصفحة.');
       return [];
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذّر تعيين مهام اليوم. حاول تحديث الصفحة.';
+      // An expired/deleted account must go to login, not show a red error.
+      if (/not authenticated|jwt|401|invalid|user not found/i.test(message)) {
+        await signOut();
+        navigate('/auth', { replace: true });
+        return [];
+      }
+      setActionError(message);
+      return [];
+    } finally {
+      setAutoAssigning(false);
     }
-
-    // Interest matches first, then the rest as fillers
-    const candidates = (allDailyMissions as Mission[])
-      .filter((m) => !assignedIds.has(m.id))
-      .sort((a, b) => {
-        const aMatch = a.category && interestCategoryNames.includes(a.category.name_ar) ? 0 : 1;
-        const bMatch = b.category && interestCategoryNames.includes(b.category.name_ar) ? 0 : 1;
-        return aMatch - bMatch;
-      });
-
-    // One mission per missing difficulty level so every day stays balanced
-    const pickForLevel = (level: 'easy' | 'medium' | 'hard'): Mission | null => {
-      if (coveredLevels.has(level)) return null;
-      const pool = candidates.filter((m) => m.difficulty === level);
-      if (pool.length === 0) return null;
-      const preferred = pool.filter(
-        (m) => m.category && interestCategoryNames.includes(m.category.name_ar)
-      );
-      const source = preferred.length > 0 ? preferred : pool;
-      return source[Math.floor(Math.random() * source.length)];
-    };
-
-    const selected = [
-      pickForLevel('easy'),
-      pickForLevel('medium'),
-      pickForLevel('hard'),
-    ].filter((m): m is Mission => m !== null);
-
-    // Fill any missing level with the next best candidate
-    for (const mission of candidates) {
-      if (selected.length >= 3) break;
-      if (!selected.some((m) => m.id === mission.id)) selected.push(mission);
-    }
-
-    // Insert them as user_missions
-    const inserts = selected.map((m) => ({
-      user_id: user.id,
-      mission_id: m.id,
-      status: 'pending' as UserMissionStatus,
-      assigned_date: today,
-    }));
-
-    const { data: inserted, error } = await supabase
-      .from('user_missions')
-      .insert(inserts)
-      .select('*, mission:missions(*, category:categories(*), linked_episode:episodes(*))');
-
-    setAutoAssigning(false);
-
-    if (error || !inserted) return [];
-    return inserted as UserMission[];
-  }, [user, profile]);
+    // signOut is intentionally omitted: AuthContext recreates it every render,
+    // which would otherwise retrigger the mission loader in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   // Load user missions
   const loadUserMissions = useCallback(async () => {
@@ -169,7 +116,7 @@ export default function MissionsPage() {
     setUserMissions(deduped);
 
     // Calculate today's stats
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     const todays = deduped.filter(
       (um) => um.assigned_date === today && um.mission?.type === 'daily'
     );
@@ -184,13 +131,13 @@ export default function MissionsPage() {
     // Calculate streak (consecutive days with at least one completed mission)
     const allCompleted = deduped
       .filter((um) => um.status === 'completed' && um.completed_at)
-      .map((um) => new Date(um.completed_at!).toISOString().split('T')[0]);
+      .map((um) => localDateKeyFromIso(um.completed_at!));
     const uniqueDates = [...new Set(allCompleted)].sort().reverse();
 
     let currentStreak = 0;
     if (uniqueDates.length > 0) {
-      const todayStr = new Date().toISOString().split('T')[0];
-      const yesterdayStr = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const todayStr = localDateKey();
+      const yesterdayStr = previousLocalDateKey();
 
       // Start from today or yesterday
       if (uniqueDates[0] === todayStr || uniqueDates[0] === yesterdayStr) {
@@ -218,76 +165,50 @@ export default function MissionsPage() {
 
   const handleStart = async (userMissionId: string) => {
     setSaving(true);
-    await supabase
-      .from('user_missions')
-      .update({ status: 'in_progress', started_at: new Date().toISOString() })
-      .eq('id', userMissionId);
-
-    setUserMissions((prev) =>
-      prev.map((um) =>
-        um.id === userMissionId
-          ? { ...um, status: 'in_progress', started_at: new Date().toISOString() }
-          : um
-      )
-    );
-    setSaving(false);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const result = await startMission(userMissionId);
+      if (result?.alreadyStarted) {
+        setActionNotice('المهمة قيد التنفيذ بالفعل.');
+      }
+      await loadUserMissions();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'تعذّر بدء المهمة');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleComplete = async (userMissionId: string, notes: string) => {
+  // Proof is submitted for review. XP is paid by the server only when the
+  // admin approves it — the client can no longer award itself points.
+  const handleComplete = async (userMissionId: string, notes: string, proofUrl: string) => {
     setSaving(true);
-    const now = new Date().toISOString();
-    const { data: umData } = await supabase
-      .from('user_missions')
-      .select('*, mission:missions(*)')
-      .eq('id', userMissionId)
-      .maybeSingle();
-
-    await supabase
-      .from('user_missions')
-      .update({ status: 'completed', completed_at: now, notes: notes || null })
-      .eq('id', userMissionId);
-
-    // Award XP atomically from a single source of truth.
-    const xpReward = umData?.mission?.xp_reward || 0;
-    if (xpReward > 0 && user) {
-      await awardXp(user.id, xpReward);
-      refreshProfile();
-    }
-
-    // Update user_stats and category_progress
-    const missionCategoryId = (umData as any)?.mission?.category_id || null;
-    if (user) {
-      await updateStatsOnMissionComplete(user.id, xpReward, missionCategoryId);
-    }
-
-    setUserMissions((prev) => {
-      const updated = prev.map((um) =>
-        um.id === userMissionId
-          ? { ...um, status: 'completed' as UserMissionStatus, completed_at: now, notes: notes || null }
-          : um
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const result: MissionProofResult = await submitMissionProof(userMissionId, notes, proofUrl);
+      const now = new Date().toISOString();
+      setUserMissions((prev) =>
+        prev.map((um) =>
+          um.id === userMissionId
+            ? {
+                ...um,
+                notes,
+                proof_url: proofUrl || null,
+                proof_submitted_at: now,
+                review_status: 'pending',
+              }
+            : um
+        )
       );
-
-      // Update today's stats
-      const today = new Date().toISOString().split('T')[0];
-      const completedUm = updated.find((um) => um.id === userMissionId);
-      if (completedUm && completedUm.assigned_date === today) {
-        const todays = updated.filter(
-          (um) => um.assigned_date === today && um.mission?.type === 'daily'
-        );
-        const todaysCompleted = todays.filter((um) => um.status === 'completed');
-        const xpEarned = todaysCompleted.reduce((sum, um) => sum + (um.mission?.xp_reward || 0), 0);
-        setTodayStats({
-          total: todays.length,
-          completed: todaysCompleted.length,
-          xpEarned,
-        });
-      }
-
-      return updated;
-    });
-
-    setSaving(false);
-    fireConfetti();
+      setActionNotice('تم إرسال الإثبات للمراجعة. ستحصل على النقاط بعد اعتماد الأدمن.');
+      void result;
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'تعذّر إرسال الإثبات');
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Filter missions by active tab
@@ -304,7 +225,7 @@ export default function MissionsPage() {
     };
 
     const targetType = typeMap[activeTab];
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
 
     return userMissions.filter((um) => {
       if (um.mission?.type !== targetType) return false;
@@ -331,25 +252,20 @@ export default function MissionsPage() {
     }
   }, [user, userMissions]);
 
-  // Accept a mission (assign to user)
+  // Weekly/challenge missions are not self-assigned: an admin must approve.
   const handleAcceptMission = async (missionId: string) => {
-    if (!user) return;
-    const today = new Date().toISOString().split('T')[0];
-    const { data, error } = await supabase
-      .from('user_missions')
-      .insert({
-        user_id: user.id,
-        mission_id: missionId,
-        status: 'pending' as UserMissionStatus,
-        assigned_date: today,
-      })
-      .select('*, mission:missions(*, category:categories(*), linked_episode:episodes(*))')
-      .maybeSingle();
-
-    if (!error && data) {
-      const newUm = data as UserMission;
-      setUserMissions((prev) => [newUm, ...prev]);
+    setSaving(true);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const result = await requestMissionApproval(missionId);
+      setActionNotice(result.message || 'تم إرسال طلب القبول للأدمن.');
       setAvailableMissions((prev) => prev.filter((m) => m.id !== missionId));
+      await loadUserMissions();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'تعذّر إرسال طلب القبول');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -357,23 +273,42 @@ export default function MissionsPage() {
     <Layout title="المهام">
       <ConfettiLoader />
 
+      {actionError && (
+        <div className="mb-4 flex items-start gap-2 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 dark:border-error-900/50 dark:bg-error-900/20 dark:text-error-300">
+          <AlertCircle size={17} className="mt-0.5 flex-shrink-0" />
+          <span className="flex-1">{actionError}</span>
+          <button onClick={() => setActionError(null)} aria-label="إغلاق" className="flex-shrink-0">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      {actionNotice && (
+        <div className="mb-4 flex items-start gap-2 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-700 dark:border-primary-900/50 dark:bg-primary-900/20 dark:text-primary-300">
+          <ShieldCheck size={17} className="mt-0.5 flex-shrink-0" />
+          <span className="flex-1">{actionNotice}</span>
+          <button onClick={() => setActionNotice(null)} aria-label="إغلاق" className="flex-shrink-0">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
       {/* Stats bar */}
       <div className="mb-6 grid grid-cols-3 gap-3">
-        <Card className="text-center">
+        <Card className="p-3 text-center sm:p-5">
           <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 mx-auto mb-1">
             <Target size={18} />
           </div>
           <p className="text-xl font-extrabold text-neutral-900 dark:text-white">{todayStats.total}</p>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">مهام اليوم</p>
         </Card>
-        <Card className="text-center">
+        <Card className="p-3 text-center sm:p-5">
           <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-success-100 dark:bg-success-900/30 text-success-600 dark:text-success-400 mx-auto mb-1">
             <CheckCircle2 size={18} />
           </div>
           <p className="text-xl font-extrabold text-neutral-900 dark:text-white">{todayStats.completed}</p>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">مكتملة</p>
         </Card>
-        <Card className="text-center">
+        <Card className="p-3 text-center sm:p-5">
           <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-accent-100 dark:bg-accent-900/30 text-accent-600 dark:text-accent-400 mx-auto mb-1">
             <Flame size={18} />
           </div>
@@ -412,7 +347,7 @@ export default function MissionsPage() {
             tab.key === 'completed'
               ? userMissions.filter((um) => um.status === 'completed').length
               : tab.key === 'daily'
-              ? userMissions.filter((um) => um.mission?.type === (tab.key === 'challenges' ? 'challenge' : tab.key) && um.assigned_date === new Date().toISOString().split('T')[0]).length
+              ? userMissions.filter((um) => um.mission?.type === (tab.key === 'challenges' ? 'challenge' : tab.key) && um.assigned_date === localDateKey()).length
               : userMissions.filter((um) => um.mission?.type === (tab.key === 'challenges' ? 'challenge' : tab.key)).length;
 
           return (
@@ -569,7 +504,7 @@ function AvailableMissionCard({ mission, onAccept }: { mission: Mission; onAccep
       </div>
       <Button size="sm" variant="outline" onClick={onAccept}>
         <Plus size={16} />
-        قبول
+        طلب قبول
       </Button>
     </div>
   );

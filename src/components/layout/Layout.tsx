@@ -27,7 +27,7 @@ export function Layout({ title, children, wide = false }: LayoutProps) {
         <Header title={title} />
         <main
           className={`flex-1 px-4 py-6 lg:px-8 lg:py-8 animate-fade-in ${
-            hasPlayer ? 'pb-40 lg:pb-28' : 'pb-24 lg:pb-8'
+            hasPlayer ? 'pb-44 lg:pb-28' : 'pb-28 lg:pb-8'
           }`}
         >
           <div className={wide ? 'max-w-[1400px] mx-auto w-full' : 'max-w-5xl mx-auto w-full'}>{children}</div>

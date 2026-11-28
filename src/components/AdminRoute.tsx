@@ -20,14 +20,14 @@ export function AdminRoute({ children }: { children: ReactNode }) {
       <Layout title="لوحة الأدمن">
         <Card className="text-center py-12">
           <ShieldAlert size={40} className="mx-auto text-warning-500 mb-3" />
-          <h1 className="text-xl font-extrabold text-neutral-900 dark:text-white mb-2">
+          <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white mb-2">
             لوحة الأدمن غير مفعّلة بعد
-          </h1>
+          </h2>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 max-w-lg mx-auto mb-4">
-            شغّل الملف <code dir="ltr" className="text-primary-600">supabase/migrations/20261125190000_admin_dashboard.sql</code>{' '}
+            شغّل الملف <code dir="ltr" className="text-primary-600 break-all">supabase/migrations/20261125190000_admin_dashboard.sql</code>{' '}
             في Supabase SQL Editor، ثم أعد فتح هذه الصفحة.
           </p>
-          <p className="text-xs text-neutral-400" dir="ltr">{error}</p>
+          <p className="text-xs text-neutral-400 break-all" dir="ltr">{error}</p>
         </Card>
       </Layout>
     );

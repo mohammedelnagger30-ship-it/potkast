@@ -14,7 +14,11 @@ import {
   syncMediaNotification,
   type MediaTrack,
 } from '@/lib/mediaNotification';
-import { notifyProgressChanged, PROGRESS_CHANGED_EVENT } from '@/lib/progress';
+import {
+  notifyListeningCredited,
+  notifyProgressChanged,
+  PROGRESS_CHANGED_EVENT,
+} from '@/lib/progress';
 import type { Episode, Podcast } from '@/types/podcast';
 
 export type RepeatMode = 'none' | 'one' | 'all';
@@ -49,7 +53,16 @@ interface AudioPlayerContextValue extends PlayerState {
 
 const AudioPlayerContext = createContext<AudioPlayerContextValue | undefined>(undefined);
 
-const SAVE_INTERVAL_MS = 5000;
+// Try to save once per second. `onTimeUpdate` measures how far the audio
+// actually advanced, so a stalled stream, a seek or a phone notification
+// cannot manufacture listening time. The fractional remainder is carried in
+// `pendingListenRef` until a whole second has really elapsed.
+const SAVE_INTERVAL_MS = 1000;
+// One RPC carries at most 15 seconds. Anything beyond that (for example after
+// a throttled hidden tab) stays pending and is credited by the next save.
+const MAX_LISTEN_CREDIT_PER_CALL = 15;
+const newEventKey = () =>
+  (globalThis.crypto?.randomUUID?.() || `listen-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 const PROGRESS_CACHE_KEY = 'nammy:progress-cache';
 // An episode counts as listened once 90% of it has been reached. The counter
 // must not wait for the native `ended` event (some streams never fire it).
@@ -199,12 +212,25 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   // seek and is intentionally ignored.
   const lastTimeUpdateRef = useRef<{ at: number; position: number } | null>(null);
   const pendingListenRef = useRef(new Map<string, number>());
-  // Once crossed, completion is sticky for the session: later 5-second saves
+  // One idempotency key per pending batch. It survives retries so a failed
+  // save can never credit the same seconds twice.
+  const pendingEventKeyRef = useRef(new Map<string, string>());
+  // Saves for the same episode are serialized. Without this, a hidden-tab flush
+  // and the one-second autosave could send two different batches under the same
+  // idempotency key and the second batch would be silently treated as a duplicate.
+  const saveChainRef = useRef(new Map<string, Promise<void>>());
+  // Once crossed, completion is sticky for the session: later saves
   // (and replays) must never write `completed: false` over it.
   const completedIdsRef = useRef<Set<string>>(new Set(getCompletedCache()));
+  // The deep history cache only needs refreshing on completion and every few
+  // seconds; per-second credits use a lightweight event instead.
+  const lastChangeNotifyRef = useRef(0);
   const saveProgressRef = useRef<(_episodeId: string, _seconds: number, _completed: boolean, _force?: boolean) => Promise<void>>(
     async () => undefined
   );
+  // Hidden mobile tabs throttle `timeupdate`; the visibility handler calls this
+  // through a ref so playback that advanced without an event is still measured.
+  const measurePlaybackDeltaRef = useRef<() => void>(() => undefined);
   // The audio element is created once. These refs let its native handlers call
   // the newest callbacks instead of the empty first-render closures (which is
   // why "next episode after finish" never used to run).
@@ -359,34 +385,43 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       syncMediaNotification(track);
     };
 
-    const onTimeUpdate = () => {
-      progressRef.current = audio.currentTime;
-
-      // Count only seconds the audio actually advanced while playing. This is
-      // immune to forward/backward seeks, reloads and the phone notification.
+    // Sample the audio clock against a monotonic wall clock. This is shared by
+    // `timeupdate` and the visibility handlers: mobile browsers throttle events
+    // in a hidden tab, so without the latter the advanced seconds are lost.
+    const measurePlaybackDelta = () => {
       const episode = currentEpisodeRef.current;
-      if (episode && !audio.paused && !audio.seeking) {
-        const nowPerf = performance.now();
-        const prev = lastTimeUpdateRef.current;
-        if (prev) {
-          const advanced = audio.currentTime - prev.position;
-          const wall = Math.max(0, (nowPerf - prev.at) / 1000);
-          const rate = Math.max(0.25, playbackRateRef.current || 1);
-          const plausible = advanced > 0 && advanced <= Math.max(1.5, wall * rate + 0.75);
-          if (plausible) {
-            pendingListenRef.current.set(
-              episode.id,
-              (pendingListenRef.current.get(episode.id) || 0) + advanced
-            );
+      if (!episode || audio.paused || audio.seeking) {
+        lastTimeUpdateRef.current = null;
+        return;
+      }
+      const nowPerf = performance.now();
+      const prev = lastTimeUpdateRef.current;
+      if (prev) {
+        const advanced = audio.currentTime - prev.position;
+        const wall = Math.max(0, (nowPerf - prev.at) / 1000);
+        const rate = Math.max(0.25, playbackRateRef.current || 1);
+        const plausible = advanced > 0 && advanced <= Math.max(1.5, wall * rate + 0.75);
+        if (plausible) {
+          pendingListenRef.current.set(
+            episode.id,
+            (pendingListenRef.current.get(episode.id) || 0) + advanced
+          );
+          if (!pendingEventKeyRef.current.has(episode.id)) {
+            pendingEventKeyRef.current.set(episode.id, newEventKey());
           }
         }
-        lastTimeUpdateRef.current = { at: nowPerf, position: audio.currentTime };
-      } else {
-        lastTimeUpdateRef.current = null;
       }
+      lastTimeUpdateRef.current = { at: nowPerf, position: audio.currentTime };
+    };
+    measurePlaybackDeltaRef.current = measurePlaybackDelta;
+
+    const onTimeUpdate = () => {
+      progressRef.current = audio.currentTime;
+      measurePlaybackDelta();
 
       // Mark the episode complete at 90% — no need to wait for `ended`, which
       // some streams never emit. Sticky ref makes this fire exactly once.
+      const episode = currentEpisodeRef.current;
       const total = audio.duration;
       if (episode && Number.isFinite(total) && total > 0
         && !completedIdsRef.current.has(episode.id)
@@ -435,7 +470,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       setIsPlaying(false);
       setIsBuffering(false);
       pushNotification(false);
-      // The 5-second autosave is torn down as soon as `isPlaying` flips false.
+      // The 1-second autosave is torn down as soon as `isPlaying` flips false.
       // Flush the seconds measured since the last save here, otherwise pausing
       // (or stopping from the phone notification) silently drops them.
       const current = currentEpisodeRef.current;
@@ -479,7 +514,6 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('error', onError);
       audio.pause();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => { currentEpisodeRef.current = currentEpisode; }, [currentEpisode]);
@@ -521,31 +555,82 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   }, [volume]);
 
   const saveProgress = useCallback(
-    async (episodeId: string, seconds: number, completed: boolean, force = false) => {
-      // Curated recitations/lessons have no row in listening_history; writing
-      // their synthetic IDs would either fail or pollute real completion stats.
-      if (!user || isQuranRecitationId(episodeId) || episodeId.startsWith('curated:')) return;
-      const isComplete = completed || completedIdsRef.current.has(episodeId);
-      if (isComplete) completedIdsRef.current.add(episodeId);
-      const now = Date.now();
-      if (!force && now - lastSaveRef.current < SAVE_INTERVAL_MS && !isComplete) return;
-      lastSaveRef.current = now;
+    (episodeId: string, seconds: number, completed: boolean, force = false): Promise<void> => {
+      // Serialize per episode: an autosave, a pause flush and a hidden-tab flush
+      // can all happen in the same tick, and two concurrent RPCs would otherwise
+      // reuse one idempotency key for two different batches.
+      const previous = saveChainRef.current.get(episodeId) || Promise.resolve();
+      const run = async () => {
+        // Curated recitations/lessons have no row in listening_history; writing
+        // their synthetic IDs would either fail or pollute real completion stats.
+        if (!user || isQuranRecitationId(episodeId) || episodeId.startsWith('curated:')) return;
+        const isComplete = completed || completedIdsRef.current.has(episodeId);
+        if (isComplete) completedIdsRef.current.add(episodeId);
+        const now = Date.now();
+        if (!force && now - lastSaveRef.current < SAVE_INTERVAL_MS && !isComplete) return;
+        lastSaveRef.current = now;
 
-      const pending = pendingListenRef.current.get(episodeId) || 0;
-      const listenedSeconds = Math.floor(pending);
-      if (listenedSeconds > 0) {
-        pendingListenRef.current.set(episodeId, pending - listenedSeconds);
-      }
-
-      try {
-        await recordListeningProgress(user.id, episodeId, Math.floor(seconds), listenedSeconds, isComplete);
-        notifyProgressChanged();
-      } catch {
-        // Keep the uncredited seconds so the next save can retry them.
-        if (listenedSeconds > 0) {
-          pendingListenRef.current.set(episodeId, (pendingListenRef.current.get(episodeId) || 0) + listenedSeconds);
+        const pending = pendingListenRef.current.get(episodeId) || 0;
+        const listenedSeconds = Math.min(Math.floor(pending), MAX_LISTEN_CREDIT_PER_CALL);
+        let eventKey = listenedSeconds > 0 ? pendingEventKeyRef.current.get(episodeId) : null;
+        if (listenedSeconds > 0 && !eventKey) {
+          eventKey = newEventKey();
+          pendingEventKeyRef.current.set(episodeId, eventKey);
         }
-      }
+        if (listenedSeconds > 0) {
+          pendingListenRef.current.set(episodeId, pending - listenedSeconds);
+        }
+
+        try {
+          const result = await recordListeningProgress(
+            user.id, episodeId, Math.floor(seconds), listenedSeconds, isComplete, eventKey
+          );
+          if (result?.duplicate && eventKey) {
+            // The first attempt reached the server but its response was lost.
+            // Remove exactly the seconds that server already paid; any newer
+            // seconds stay pending for the next save. A zero-credit duplicate
+            // means the key was consumed by a capped/rejected attempt, so keep
+            // the pending seconds and let the next save use a fresh key.
+            const already = Math.max(0, result.alreadyCreditedSeconds || 0);
+            if (already > 0) {
+              const remaining = pendingListenRef.current.get(episodeId) || 0;
+              pendingListenRef.current.set(
+                episodeId, Math.max(0, remaining - Math.min(already, listenedSeconds))
+              );
+            }
+            pendingEventKeyRef.current.delete(episodeId);
+          } else {
+            if (eventKey) pendingEventKeyRef.current.delete(episodeId);
+            notifyListeningCredited(Math.max(0, result?.creditedSeconds || 0));
+          }
+          // Resume/completion caches are expensive to rebuild. A quiet 5-second
+          // cadence is enough for them; the exact seconds are already live on the
+          // progress screen through LISTENING_CREDITED_EVENT.
+          if (isComplete || now - lastChangeNotifyRef.current >= 5000) {
+            lastChangeNotifyRef.current = now;
+            notifyProgressChanged();
+          }
+        } catch (err) {
+          console.error('Listening credit failed; seconds will be retried', err);
+          // Keep the uncredited seconds so the next save can retry them. The
+          // same event key is restored, so a lost response can never pay twice.
+          if (listenedSeconds > 0) {
+            pendingListenRef.current.set(
+              episodeId, (pendingListenRef.current.get(episodeId) || 0) + listenedSeconds
+            );
+            if (eventKey && !pendingEventKeyRef.current.has(episodeId)) {
+              pendingEventKeyRef.current.set(episodeId, eventKey);
+            }
+          }
+        }
+      };
+      const next = previous.catch(() => undefined).then(run);
+      saveChainRef.current.set(episodeId, next);
+      const cleanup = () => {
+        if (saveChainRef.current.get(episodeId) === next) saveChainRef.current.delete(episodeId);
+      };
+      next.then(cleanup, cleanup);
+      return next;
     },
     [user]
   );
@@ -560,6 +645,14 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       const ep = list[idx];
       if (!ep || !audioRef.current) return false;
       const audio = audioRef.current;
+      // Manual next/previous must not drop the fractional remainder of the
+      // outgoing episode. saveProgress consumes pending synchronously, so this
+      // can be fired before the refs and source are replaced.
+      const outgoing = currentEpisodeRef.current;
+      if (outgoing && outgoing.id !== ep.id) {
+        measurePlaybackDeltaRef.current();
+        void saveProgressRef.current(outgoing.id, audio.currentTime || progressRef.current, false, true);
+      }
       const token = ++playTokenRef.current;
       endHandledTokenRef.current = -1;
       setQueueIndex(idx);
@@ -870,13 +963,29 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   // always fire pagehide when the app is merely sent to the background, so the
   // visibility change is the reliable signal for flushing pending seconds.
   useEffect(() => {
+    const flush = (id: string, position: number) => {
+      if (position > 0) void saveProgressRef.current(id, position, false, true);
+    };
     const onHide = () => {
-      if (currentEpisode && audioRef.current && progressRef.current > 0) {
-        void saveProgress(currentEpisode.id, progressRef.current, false, true);
-      }
+      // Sample before flushing: a hidden tab may have advanced the audio clock
+      // without firing a throttled `timeupdate`.
+      measurePlaybackDeltaRef.current();
+      const episode = currentEpisodeRef.current;
+      const audio = audioRef.current;
+      if (episode && audio) flush(episode.id, audio.currentTime || progressRef.current);
     };
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') onHide();
+      if (document.visibilityState === 'hidden') {
+        onHide();
+        return;
+      }
+      // On return, credit the wall time spent hidden before the autosave resumes.
+      measurePlaybackDeltaRef.current();
+      const episode = currentEpisodeRef.current;
+      const audio = audioRef.current;
+      if (episode && audio && !audio.paused) {
+        flush(episode.id, audio.currentTime || progressRef.current);
+      }
     };
     window.addEventListener('pagehide', onHide);
     document.addEventListener('visibilitychange', onVisibility);
@@ -884,7 +993,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('pagehide', onHide);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [currentEpisode, saveProgress]);
+  }, []);
 
   const value = useMemo<AudioPlayerContextValue>(() => ({
     currentEpisode,
