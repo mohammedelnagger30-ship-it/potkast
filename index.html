@@ -213,48 +213,109 @@
     </div>
     <div id="root"></div>
     <script>
-      // Boot watchdog: a stale service worker or a JS load failure must never
-      // leave the user staring at the splash forever. Recovery is attempted
-      // once per page session; after that we show an explicit retry message.
+      // Boot watchdog. This runs even when the application bundle fails to
+      // load, so the splash can never become a permanent screen. It is written
+      // in ES5 on purpose: older Android WebViews must be able to run it.
       (function () {
-        var KEY = 'sada:boot-recovered';
-        function clearCachedShell(done) {
+        var RECOVERY_KEY = 'sada:boot-recovered';
+        var NATIVE = location.protocol === 'file:' || location.hostname === 'localhost';
+        var fallbackShown = false;
+
+        // Capacitor serves native assets from http://localhost. No service
+        // worker is needed there; an old registration can serve a stale shell.
+        function clearNativeShellState() {
+          if (!NATIVE) return;
           try {
-            if ('serviceWorker' in navigator) {
+            if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
               navigator.serviceWorker.getRegistrations().then(function (regs) {
-                return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
-              }).catch(function () {}).then(done);
-            } else {
-              done();
+                for (var i = 0; i < regs.length; i += 1) regs[i].unregister();
+              })['catch'](function () {});
             }
-          } catch (e) { done(); }
-        }
-        function clearCaches() {
+          } catch (e) {}
           try {
-            if (window.caches) {
+            if (window.caches && caches.keys) {
               caches.keys().then(function (keys) {
-                return Promise.all(keys.filter(function (k) { return k.indexOf('nammy-') === 0; }).map(function (k) { return caches.delete(k); }));
-              }).catch(function () {});
+                for (var i = 0; i < keys.length; i += 1) {
+                  if (keys[i].indexOf('nammy-') === 0) caches['delete'](keys[i]);
+                }
+              })['catch'](function () {});
             }
           } catch (e) {}
         }
-        window.addEventListener('load', function () {
+
+        function latestRelease() {
+          try {
+            var raw = localStorage.getItem('sada:update-cache');
+            if (!raw) return null;
+            var cache = JSON.parse(raw);
+            return cache && cache.latest ? cache.latest : null;
+          } catch (e) {
+            return null;
+          }
+        }
+
+        // Shown over the splash when React never takes over. It carries the
+        // real update link so the user is not stranded on the loading screen.
+        function showBootFallback() {
+          if (fallbackShown) return;
+          fallbackShown = true;
+          var shell = document.getElementById('boot-shell');
+          if (!shell) return;
+          shell.style.pointerEvents = 'auto';
+          var label = shell.querySelector('.boot-label');
+          var release = latestRelease();
+          var version = release && release.version ? release.version : 'الأحدث';
+          var url = release && release.apkUrl
+            ? release.apkUrl
+            : 'https://github.com/mohammedelnagger30-ship-it/potkast/releases/latest';
+          if (label) label.textContent = 'تعذّر فتح التطبيق. الإصدار ' + version + ' جاهز للتحميل.';
+
+          var actions = document.createElement('div');
+          actions.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:2px';
+          var link = document.createElement('a');
+          link.href = url;
+          link.textContent = 'تنزيل الإصدار ' + version;
+          link.style.cssText = 'display:inline-block;padding:8px 14px;border-radius:10px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;text-decoration:none';
+          var retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = 'إعادة المحاولة';
+          retry.style.cssText = 'padding:8px 14px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font-size:12px;font-weight:700;cursor:pointer';
+          retry.onclick = function () { window.location.reload(); };
+          actions.appendChild(link);
+          actions.appendChild(retry);
+          var card = shell.querySelector('.boot-card');
+          if (card) card.appendChild(actions);
+        }
+
+        window.__sadaBootFail = showBootFallback;
+        clearNativeShellState();
+
+        // If React mounted but rAF was throttled, hand over from plain JS too.
+        window.setTimeout(function () {
+          var root = document.getElementById('root');
+          if (!root || !root.firstChild) return;
+          var shell = document.getElementById('boot-shell');
+          if (!shell) return;
+          shell.style.opacity = '0';
           window.setTimeout(function () {
-            if (window.__sadaBootReady || !document.getElementById('boot-shell')) return;
-            var recovered = false;
-            try { recovered = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
-            if (recovered) {
-              var label = document.querySelector('.boot-label');
-              if (label) label.textContent = 'تعذّر فتح التطبيق. أغلقه وأعد فتحه، أو أعد تثبيته.';
-              return;
-            }
-            clearCachedShell(function () {
-              clearCaches();
-              try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
-              window.location.reload();
-            });
-          }, 2500);
-        });
+            if (shell.parentNode) shell.parentNode.removeChild(shell);
+          }, 220);
+        }, 1200);
+
+        // Not tied to window.load: a blocked font/CDN request must not be able
+        // to keep the splash on screen forever.
+        window.setTimeout(function () {
+          if (window.__sadaBootReady || !document.getElementById('boot-shell')) return;
+          clearNativeShellState();
+          var recovered = false;
+          try { recovered = sessionStorage.getItem(RECOVERY_KEY) === '1'; } catch (e) {}
+          if (!recovered) {
+            try { sessionStorage.setItem(RECOVERY_KEY, '1'); } catch (e) {}
+            window.location.reload();
+            return;
+          }
+          showBootFallback();
+        }, 2500);
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

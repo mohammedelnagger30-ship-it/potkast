@@ -14,23 +14,26 @@ import { initializePushAutoResume } from '@/lib/notifications';
 import { startSilentWebUpdates } from '@/lib/webUpdate';
 import './index.css';
 
-// One entry point for SW registration, FCM listeners, auth-driven token repair
-// and subscription renewal. No notification wiring depends on window.load.
-initializePushAutoResume();
-// Attach the update listener before React renders so a fast SW activation
-// cannot be missed. Browser deploys apply silently on the same URL.
-startSilentWebUpdates();
-
 // The inline boot shell owns the very first paint. Hand over only after React
 // has produced a frame so the user never sees an empty #root.
 declare global {
   interface Window {
     __sadaBootReady?: boolean;
+    __sadaBootFail?: () => void;
     Capacitor?: { isNativePlatform?: () => boolean };
   }
 }
 
+let bootFailed = false;
+
+function reportBootFailure(error: unknown): void {
+  console.error('Sada boot failed', error);
+  bootFailed = true;
+  window.__sadaBootFail?.();
+}
+
 function finishBoot() {
+  if (bootFailed) return;
   window.__sadaBootReady = true;
   const shell = document.getElementById('boot-shell');
   if (!shell || shell.classList.contains('is-ready')) return;
@@ -45,7 +48,8 @@ function finishBoot() {
  * survives an APK update it can serve a stale shell/asset and leave the boot
  * animation on screen forever. Native builds load everything from the APK, so
  * no service worker is needed there — remove any leftover registration and
- * its cached shell in the background.
+ * its cached shell in the background. The inline watchdog also does this
+ * before this bundle is evaluated.
  */
 function cleanNativeServiceWorker(): void {
   if (!('serviceWorker' in navigator) || !window.Capacitor?.isNativePlatform?.()) return;
@@ -59,7 +63,17 @@ function cleanNativeServiceWorker(): void {
   }
 }
 
-cleanNativeServiceWorker();
+try {
+  // One entry point for SW registration, FCM listeners, auth-driven token
+  // repair and subscription renewal. No notification wiring depends on load.
+  initializePushAutoResume();
+  // Attach the update listener before React renders so a fast SW activation
+  // cannot be missed. Browser deploys apply silently on the same URL.
+  startSilentWebUpdates();
+  cleanNativeServiceWorker();
+} catch (error) {
+  reportBootFailure(error);
+}
 
 // Only seed the small cached copy after first paint. The 280KB network index
 // is fetched lazily when the user actually browses/plays a podcast, so it no
@@ -74,29 +88,35 @@ if (typeof idleCallback === 'function') {
   window.setTimeout(startIndexLoad, 300);
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ThemeProvider>
-      <TextScaleProvider>
-        <AuthProvider>
-          <UpdateProvider>
-            <DownloadProvider>
-              <ProgressProvider>
-                <AudioPlayerProvider>
-                  <BrowserRouter>
-                    <App />
-                  </BrowserRouter>
-                </AudioPlayerProvider>
-              </ProgressProvider>
-            </DownloadProvider>
-          </UpdateProvider>
-        </AuthProvider>
-      </TextScaleProvider>
-    </ThemeProvider>
-  </StrictMode>
-);
+try {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ThemeProvider>
+        <TextScaleProvider>
+          <AuthProvider>
+            <UpdateProvider>
+              <DownloadProvider>
+                <ProgressProvider>
+                  <AudioPlayerProvider>
+                    <BrowserRouter>
+                      <App />
+                    </BrowserRouter>
+                  </AudioPlayerProvider>
+                </ProgressProvider>
+              </DownloadProvider>
+            </UpdateProvider>
+          </AuthProvider>
+        </TextScaleProvider>
+      </ThemeProvider>
+    </StrictMode>
+  );
+} catch (error) {
+  reportBootFailure(error);
+}
 
-window.requestAnimationFrame(() => window.requestAnimationFrame(finishBoot));
-// A WebView that never paints (backgrounded at launch, throttled tab) may not
-// fire rAF. The timer guarantees the shell still hands over.
-window.setTimeout(finishBoot, 600);
+if (!bootFailed) {
+  window.requestAnimationFrame(() => window.requestAnimationFrame(finishBoot));
+  // A WebView that never paints (backgrounded at launch, throttled tab) may not
+  // fire rAF. The timer guarantees the shell still hands over.
+  window.setTimeout(finishBoot, 600);
+}

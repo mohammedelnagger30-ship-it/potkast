@@ -79,10 +79,36 @@ function wasManualSignOut() {
   }
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => { window.clearTimeout(timer); resolve(value); },
+      (error) => { window.clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
+type AuthErrorLike = { status?: number; message?: string } | null;
+
+/** Supabase auth calls have no fetch timeout; a dead network must not freeze boot. */
+async function validateUser(user: User): Promise<AuthErrorLike> {
+  try {
+    const result = await withTimeout(
+      supabase.auth.getUser(),
+      3500,
+      { data: { user }, error: null } as Awaited<ReturnType<typeof supabase.auth.getUser>>,
+    );
+    return result.error;
+  } catch {
+    return null;
+  }
+}
+
 // A cached token can outlive its account (for example when an account is
 // deleted). Only definite auth rejections clear it — a network failure must
 // keep the offline session usable.
-function isInvalidAuthError(error: { status?: number; message?: string } | null): boolean {
+function isInvalidAuthError(error: AuthErrorLike): boolean {
   if (!error) return false;
   if (error.status === 401 || error.status === 403) return true;
   return /user not found|invalid jwt|jwt|session not found|invalid refresh token|refresh token/i.test(
@@ -113,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.setSession(backup);
     if (error) throw error;
 
-    const { error: userError } = await supabase.auth.getUser();
+    const userError = await validateUser(backup.user);
     if (isInvalidAuthError(userError)) throw userError;
 
     let active = backup;
@@ -152,11 +178,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return next;
   };
 
+  // Hard boot watchdog: no hanging auth/network call may keep the app on the
+  // loading screen forever. Sign-in/sign-out manage their own loading state.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLoading(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
       const activeSession = data.session;
       if (activeSession) {
-        const { error: userError } = await supabase.auth.getUser();
+        const userError = await validateUser(activeSession.user);
         if (isInvalidAuthError(userError)) {
           await invalidateSession();
           setLoading(false);
@@ -174,7 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setLoading(false);
           void fetchProfile(activeSession.user.id);
         } else {
-          await fetchProfile(activeSession.user.id);
+          await withTimeout(fetchProfile(activeSession.user.id), 3500, null);
           setLoading(false);
         }
         return;
@@ -184,7 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (backup && !wasManualSignOut()) {
         setLoading(true);
         try {
-          await restoreSession(backup);
+          await withTimeout(restoreSession(backup), 6000, undefined);
         } catch {
           saveSessionBackup(null);
         }
@@ -214,7 +247,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void (async () => {
           setLoading(true);
           try {
-            await restoreSession(backup);
+            await withTimeout(restoreSession(backup), 6000, undefined);
           } catch {
             await invalidateSession();
           } finally {
@@ -253,7 +286,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // to /auth on the first successful sign-up.
       saveSessionBackup(data.session);
       setLoading(true);
-      if (data.user) await fetchProfile(data.user.id);
+      if (data.user) await withTimeout(fetchProfile(data.user.id), 3500, null);
       setSession(data.session);
       setLoading(false);
     }
@@ -266,7 +299,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (data.session) {
       saveSessionBackup(data.session);
       setLoading(true);
-      if (data.user) await fetchProfile(data.user.id);
+      if (data.user) await withTimeout(fetchProfile(data.user.id), 3500, null);
       setSession(data.session);
       setLoading(false);
     }
