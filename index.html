@@ -221,6 +221,15 @@
         var NATIVE = location.protocol === 'file:' || location.hostname === 'localhost';
         var fallbackShown = false;
 
+        // Module-level failures happen before main.tsx can install its handlers.
+        // Surface the download panel immediately instead of waiting for a timer.
+        function earlyFail(event) {
+          if (event && event.type === 'error' && event.target && event.target !== window) return;
+          if (window.__sadaBootFail) window.__sadaBootFail();
+        }
+        window.addEventListener('error', earlyFail);
+        window.addEventListener('unhandledrejection', earlyFail);
+
         // Capacitor serves native assets from http://localhost. No service
         // worker is needed there; an old registration can serve a stale shell.
         function clearNativeShellState() {

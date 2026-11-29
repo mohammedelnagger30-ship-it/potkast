@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -25,6 +26,10 @@ jobs:
       # Sync also regenerates the ignored capacitor-cordova-android-plugins
       # directory that capacitor.build.gradle needs on a clean checkout.
       - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
       - run: npx cap sync android
 
       # Re-check that the copied assets are byte-for-byte the bundle just built.
@@ -70,7 +75,16 @@ jobs:
           echo "sha256_file=$APK.sha256" >> "$GITHUB_OUTPUT"
           echo "sha256=$(cut -d' ' -f1 "$APK.sha256")" >> "$GITHUB_OUTPUT"
 
+      - name: Upload diagnostic APK artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sada-diagnostic-apk
+          path: ${{ steps.apk.outputs.apk }}
+          if-no-files-found: error
+
       - name: Upload APK and digest to the GitHub release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
