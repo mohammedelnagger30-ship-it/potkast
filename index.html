@@ -212,6 +212,51 @@
       </div>
     </div>
     <div id="root"></div>
+    <script>
+      // Boot watchdog: a stale service worker or a JS load failure must never
+      // leave the user staring at the splash forever. Recovery is attempted
+      // once per page session; after that we show an explicit retry message.
+      (function () {
+        var KEY = 'sada:boot-recovered';
+        function clearCachedShell(done) {
+          try {
+            if ('serviceWorker' in navigator) {
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
+              }).catch(function () {}).then(done);
+            } else {
+              done();
+            }
+          } catch (e) { done(); }
+        }
+        function clearCaches() {
+          try {
+            if (window.caches) {
+              caches.keys().then(function (keys) {
+                return Promise.all(keys.filter(function (k) { return k.indexOf('nammy-') === 0; }).map(function (k) { return caches.delete(k); }));
+              }).catch(function () {});
+            }
+          } catch (e) {}
+        }
+        window.addEventListener('load', function () {
+          window.setTimeout(function () {
+            if (window.__sadaBootReady || !document.getElementById('boot-shell')) return;
+            var recovered = false;
+            try { recovered = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
+            if (recovered) {
+              var label = document.querySelector('.boot-label');
+              if (label) label.textContent = 'تعذّر فتح التطبيق. أغلقه وأعد فتحه، أو أعد تثبيته.';
+              return;
+            }
+            clearCachedShell(function () {
+              clearCaches();
+              try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
+              window.location.reload();
+            });
+          }, 2500);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

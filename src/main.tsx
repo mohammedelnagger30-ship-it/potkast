@@ -23,7 +23,15 @@ startSilentWebUpdates();
 
 // The inline boot shell owns the very first paint. Hand over only after React
 // has produced a frame so the user never sees an empty #root.
+declare global {
+  interface Window {
+    __sadaBootReady?: boolean;
+    Capacitor?: { isNativePlatform?: () => boolean };
+  }
+}
+
 function finishBoot() {
+  window.__sadaBootReady = true;
   const shell = document.getElementById('boot-shell');
   if (!shell || shell.classList.contains('is-ready')) return;
   shell.classList.add('is-ready');
@@ -31,6 +39,27 @@ function finishBoot() {
   shell.addEventListener('transitionend', remove, { once: true });
   window.setTimeout(remove, 260);
 }
+
+/**
+ * Old Android builds registered a service worker unconditionally. If one
+ * survives an APK update it can serve a stale shell/asset and leave the boot
+ * animation on screen forever. Native builds load everything from the APK, so
+ * no service worker is needed there — remove any leftover registration and
+ * its cached shell in the background.
+ */
+function cleanNativeServiceWorker(): void {
+  if (!('serviceWorker' in navigator) || !window.Capacitor?.isNativePlatform?.()) return;
+  void navigator.serviceWorker.getRegistrations().then((registrations) => {
+    void Promise.all(registrations.map((registration) => registration.unregister()));
+  }).catch(() => undefined);
+  if ('caches' in window) {
+    void caches.keys().then((keys) => {
+      void Promise.all(keys.filter((key) => key.startsWith('nammy-')).map((key) => caches.delete(key)));
+    }).catch(() => undefined);
+  }
+}
+
+cleanNativeServiceWorker();
 
 // Only seed the small cached copy after first paint. The 280KB network index
 // is fetched lazily when the user actually browses/plays a podcast, so it no
@@ -68,3 +97,6 @@ createRoot(document.getElementById('root')!).render(
 );
 
 window.requestAnimationFrame(() => window.requestAnimationFrame(finishBoot));
+// A WebView that never paints (backgrounded at launch, throttled tab) may not
+// fire rAF. The timer guarantees the shell still hands over.
+window.setTimeout(finishBoot, 600);
