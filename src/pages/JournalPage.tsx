@@ -454,11 +454,11 @@ export default function JournalPage() {
         ...(links.length ? ['', ...links] : []),
       ].join('\n');
     });
-    const file = `# مذكرات سدى\n\n${blocks.join('\n\n---\n\n')}\n`;
+    const file = `# مذكرات صدى\n\n${blocks.join('\n\n---\n\n')}\n`;
     const url = URL.createObjectURL(new Blob([file], { type: 'text/markdown;charset=utf-8' }));
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'مذكرات-سدى.md';
+    anchor.download = 'مذكرات-صدى.md';
     anchor.click();
     URL.revokeObjectURL(url);
     setToast('تم تصدير المذكرات المعروضة');

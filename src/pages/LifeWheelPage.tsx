@@ -267,7 +267,7 @@ export default function LifeWheelPage() {
   const exportReport = () => {
     if (!latest) return;
     const lines = [
-      '# تقرير عجلة الحياة — سدى',
+      '# تقرير عجلة الحياة — صدى',
       '',
       `التاريخ: ${shortDate(latest.created_at)}`,
       `متوسط التوازن: ${assessmentAverage(latest)}%`,
@@ -279,7 +279,7 @@ export default function LifeWheelPage() {
     const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' }));
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'عجلة-الحياة-سدى.md';
+    anchor.download = 'عجلة-الحياة-صدى.md';
     anchor.click();
     URL.revokeObjectURL(url);
     setToast('تم تصدير التقرير');
@@ -541,7 +541,7 @@ export default function LifeWheelPage() {
 
             {recommendations.length > 0 && (
               <Card>
-                <CardHeader title="توصيات عملية" subtitle="محتوى حقيقي من سدى يساعد أضعف مجالاتك" />
+                <CardHeader title="توصيات عملية" subtitle="محتوى حقيقي من صدى يساعد أضعف مجالاتك" />
                 <div className="space-y-2">
                   {recommendations.map((rec, index) => (
                     <Link key={`${rec.link}-${index}`} to={rec.link}>

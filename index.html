@@ -7,15 +7,26 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0F6E56" />
-    <meta name="description" content="Sada — منصة عربية للبودكاست وتطوير الذات: حلقات ملهمة، مهام عملية، وتتبّع تقدّمك الشخصي." />
+    <meta name="description" content="صدى — منصة عربية للتطوير الذاتي عبر البودكاست؛ استماع يُحسب فعلياً، ومهام تحوّل ما تسمعه إلى تطبيق." />
     <meta name="robots" content="index,follow" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ar" />
-    <meta property="og:site_name" content="Sada" />
-    <meta property="og:title" content="Sada — منصة البودكاست العربية" />
-    <meta property="og:description" content="بودكاست ملهم، مهام عملية، وتتبّع لتقدّمك في مكان واحد." />
-    <meta name="twitter:title" content="Sada — منصة البودكاست العربية" />
-    <meta name="twitter:description" content="بودكاست ملهم، مهام عملية، وتتبّع لتقدّمك في مكان واحد." />
+    <meta property="og:site_name" content="صدى — Sada" />
+    <meta property="og:title" content="صدى — استماع يُحسب، وتقدّم يُقاس" />
+    <meta property="og:description" content="بودكاست عربي، مهام عملية، وتقدّم مشتق من أحداث استماع حقيقية." />
+    <meta name="twitter:title" content="صدى — استماع يُحسب، وتقدّم يُقاس" />
+    <meta name="twitter:description" content="بودكاست عربي، مهام عملية، وتقدّم مشتق من أحداث استماع حقيقية." />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "صدى",
+        "alternateName": "Sada",
+        "description": "منصة عربية للتطوير الذاتي عبر البودكاست تحسب الاستماع الفعلي وتحوّله إلى مهام قابلة للتطبيق.",
+        "inLanguage": "ar",
+        "operatingSystem": "Web"
+      }
+    </script>
     <style>
       html,
       body {
@@ -33,7 +44,7 @@
         justify-content: center;
         background: var(--boot-bg, #fafafa);
         color: var(--boot-fg, #525252);
-        font-family: Cairo, Tajawal, system-ui, sans-serif;
+        font-family: Tajawal, Cairo, system-ui, sans-serif;
         pointer-events: none;
         transition: opacity 180ms ease-out;
       }
@@ -188,7 +199,7 @@
     <link rel="dns-prefetch" href="https://traffic.omny.fm" />
     <link rel="dns-prefetch" href="https://www.buzzsprout.com" />
     <link rel="dns-prefetch" href="https://api.spreaker.com" />
-    <!-- Fonts load after the first paint; Cairo is not allowed to block startup. -->
+    <!-- Fonts load after the first paint: Cairo for display, Tajawal for body copy. -->
     <link
       href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Tajawal:wght@300;400;500;700;800&display=swap"
       rel="stylesheet"
@@ -198,10 +209,14 @@
     <noscript>
       <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet" />
     </noscript>
-    <title>Sada — منصة البودكاست</title>
+    <title>صدى — استماع يُحسب، وتقدّم يُقاس</title>
     <meta property="og:image" content="/icon-512.png">
+    <meta property="og:image:width" content="512">
+    <meta property="og:image:height" content="512">
+    <meta property="og:image:alt" content="شعار صدى — منصة البودكاست العربية">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="/icon-512.png">
+    <meta name="twitter:image:alt" content="شعار صدى — منصة البودكاست العربية">
   </head>
   <body>
     <div id="boot-shell" role="status" aria-live="polite" aria-label="جارٍ تجهيز التطبيق">
@@ -218,17 +233,29 @@
       // in ES5 on purpose: older Android WebViews must be able to run it.
       (function () {
         var RECOVERY_KEY = 'sada:boot-recovered';
-        var NATIVE = location.protocol === 'file:' || location.hostname === 'localhost';
+        // Capacitor injects this bridge into the Android WebView. localhost is
+        // also a normal web dev server, so never treat it as the APK.
+        var NATIVE = location.protocol === 'file:' || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
         var fallbackShown = false;
 
-        // Module-level failures happen before main.tsx can install its handlers.
-        // Surface the download panel immediately instead of waiting for a timer.
+        // A module-level throw happens before main.tsx can install its own
+        // handlers. Surface the download panel immediately instead of waiting
+        // for the watchdog timer.
         function earlyFail(event) {
           if (event && event.type === 'error' && event.target && event.target !== window) return;
           if (window.__sadaBootFail) window.__sadaBootFail();
         }
         window.addEventListener('error', earlyFail);
         window.addEventListener('unhandledrejection', earlyFail);
+
+        window.__sadaBootDiag = {
+          start: Date.now(),
+          native: NATIVE,
+          ready: false,
+          fallback: false,
+          reloads: 0,
+          href: location.href
+        };
 
         // Capacitor serves native assets from http://localhost. No service
         // worker is needed there; an old registration can serve a stale shell.
@@ -263,11 +290,13 @@
           }
         }
 
-        // Shown over the splash when React never takes over. It carries the
-        // real update link so the user is not stranded on the loading screen.
+        // Only the native APK gets a recovery panel with the real update link.
+        // The website keeps its neutral loading splash until React mounts, so a
+        // slow mobile network never flashes an error before the bundle arrives.
         function showBootFallback() {
-          if (fallbackShown) return;
+          if (!NATIVE || fallbackShown) return;
           fallbackShown = true;
+          window.__sadaBootDiag.fallback = true;
           var shell = document.getElementById('boot-shell');
           if (!shell) return;
           shell.style.pointerEvents = 'auto';
@@ -277,20 +306,25 @@
           var url = release && release.apkUrl
             ? release.apkUrl
             : 'https://github.com/mohammedelnagger30-ship-it/potkast/releases/latest';
-          if (label) label.textContent = 'تعذّر فتح التطبيق. الإصدار ' + version + ' جاهز للتحميل.';
+          if (label) {
+            label.textContent = 'تعذّر فتح التطبيق. الإصدار ' + version + ' جاهز للتحميل.';
+          }
 
           var actions = document.createElement('div');
           actions.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:2px';
-          var link = document.createElement('a');
-          link.href = url;
-          link.textContent = 'تنزيل الإصدار ' + version;
-          link.style.cssText = 'display:inline-block;padding:8px 14px;border-radius:10px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;text-decoration:none';
+          // An APK download is meaningless on the website; only offer it in the app shell.
+          if (NATIVE) {
+            var link = document.createElement('a');
+            link.href = url;
+            link.textContent = 'تنزيل الإصدار ' + version;
+            link.style.cssText = 'display:inline-block;padding:8px 14px;border-radius:10px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;text-decoration:none';
+            actions.appendChild(link);
+          }
           var retry = document.createElement('button');
           retry.type = 'button';
           retry.textContent = 'إعادة المحاولة';
           retry.style.cssText = 'padding:8px 14px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font-size:12px;font-weight:700;cursor:pointer';
           retry.onclick = function () { window.location.reload(); };
-          actions.appendChild(link);
           actions.appendChild(retry);
           var card = shell.querySelector('.boot-card');
           if (card) card.appendChild(actions);
@@ -299,27 +333,50 @@
         window.__sadaBootFail = showBootFallback;
         clearNativeShellState();
 
-        // If React mounted but rAF was throttled, hand over from plain JS too.
-        window.setTimeout(function () {
+        // Hand the splash over as soon as React has content, even if its rAF
+        // was throttled or the bundle arrived after the first timer fired.
+        function handoverIfMounted() {
           var root = document.getElementById('root');
-          if (!root || !root.firstChild) return;
+          if (!root || !root.firstChild) return false;
           var shell = document.getElementById('boot-shell');
-          if (!shell) return;
-          shell.style.opacity = '0';
-          window.setTimeout(function () {
-            if (shell.parentNode) shell.parentNode.removeChild(shell);
-          }, 220);
-        }, 1200);
+          if (shell) {
+            shell.style.opacity = '0';
+            window.setTimeout(function () {
+              if (shell.parentNode) shell.parentNode.removeChild(shell);
+            }, 220);
+          }
+          window.__sadaBootReady = true;
+          window.__sadaBootDiag.ready = true;
+          return true;
+        }
 
-        // Not tied to window.load: a blocked font/CDN request must not be able
-        // to keep the splash on screen forever.
+        window.setTimeout(handoverIfMounted, 1200);
+
+        try {
+          if (window.MutationObserver) {
+            var rootEl = document.getElementById('root');
+            if (rootEl) {
+              var observer = new MutationObserver(function () {
+                if (handoverIfMounted()) observer.disconnect();
+              });
+              observer.observe(rootEl, { childList: true });
+            }
+          }
+        } catch (e) {}
+
+        // Only the APK gets the one-time reload and failure panel. A slow
+        // mobile network must never make the website flash an error message
+        // before its bundle finishes; on web the neutral splash simply stays.
         window.setTimeout(function () {
           if (window.__sadaBootReady || !document.getElementById('boot-shell')) return;
+          if (handoverIfMounted()) return;
+          if (!NATIVE) return;
           clearNativeShellState();
           var recovered = false;
           try { recovered = sessionStorage.getItem(RECOVERY_KEY) === '1'; } catch (e) {}
           if (!recovered) {
             try { sessionStorage.setItem(RECOVERY_KEY, '1'); } catch (e) {}
+            window.__sadaBootDiag.reloads += 1;
             window.location.reload();
             return;
           }

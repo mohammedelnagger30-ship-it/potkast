@@ -71,7 +71,7 @@ export async function recordListeningProgress(
     duplicate?: boolean;
   } | null;
   if (!result || result.success !== true) {
-    throw new Error(result?.reason || 'تعذّر تسجيل وقت الاستماع. هتعيد المحاولة تلقائياً.');
+    throw new Error(result?.reason || 'تعذّر تسجيل وقت الاستماع. ستتم إعادة المحاولة تلقائياً.');
   }
 
   return {

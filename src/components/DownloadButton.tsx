@@ -133,7 +133,7 @@ export function DownloadPodcastButton({
       onClick={() => void downloadPodcast(podcastId)}
       disabled={busy || remaining === 0}
       title="تنزيل كل حلقات هذا البودكاست للاستماع بدون إنترنت"
-      className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm bg-success-600 text-white hover:bg-success-700 disabled:opacity-60 transition-all active:scale-95"
+      className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm bg-success-700 text-white hover:bg-success-800 disabled:opacity-60 transition-all active:scale-95"
     >
       {busy ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />}
       {busy

@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, Mail, Lock, User as UserIcon, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/ui';
+import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { trackEvent } from '@/lib/analytics';
 
 function isAlreadyRegistered(message: string) {
   const text = message.toLowerCase();
@@ -15,7 +17,7 @@ function isAlreadyRegistered(message: string) {
 
 function friendlyError(message: string) {
   if (isAlreadyRegistered(message)) {
-    return 'الحساب ده موجود بالفعل. سجّل الدخول بدل ما تعمل حساب جديد.';
+    return 'هذا الحساب موجود بالفعل. سجّل الدخول بدلاً من إنشاء حساب جديد.';
   }
   if (message.toLowerCase().includes('invalid login credentials')) {
     return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
@@ -36,6 +38,11 @@ export default function AuthPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  usePageMetadata(mode === 'signup' ? 'إنشاء حساب' : 'تسجيل الدخول', 'صدى — ابدأ رحلتك في تطوير الذات مع بودكاست ومهام حقيقية.');
+
+  useEffect(() => {
+    if (mode === 'signup') trackEvent('signup_form_view');
+  }, [mode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,6 +56,7 @@ export default function AuthPage() {
         setSubmitting(false);
         return;
       }
+      trackEvent('signup_start');
       const { error: signUpError, needsConfirmation } = await signUp(email, password, name.trim());
       if (signUpError) {
         setError(friendlyError(signUpError));
@@ -96,11 +104,11 @@ export default function AuthPage() {
       </div>
 
       {/* Auth card */}
-      <div className="flex-1 flex items-center justify-center px-4 pb-12">
+      <main className="flex-1 flex items-center justify-center px-4 pb-12">
         <div className="w-full max-w-md animate-fade-in-up">
           <div className="text-center mb-8">
             <h1 className="text-2xl font-extrabold text-neutral-900 dark:text-white mb-2">
-              {mode === 'signup' ? 'ابدأ رحلتك مع Sada' : 'مرحباً بعودتك'}
+              {mode === 'signup' ? 'ابدأ رحلتك مع صدى' : 'مرحباً بعودتك'}
             </h1>
             <p className="text-neutral-500 dark:text-neutral-400">
               {mode === 'signup'
@@ -170,6 +178,7 @@ export default function AuthPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -215,7 +224,7 @@ export default function AuthPage() {
             </p>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 
-// Publishable client config is safe in the bundle (RLS is the real boundary).
-// The fallback keeps CI/local builds bootable when Vite env vars are absent.
+// The publishable key and project URL are safe to ship in the client bundle
+// (Supabase RLS is the real security boundary). Keeping them as fallbacks means
+// a CI build without Vite env vars can still boot instead of throwing
+// "supabaseUrl is required" at module load and freezing the splash screen.
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
   || 'https://qmbblyzathrfvyqtisur.supabase.co';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY

@@ -24,3 +24,9 @@ export const navItems: NavItem[] = [
 const mobilePaths = new Set(['/', '/podcasts', '/hosts', '/missions', '/leaderboard', '/progress']);
 
 export const mobileNavItems: NavItem[] = navItems.filter((i) => mobilePaths.has(i.path));
+
+// The website is a browsing experience, not a phone app: its top bar carries
+// the sections people actually visit on a desktop. Account tools stay in the menu.
+export const webNavItems: NavItem[] = navItems.filter((item) => [
+  '/', '/podcasts', '/hosts', '/missions', '/leaderboard', '/progress',
+].includes(item.path));

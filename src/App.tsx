@@ -3,10 +3,12 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { syncMyTimezone } from '@/lib/appDate';
 import { supabase } from '@/lib/supabase';
+import { isNativeApp } from '@/lib/platform';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { AdminRoute } from '@/components/AdminRoute';
 import { AppLoading } from '@/components/AppLoading';
 import HomePage from '@/pages/HomePage';
+import LandingPage from '@/pages/LandingPage';
 import AuthPage from '@/pages/AuthPage';
 import OnboardingPage from '@/pages/OnboardingPage';
 import type { ReactNode } from 'react';
@@ -33,6 +35,9 @@ const FavoritesPage = lazy(() => import('@/pages/FavoritesPage'));
 const UpdatesPage = lazy(() => import('@/pages/UpdatesPage'));
 const PlayerPage = lazy(() => import('@/pages/PlayerPage'));
 const AdminPage = lazy(() => import('@/pages/AdminPage'));
+const FaqPage = lazy(() => import('@/pages/FaqPage'));
+const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'));
+const TermsPage = lazy(() => import('@/pages/TermsPage'));
 
 function OnboardingGuard({ children }: { children: ReactNode }) {
   const { profile, loading } = useAuth();
@@ -46,6 +51,23 @@ function OnboardingGuard({ children }: { children: ReactNode }) {
   }
 
   return <>{children}</>;
+}
+
+function HomeRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <AppLoading fullScreen label="جارٍ تجهيز صدى..." />;
+  if (!user) {
+    // The landing page is the public web surface on every screen size.
+    // The native APK remains an app: it still opens straight into sign-in.
+    return isNativeApp ? <Navigate to="/auth" replace /> : <LandingPage />;
+  }
+  return (
+    <ProtectedRoute>
+      <OnboardingGuard>
+        <HomePage />
+      </OnboardingGuard>
+    </ProtectedRoute>
+  );
 }
 
 function RouteFallback() {
@@ -83,6 +105,9 @@ function App() {
     <Routes>
       {/* Public routes */}
       <Route path="/auth" element={<AuthPage />} />
+      <Route path="/faq" element={<FaqPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
 
       {/* Protected routes */}
       <Route
@@ -93,16 +118,8 @@ function App() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-            <OnboardingGuard>
-              <HomePage />
-            </OnboardingGuard>
-          </ProtectedRoute>
-        }
-      />
+      {/* The website has a public home page; the APK opens straight into the app. */}
+      <Route path="/" element={<HomeRoute />} />
       <Route
         path="/podcasts"
         element={
@@ -223,15 +240,16 @@ function App() {
           </ProtectedRoute>
         }
       />
+      {/* APK release notes only. The website updates silently on each deploy. */}
       <Route
         path="/updates"
-        element={
+        element={isNativeApp ? (
           <ProtectedRoute>
             <OnboardingGuard>
               <UpdatesPage />
             </OnboardingGuard>
           </ProtectedRoute>
-        }
+        ) : <Navigate to="/settings" replace />}
       />
       <Route
         path="/notifications/settings"

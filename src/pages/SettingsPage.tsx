@@ -5,6 +5,7 @@ import {
   RefreshCw, Route, Settings2, ShieldCheck, Trophy, UserRound,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
+import { NativeOnly, WebOnly } from '@/components/platform/FeatureGate';
 import { Badge, Button, Card, CardHeader } from '@/components/ui';
 import { ProfileIdentityCard } from '@/components/profile/ProfileIdentityCard';
 import { ProfileProgressCard } from '@/components/profile/ProfileProgressCard';
@@ -14,6 +15,7 @@ import { TextScaleCard } from '@/components/settings/TextScaleCard';
 import { UpdateCard } from '@/components/updates/UpdateCard';
 import { useAuth } from '@/context/AuthContext';
 import { interestLabels, interestOptions } from '@/lib/interests';
+import { isNativeApp } from '@/lib/platform';
 
 const shortcuts = [
   { icon: Download, label: 'التنزيلات والتقدّم', to: '/downloads' },
@@ -24,7 +26,7 @@ const shortcuts = [
   { icon: Route, label: 'مسارات التعلّم', to: '/learning-paths' },
   { icon: Trophy, label: 'لوحة المتصدّرين', to: '/leaderboard' },
   { icon: Bell, label: 'إعدادات الإشعارات', to: '/notifications/settings' },
-  { icon: RefreshCw, label: 'تحديثات التطبيق', to: '/updates' },
+  { icon: RefreshCw, label: 'تحديثات التطبيق', to: '/updates', nativeOnly: true },
   { icon: UserRound, label: 'ملفي الشخصي', to: '/profile' },
 ];
 
@@ -87,11 +89,19 @@ export default function SettingsPage() {
       {/* Appearance */}
       <AppearanceCard />
 
-      {/* Text size / Xiaomi simple mode */}
-      <TextScaleCard />
-
-      {/* App updates */}
-      <UpdateCard />
+      {/* Native text zoom and APK releases are not website features. */}
+      <NativeOnly><TextScaleCard /></NativeOnly>
+      <NativeOnly><UpdateCard /></NativeOnly>
+      <WebOnly>
+        <Card className="mb-6">
+          <CardHeader title="تجربة الموقع" subtitle="كيف تتعامل النسخة الويبية مع التحديثات والإشعارات" />
+          <div className="space-y-3 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
+            <p>• الموقع يتحدّث تلقائياً مع كل نشر؛ مفيش تثبيت يدوي هنا.</p>
+            <p>• إشعارات المتصفح تُفعّل من <Link to="/notifications/settings" className="font-bold text-primary-600 hover:underline dark:text-primary-400">إعدادات الإشعارات</Link>، وتصل فقط بعد السماح بالإذن.</p>
+            <p>• لتكبير النص استخدم إعدادات المتصفح أو اختصار التكبير (Zoom)؛ إعدادات الوضع الليلي والثيم متاحة هنا.</p>
+          </div>
+        </Card>
+      </WebOnly>
 
       {/* Preferences */}
       <Card className="mb-6">
@@ -171,7 +181,7 @@ export default function SettingsPage() {
       <Card className="mb-6">
         <CardHeader title="وصول سريع" subtitle="كل أقسام حسابك" />
         <div className="grid sm:grid-cols-2 gap-2">
-          {shortcuts.map(({ icon: Icon, label, to }) => (
+          {shortcuts.filter((item) => !item.nativeOnly || isNativeApp).map(({ icon: Icon, label, to }) => (
             <Link
               key={to}
               to={to}

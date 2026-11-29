@@ -12,8 +12,13 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Cairo', 'Tajawal', 'system-ui', 'sans-serif'],
-        display: ['Tajawal', 'Cairo', 'system-ui', 'sans-serif'],
+        // One strong face for headings, one calm face for long-form Arabic text.
+        sans: ['Tajawal', 'Cairo', 'system-ui', 'sans-serif'],
+        display: ['Cairo', 'Tajawal', 'system-ui', 'sans-serif'],
+      },
+      lineHeight: {
+        // Arabic needs more vertical breathing room than Latin at the same size.
+        arabic: '1.8',
       },
       colors: {
         // Every colour is a CSS variable so themes switch live without a rebuild.

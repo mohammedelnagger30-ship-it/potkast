@@ -735,7 +735,7 @@ export default function HostProfilePage() {
         <div className="card-base p-5 mb-6 animate-fade-in-up">
           <h2 className="font-extrabold text-neutral-900 dark:text-white mb-2">لقاءات بصوته في برامج أخرى</h2>
           <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
-            إبراهيم حجازي ضيف في هذه الحلقات، وليس مقدّمها. كل حلقة كاملة ومنسوبة لبرنامجها الأصلي؛ لا تلاوات قرآنية له في سدى.
+            إبراهيم حجازي ضيف في هذه الحلقات، وليس مقدّمها. كل حلقة كاملة ومنسوبة لبرنامجها الأصلي؛ لا تلاوات قرآنية له في صدى.
             فيديوهاته على قناته ولقاءاته على يوتيوب روابط خارجية فقط: لا توجد ملفات صوت ثابتة لها، فهي غير قابلة للتشغيل هنا.
           </p>
           <div className="flex flex-wrap gap-2 mt-3">
@@ -752,7 +752,7 @@ export default function HostProfilePage() {
               </a>
             ))}
           </div>
-          <p className="text-xs font-bold text-neutral-500 dark:text-neutral-400 mt-4 mb-2">لقاءات فيديو أخرى (خارج سدى)</p>
+          <p className="text-xs font-bold text-neutral-500 dark:text-neutral-400 mt-4 mb-2">لقاءات فيديو أخرى (خارج صدى)</p>
           <div className="flex flex-wrap gap-2">
             {EBRAHIM_HEGAZY_VIDEO_LINKS.map((video) => (
               <a
@@ -775,7 +775,7 @@ export default function HostProfilePage() {
           <h2 className="font-extrabold text-neutral-900 dark:text-white mb-2">مصادر موثّقة ومحتوى بصوته</h2>
           <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
             د. هشام عصمت طبيب ومحاضر مصري يشرح العلوم الطبية الأساسية ويقدّم حلقات في السيرة النبوية.
-            كل ما أضفناه هنا فيديوهات منشورة بصوته على يوتيوب، تُشغّل بمشغّل يوتيوب الرسمي داخل سدى.
+            كل ما أضفناه هنا فيديوهات منشورة بصوته على يوتيوب، تُشغّل بمشغّل يوتيوب الرسمي داخل صدى.
             لم نجد ملفات MP3 ثابتة بترخيص عام باسمه، لذلك لا توجد حلقات صوت مختلقة ولا عدّاد استماع لهذه الفيديوهات.
           </p>
           <div className="flex flex-wrap gap-2 mt-3">
@@ -800,7 +800,7 @@ export default function HostProfilePage() {
           channelUrl={EBRAHIM_HEGAZY_YOUTUBE_CHANNEL}
           videos={EBRAHIM_HEGAZY_VIDEOS}
           title="فيديوهات قناته على يوتيوب"
-          description={`${EBRAHIM_HEGAZY_VIDEOS.length} فيديو من قناته الرسمية @Zigoo0 — تُشغّل من يوتيوب داخل سدى، وليست حلقات صوت.`}
+          description={`${EBRAHIM_HEGAZY_VIDEOS.length} فيديو من قناته الرسمية @Zigoo0 — تُشغّل من يوتيوب داخل صدى، وليست حلقات صوت.`}
         />
       )}
 
@@ -809,7 +809,7 @@ export default function HostProfilePage() {
           channelUrl={HESHAM_ESMAT_YOUTUBE_CHANNEL}
           videos={HESHAM_ESMAT_VIDEOS}
           title="محاضراته ولقاءاته على يوتيوب"
-          description={`${HESHAM_ESMAT_VIDEOS.length} فيديو موثّق بصوته من قناته @DrHeshamEsmat — محاضرات وسلاسل ولقاءات، تُشغّل من يوتيوب داخل سدى وليست حلقات صوت.`}
+          description={`${HESHAM_ESMAT_VIDEOS.length} فيديو موثّق بصوته من قناته @DrHeshamEsmat — محاضرات وسلاسل ولقاءات، تُشغّل من يوتيوب داخل صدى وليست حلقات صوت.`}
           categories={HESHAM_ESMAT_VIDEO_CATEGORIES}
         />
       )}

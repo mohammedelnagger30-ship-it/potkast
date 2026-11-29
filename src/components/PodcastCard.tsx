@@ -156,7 +156,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
             role="link"
             tabIndex={0}
             onClick={openHost}
-            onKeyDown={(e) => { if (e.key === 'Enter') openHost(e); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHost(e); } }}
             className="flex w-full min-w-0 items-center gap-0.5 text-xs text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer"
           >
             <span className="truncate">{hostName}</span>
@@ -207,6 +207,8 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
         {onToggleFavorite && (
           <button
             onClick={handleFavorite}
+            aria-label={podcast.is_favorited ? `إزالة ${podcast.title} من المفضلة` : `إضافة ${podcast.title} إلى المفضلة`}
+            aria-pressed={podcast.is_favorited}
             className={`absolute top-2 left-2 w-9 h-9 rounded-full backdrop-blur-md flex items-center justify-center transition-all ${
               podcast.is_favorited
                 ? 'bg-error-500/90 text-white'

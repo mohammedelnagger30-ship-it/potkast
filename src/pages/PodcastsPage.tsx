@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search, Headphones, X, SlidersHorizontal, ChevronLeft, ChevronRight, Sparkles, Play } from 'lucide-react';
 import { Layout } from '@/components/layout';
 import { PodcastCard } from '@/components/PodcastCard';
@@ -112,7 +113,11 @@ export default function PodcastsPage() {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [episodeCovers, setEpisodeCovers] = useState<Map<string, string>>(new Map());
 
-  const [searchQuery, setSearchQuery] = useState('');
+  // The website header searches through ?q=, so a deep link arrives pre-filled.
+  const [searchParams] = useSearchParams();
+  const queryParam = searchParams.get('q') || '';
+  const [searchQuery, setSearchQuery] = useState(queryParam);
+  useEffect(() => { setSearchQuery(queryParam); }, [queryParam]);
   // `all`, a category name, or `topic:<key>` — one selection drives the strip.
   const [selection, setSelection] = useState<string>('all');
   const [filterType, setFilterType] = useState<string>('all');
@@ -468,7 +473,9 @@ export default function PodcastsPage() {
       {/* Search bar */}
       <div className="mb-4 relative">
         <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+        <label htmlFor="podcast-search" className="sr-only">ابحث عن بودكاست أو مقدم</label>
         <input
+          id="podcast-search"
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -478,6 +485,7 @@ export default function PodcastsPage() {
         {searchQuery && (
           <button
             onClick={() => setSearchQuery('')}
+            aria-label="مسح البحث"
             className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
           >
             <X size={18} />

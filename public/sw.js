@@ -185,16 +185,16 @@ self.addEventListener('push', (event) => {
     try {
       payload = event.data.json() || {};
     } catch {
-      payload = { title: 'سدى', body: event.data.text() };
+      payload = { title: 'صدى', body: event.data.text() };
     }
   }
 
   const title = typeof payload.title === 'string' && payload.title.trim()
     ? payload.title.trim().slice(0, 200)
-    : 'سدى';
+    : 'صدى';
   const body = typeof payload.body === 'string' && payload.body.trim()
     ? payload.body.trim().slice(0, 500)
-    : 'إشعار جديد من سدى';
+    : 'إشعار جديد من صدى';
   const options = {
     body,
     icon: '/icon-192.png',

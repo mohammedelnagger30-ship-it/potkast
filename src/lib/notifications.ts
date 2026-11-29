@@ -22,7 +22,7 @@ export const NOTIFICATION_TYPE_OPTIONS = [
   { key: 'achievement', label: 'الإنجازات' },
   { key: 'new_episode', label: 'حلقات جديدة' },
   { key: 'app_update', label: 'تحديثات التطبيق' },
-  { key: 'admin', label: 'إشعارات سدى' },
+  { key: 'admin', label: 'إشعارات صدى' },
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPE_OPTIONS)[number]['key'];
@@ -419,8 +419,8 @@ async function subscribeNativePush(userId: string): Promise<boolean> {
   try {
     await PushNotifications.createChannel({
       id: FCM_CHANNEL_ID,
-      name: 'سدى',
-      description: 'النصائح والتذكيرات وإنجازات سدى',
+      name: 'صدى',
+      description: 'النصائح والتذكيرات وإنجازات صدى',
       importance: 4,
       visibility: 1,
       sound: 'default',

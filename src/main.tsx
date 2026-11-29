@@ -35,6 +35,8 @@ function reportBootFailure(error: unknown): void {
 function finishBoot() {
   if (bootFailed) return;
   window.__sadaBootReady = true;
+  const diag = (window as Window & { __sadaBootDiag?: { ready?: boolean } }).__sadaBootDiag;
+  if (diag) diag.ready = true;
   const shell = document.getElementById('boot-shell');
   if (!shell || shell.classList.contains('is-ready')) return;
   shell.classList.add('is-ready');

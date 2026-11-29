@@ -7,6 +7,7 @@ import {
   isNativePush,
   subscribeToPush,
 } from '@/lib/notifications';
+import { isWebApp } from '@/lib/platform';
 
 const DISMISS_PREFIX = 'sada:push-prompt-dismissed:';
 
@@ -80,9 +81,11 @@ export function PushCoveragePrompt() {
           <BellRing size={20} />
         </span>
         <div>
-          <p className="font-extrabold">فعّل إشعارات سدى على جهازك</p>
+          <p className="font-extrabold">{isWebApp ? 'فعّل إشعارات المتصفح من صدى' : 'فعّل إشعارات صدى على جهازك'}</p>
           <p className="mt-0.5 text-xs leading-relaxed text-primary-700 dark:text-primary-300">
-            هتصلك النصائح والتذكيرات وإنجازاتك حتى لو التطبيق مقفول، وكل إشعار هيفتح الصفحة اللي تخصّه.
+            {isWebApp
+              ? 'هتصلك النصائح والتذكيرات وإنجازاتك في المتصفح حتى لو الصفحة مقفولة، وكل إشعار هيفتح الصفحة اللي تخصّه.'
+              : 'هتصلك النصائح والتذكيرات وإنجازاتك حتى لو التطبيق مقفول، وكل إشعار هيفتح الصفحة اللي تخصّه.'}
           </p>
           {message && <p className="mt-1 text-xs font-semibold">{message}</p>}
         </div>

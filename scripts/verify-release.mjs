@@ -51,7 +51,7 @@ function compareVersions(a, b) {
 
 // Android versionCode is a monotonic release counter for this project, not a
 // numeric rewrite of versionName. Keep the baseline when bumping versions.
-const VERSION_CODE_BASELINE = { version: '1.9.9', code: 21 };
+const VERSION_CODE_BASELINE = { version: '1.10.0', code: 22 };
 
 function checkVersionCode(version, code) {
   const relative = compareVersions(version, VERSION_CODE_BASELINE.version);
