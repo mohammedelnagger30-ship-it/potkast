@@ -121,7 +121,7 @@ node scripts/import-real-catalog.mjs --append
 
 ### ترتيب إصدار جديد
 
-1. حدّث `package.json` و`BUNDLED_VERSION` في `src/lib/appUpdate.ts` و`versionName` في `android/app/build.gradle` بنفس الرقم، وزِد `versionCode` (الأساس: `1.9.7` = `19`).
+1. حدّث `package.json` و`BUNDLED_VERSION` في `src/lib/appUpdate.ts` و`versionName` في `android/app/build.gradle` بنفس الرقم، وزِد `versionCode` (الأساس: `1.9.8` = `20`).
 2. شغّل بالترتيب: `npm ci` → `npm run build` → `npx cap copy android` → `npm run release:check`. آخر خطوة بتفشل لو النسخ مختلفة أو ملفات `dist` مش مطابقة للنسخة المنسوخة في `android/app/src/main/assets/public`.
 3. اعمّل commit للنسخة وملفات assets المنسوخة، وبعدين `git tag vX.Y.Z` و`git push --follow-tags`.
 4. workflow `.github/workflows/release.yml` بيفحص الإصدار تاني، يبني APK موقّع من الأسرار (`RELEASE_KEYSTORE_BASE64`، `RELEASE_STORE_PASSWORD`، `RELEASE_KEY_ALIAS`، `RELEASE_KEY_PASSWORD`)، يحسب SHA-256، ويرفع الملفين على GitHub Release. مفيش APK ولا سر مخزّن في الريبو.
