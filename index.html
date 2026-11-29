@@ -222,6 +222,17 @@
         // also a normal web dev server, so never treat it as the APK.
         var NATIVE = location.protocol === 'file:' || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
         var fallbackShown = false;
+
+        // A module-level throw happens before main.tsx can install its own
+        // handlers. Surface the download panel immediately instead of waiting
+        // for the watchdog timer.
+        function earlyFail(event) {
+          if (event && event.type === 'error' && event.target && event.target !== window) return;
+          if (window.__sadaBootFail) window.__sadaBootFail();
+        }
+        window.addEventListener('error', earlyFail);
+        window.addEventListener('unhandledrejection', earlyFail);
+
         window.__sadaBootDiag = {
           start: Date.now(),
           native: NATIVE,
@@ -324,6 +335,20 @@
         // to keep the splash on screen forever.
         window.setTimeout(function () {
           if (window.__sadaBootReady || !document.getElementById('boot-shell')) return;
+          // A slow bundle can finish mounting after the 1200ms handover check.
+          // A populated #root is proof the app is alive, not a boot failure.
+          var mountedRoot = document.getElementById('root');
+          if (mountedRoot && mountedRoot.firstChild) {
+            var readyShell = document.getElementById('boot-shell');
+            if (readyShell) {
+              readyShell.style.opacity = '0';
+              window.setTimeout(function () {
+                if (readyShell.parentNode) readyShell.parentNode.removeChild(readyShell);
+              }, 220);
+            }
+            window.__sadaBootReady = true;
+            return;
+          }
           clearNativeShellState();
           var recovered = false;
           try { recovered = sessionStorage.getItem(RECOVERY_KEY) === '1'; } catch (e) {}

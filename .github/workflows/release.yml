@@ -22,10 +22,18 @@ jobs:
 
       - run: npm ci
 
+      # Fail before an expensive native build when the web source is broken.
+      - run: npm run typecheck
+      - run: npx eslint src --quiet
+
       # dist/ and the copied Android assets are build outputs, not committed.
       # Sync also regenerates the ignored capacitor-cordova-android-plugins
       # directory that capacitor.build.gradle needs on a clean checkout.
       - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
       - run: npx cap sync android
 
       # Re-check that the copied assets are byte-for-byte the bundle just built.
