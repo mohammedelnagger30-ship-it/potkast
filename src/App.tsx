@@ -3,10 +3,12 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { syncMyTimezone } from '@/lib/appDate';
 import { supabase } from '@/lib/supabase';
+import { isNativeApp } from '@/lib/platform';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { AdminRoute } from '@/components/AdminRoute';
 import { AppLoading } from '@/components/AppLoading';
 import HomePage from '@/pages/HomePage';
+import LandingPage from '@/pages/LandingPage';
 import AuthPage from '@/pages/AuthPage';
 import OnboardingPage from '@/pages/OnboardingPage';
 import type { ReactNode } from 'react';
@@ -46,6 +48,19 @@ function OnboardingGuard({ children }: { children: ReactNode }) {
   }
 
   return <>{children}</>;
+}
+
+function HomeRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <AppLoading fullScreen label="جارٍ تجهيز سدى..." />;
+  if (!user) return <LandingPage />;
+  return (
+    <ProtectedRoute>
+      <OnboardingGuard>
+        <HomePage />
+      </OnboardingGuard>
+    </ProtectedRoute>
+  );
 }
 
 function RouteFallback() {
@@ -93,16 +108,8 @@ function App() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-            <OnboardingGuard>
-              <HomePage />
-            </OnboardingGuard>
-          </ProtectedRoute>
-        }
-      />
+      {/* The website has a public home page; the APK opens straight into the app. */}
+      <Route path="/" element={<HomeRoute />} />
       <Route
         path="/podcasts"
         element={
@@ -223,15 +230,16 @@ function App() {
           </ProtectedRoute>
         }
       />
+      {/* APK release notes only. The website updates silently on each deploy. */}
       <Route
         path="/updates"
-        element={
+        element={isNativeApp ? (
           <ProtectedRoute>
             <OnboardingGuard>
               <UpdatesPage />
             </OnboardingGuard>
           </ProtectedRoute>
-        }
+        ) : <Navigate to="/settings" replace />}
       />
       <Route
         path="/notifications/settings"

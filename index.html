@@ -218,7 +218,9 @@
       // in ES5 on purpose: older Android WebViews must be able to run it.
       (function () {
         var RECOVERY_KEY = 'sada:boot-recovered';
-        var NATIVE = location.protocol === 'file:' || location.hostname === 'localhost';
+        // Capacitor injects this bridge into the Android WebView. localhost is
+        // also a normal web dev server, so never treat it as the APK.
+        var NATIVE = location.protocol === 'file:' || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
         var fallbackShown = false;
         window.__sadaBootDiag = {
           start: Date.now(),
@@ -277,20 +279,27 @@
           var url = release && release.apkUrl
             ? release.apkUrl
             : 'https://github.com/mohammedelnagger30-ship-it/potkast/releases/latest';
-          if (label) label.textContent = 'تعذّر فتح التطبيق. الإصدار ' + version + ' جاهز للتحميل.';
+          if (label) {
+            label.textContent = NATIVE
+              ? 'تعذّر فتح التطبيق. الإصدار ' + version + ' جاهز للتحميل.'
+              : 'تعذّر فتح الموقع. يمكن إعادة المحاولة.';
+          }
 
           var actions = document.createElement('div');
           actions.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:2px';
-          var link = document.createElement('a');
-          link.href = url;
-          link.textContent = 'تنزيل الإصدار ' + version;
-          link.style.cssText = 'display:inline-block;padding:8px 14px;border-radius:10px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;text-decoration:none';
+          // An APK download is meaningless on the website; only offer it in the app shell.
+          if (NATIVE) {
+            var link = document.createElement('a');
+            link.href = url;
+            link.textContent = 'تنزيل الإصدار ' + version;
+            link.style.cssText = 'display:inline-block;padding:8px 14px;border-radius:10px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;text-decoration:none';
+            actions.appendChild(link);
+          }
           var retry = document.createElement('button');
           retry.type = 'button';
           retry.textContent = 'إعادة المحاولة';
           retry.style.cssText = 'padding:8px 14px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font-size:12px;font-weight:700;cursor:pointer';
           retry.onclick = function () { window.location.reload(); };
-          actions.appendChild(link);
           actions.appendChild(retry);
           var card = shell.querySelector('.boot-card');
           if (card) card.appendChild(actions);

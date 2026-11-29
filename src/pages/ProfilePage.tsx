@@ -5,6 +5,7 @@ import {
   Settings2, Trophy, Zap,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
+import { NativeOnly } from '@/components/platform/FeatureGate';
 import { Card, CardHeader } from '@/components/ui';
 import { ProfileIdentityCard } from '@/components/profile/ProfileIdentityCard';
 import { ProfileProgressCard } from '@/components/profile/ProfileProgressCard';
@@ -16,6 +17,7 @@ import { useUpdate } from '@/context/UpdateContext';
 import { supabase } from '@/lib/supabase';
 import { localDateKeyFromIso } from '@/lib/appDate';
 import { achievementDefs } from '@/lib/gamification';
+import { isNativeApp } from '@/lib/platform';
 
 const quickLinks = [
   { icon: Settings2, label: 'كل الإعدادات', to: '/settings' },
@@ -101,7 +103,8 @@ export default function ProfilePage() {
       {/* Appearance */}
       <AppearanceCard compact />
 
-      {/* App update status */}
+      {/* APK release status exists only in the native app. */}
+      <NativeOnly>
       <Card className="mb-6">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
@@ -133,12 +136,13 @@ export default function ProfilePage() {
           </Link>
         </div>
       </Card>
+      </NativeOnly>
 
       {/* Quick links */}
       <Card className="mb-6">
         <CardHeader title="استكشف حسابك" subtitle="كل أقسامك في مكان واحد" />
         <div className="grid sm:grid-cols-2 gap-2">
-          {quickLinks.map(({ icon: Icon, label, to }) => (
+          {quickLinks.filter((item) => item.to !== '/updates' || isNativeApp).map(({ icon: Icon, label, to }) => (
             <Link
               key={to}
               to={to}
