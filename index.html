@@ -220,6 +220,14 @@
         var RECOVERY_KEY = 'sada:boot-recovered';
         var NATIVE = location.protocol === 'file:' || location.hostname === 'localhost';
         var fallbackShown = false;
+        window.__sadaBootDiag = {
+          start: Date.now(),
+          native: NATIVE,
+          ready: false,
+          fallback: false,
+          reloads: 0,
+          href: location.href
+        };
 
         // Capacitor serves native assets from http://localhost. No service
         // worker is needed there; an old registration can serve a stale shell.
@@ -259,6 +267,7 @@
         function showBootFallback() {
           if (fallbackShown) return;
           fallbackShown = true;
+          window.__sadaBootDiag.fallback = true;
           var shell = document.getElementById('boot-shell');
           if (!shell) return;
           shell.style.pointerEvents = 'auto';
@@ -311,6 +320,7 @@
           try { recovered = sessionStorage.getItem(RECOVERY_KEY) === '1'; } catch (e) {}
           if (!recovered) {
             try { sessionStorage.setItem(RECOVERY_KEY, '1'); } catch (e) {}
+            window.__sadaBootDiag.reloads += 1;
             window.location.reload();
             return;
           }

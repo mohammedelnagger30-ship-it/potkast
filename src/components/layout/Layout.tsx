@@ -5,6 +5,8 @@ import { Header } from './Header';
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { UpdatePrompt } from '@/components/updates/UpdatePrompt';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
+import { isWebApp } from '@/lib/platform';
+import { WebLayout } from './WebLayout';
 
 interface LayoutProps {
   title: string;
@@ -15,6 +17,11 @@ interface LayoutProps {
 
 export function Layout({ title, children, wide = false }: LayoutProps) {
   const { currentEpisode } = useAudioPlayer();
+
+  // One page contract, two shells. The website gets a desktop-first layout;
+  // the APK keeps the mobile shell it was designed for.
+  if (isWebApp) return <WebLayout title={title} wide={wide}>{children}</WebLayout>;
+
   const hasPlayer = !!currentEpisode;
 
   return (

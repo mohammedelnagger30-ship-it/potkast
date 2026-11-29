@@ -1,0 +1,173 @@
+import { useState, type FormEvent } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import {
+  Bell, ChevronDown, LogOut, Moon, Search, Settings2, ShieldCheck,
+  Sparkles, Sun, UserRound,
+} from 'lucide-react';
+import { useTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
+import { useAdminStatus } from '@/lib/admin';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
+import { webNavItems } from './navConfig';
+
+/**
+ * Website navigation. This is intentionally different from the APK shell:
+ * horizontal top navigation, a real search box, and no bottom tab bar.
+ */
+export function WebHeader() {
+  const { theme, toggleTheme } = useTheme();
+  const { user, profile, signOut } = useAuth();
+  const { isAdmin } = useAdminStatus();
+  const unread = useUnreadNotifications();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const [accountOpen, setAccountOpen] = useState(false);
+
+  const displayName = profile?.name?.trim() || user?.email?.split('@')[0] || 'سدى';
+
+  const submitSearch = (event: FormEvent) => {
+    event.preventDefault();
+    const q = query.trim();
+    navigate(q ? `/podcasts?q=${encodeURIComponent(q)}` : '/podcasts');
+  };
+
+  const handleSignOut = () => {
+    setAccountOpen(false);
+    void signOut().then(() => navigate('/', { replace: true }));
+  };
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-white/85 backdrop-blur-xl dark:border-neutral-800/80 dark:bg-neutral-950/85">
+      <div className="mx-auto flex h-[72px] max-w-[1400px] items-center gap-4 px-5 sm:px-8">
+        <Link to="/" className="flex flex-shrink-0 items-center gap-2.5" aria-label="سدى — الرئيسية">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white shadow-glow">
+            <Sparkles size={21} />
+          </span>
+          <span className="leading-tight">
+            <span className="block text-lg font-extrabold tracking-tight text-neutral-900 dark:text-white">Sada</span>
+            <span className="block text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">تطوير الذات</span>
+          </span>
+        </Link>
+
+        <nav aria-label="التنقل الرئيسي" className="hidden flex-1 items-center gap-1 lg:flex">
+          {webNavItems.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.path === '/'}
+              className={({ isActive }) =>
+                `rounded-lg px-3 py-2 text-sm font-bold transition-colors ${
+                  isActive
+                    ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+                    : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white'
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <form onSubmit={submitSearch} role="search" className="mr-auto hidden w-56 xl:block">
+          <label htmlFor="web-global-search" className="sr-only">ابحث في البودكاست</label>
+          <div className="relative">
+            <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <input
+              id="web-global-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="ابحث عن بودكاست..."
+              className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 pr-9 pl-3 text-sm outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/15 dark:border-neutral-800 dark:bg-neutral-900 dark:focus:bg-neutral-900"
+            />
+          </div>
+        </form>
+
+        <div className="flex flex-shrink-0 items-center gap-1 sm:gap-2">
+          <button
+            onClick={toggleTheme}
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"
+            aria-label={theme === 'light' ? 'تفعيل الوضع الليلي' : 'تفعيل الوضع النهاري'}
+          >
+            {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
+          </button>
+          <Link
+            to="/notifications"
+            className="relative flex h-10 w-10 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"
+            aria-label={unread > 0 ? `الإشعارات، ${unread} غير مقروءة` : 'الإشعارات'}
+          >
+            <Bell size={19} />
+            {unread > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-neutral-950">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+          </Link>
+          <div className="relative">
+            <button
+              onClick={() => setAccountOpen((open) => !open)}
+              aria-expanded={accountOpen}
+              aria-haspopup="menu"
+              aria-label="قائمة الحساب"
+              className="flex h-10 items-center gap-2 rounded-xl border border-neutral-200 px-1.5 transition hover:border-primary-300 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:border-primary-700 dark:hover:bg-neutral-900"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-700 text-xs font-extrabold text-white">
+                {displayName.charAt(0)}
+              </span>
+              <ChevronDown size={14} className={`hidden text-neutral-400 transition-transform sm:block ${accountOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {accountOpen && (
+              <>
+                <button
+                  className="fixed inset-0 z-40 cursor-default"
+                  aria-label="إغلاق قائمة الحساب"
+                  onClick={() => setAccountOpen(false)}
+                />
+                <div role="menu" className="absolute left-0 top-[calc(100%+10px)] z-50 w-64 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-2 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900">
+                  <div className="border-b border-neutral-100 px-3 py-2.5 dark:border-neutral-800">
+                    <p className="truncate text-sm font-extrabold text-neutral-900 dark:text-white" dir="auto">{displayName}</p>
+                    <p className="truncate text-[11px] text-neutral-400" dir="ltr">{user?.email}</p>
+                  </div>
+                  <NavLink role="menuitem" to="/profile" onClick={() => setAccountOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">
+                    <UserRound size={17} /> الملف الشخصي
+                  </NavLink>
+                  <NavLink role="menuitem" to="/settings" onClick={() => setAccountOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">
+                    <Settings2 size={17} /> الإعدادات
+                  </NavLink>
+                  {isAdmin && (
+                    <NavLink role="menuitem" to="/admin" onClick={() => setAccountOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-900/20">
+                      <ShieldCheck size={17} /> لوحة الأدمن
+                    </NavLink>
+                  )}
+                  <button role="menuitem" onClick={handleSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20">
+                    <LogOut size={17} /> تسجيل الخروج
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Website section navigation on small screens; the APK uses a bottom bar instead. */}
+      <nav aria-label="أقسام الموقع" className="no-scrollbar flex gap-1 overflow-x-auto border-t border-neutral-100 px-4 py-2 lg:hidden dark:border-neutral-800/70">
+        {webNavItems.map((item) => (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            end={item.path === '/'}
+            className={({ isActive }) =>
+              `whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                isActive
+                  ? 'bg-primary-600 text-white'
+                  : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
+              }`
+            }
+          >
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
+    </header>
+  );
+}

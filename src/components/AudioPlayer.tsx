@@ -19,6 +19,7 @@ import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { formatTime } from '@/types/podcast';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
+import { isWebApp } from '@/lib/platform';
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 2];
 
@@ -61,15 +62,23 @@ export function AudioPlayer() {
   const podcastTitle = currentPodcast?.title || '';
   const host = currentPodcast?.host;
 
+  // The website docks a compact floating player; the APK uses a full-width bar
+  // above its bottom navigation.
+  const positionClass = isWebApp
+    ? 'fixed bottom-4 inset-x-4 z-50 mx-auto max-w-4xl cursor-pointer sm:bottom-6'
+    : 'fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-50 cursor-pointer lg:bottom-0 lg:inset-x-0 lg:right-0 lg:w-[calc(100%-16rem)]';
+  const surfaceClass = isWebApp
+    ? 'overflow-hidden rounded-2xl border border-neutral-200/80 bg-white/90 shadow-2xl backdrop-blur-xl dark:border-neutral-800 dark:bg-neutral-900/90'
+    : 'glass-effect border-t border-neutral-200 dark:border-neutral-800 shadow-lg overflow-hidden';
+
   return (
     <>
-      {/* Mobile: above bottom nav. Desktop: full-width bar */}
       <div
         onClick={openFullPlayer}
         title="افتح المشغل الكامل"
-        className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-50 cursor-pointer lg:bottom-0 lg:inset-x-0 lg:right-0 lg:w-[calc(100%-16rem)]"
+        className={positionClass}
       >
-        <div className="glass-effect border-t border-neutral-200 dark:border-neutral-800 shadow-lg overflow-hidden">
+        <div className={surfaceClass}>
           {/* Progress bar (top line) */}
           <div data-player-seek className="relative h-1 bg-neutral-200 dark:bg-neutral-800 cursor-pointer group" onClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
