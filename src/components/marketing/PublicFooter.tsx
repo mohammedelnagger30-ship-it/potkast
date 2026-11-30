@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { BrandMark } from '@/components/BrandMark';
 
 const productLinks = [
   { label: 'كيف تعمل', to: '/#how' },
@@ -22,8 +23,7 @@ export function PublicFooter() {
         <div className="grid gap-10 md:grid-cols-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <img src="/brand/sada-icon.svg" alt="" width={36} height={36} className="h-9 w-9" />
-              <span className="font-display text-lg font-extrabold text-neutral-900 dark:text-white">صدى</span>
+              <BrandMark size="sm" />
             </div>
             <p className="mt-3 max-w-xs text-base leading-relaxed text-neutral-700 dark:text-neutral-300">
               منصة عربية للتطوير الذاتي عبر البودكاست. نحسب الاستماع الفعلي ونحوّله إلى مهام قابلة للتطبيق.

@@ -1,5 +1,4 @@
 import type { Podcast } from '@/types/podcast';
-import { hostPhotoUrl } from './hostPhotos';
 
 /**
  * Real podcast artwork only.
@@ -11,6 +10,8 @@ import { hostPhotoUrl } from './hostPhotos';
  */
 
 const COVER_OVERRIDES: Record<string, string> = {
+  // Dirham | درهم — official programme cover for Ahmed bin Moussa.
+  '95dc4ac8-8d09-463a-821a-5d1e9c060f4c': 'https://files.cohostpodcasting.com/quill-file-prod/cc50e981-a2fc-4193-ba07-1ffa9b51df9c/shows/cc54c6b4-e66a-4d83-92fb-68630a8ea7c6/cover-art/original_469838b7b6597410ff03fb18d99251a2.jpg',
   // Highest-resolution artwork available for each playlist/episode. The client
   // proxy crops these to the same square shape as every other podcast cover.
   // د. أحمد عبد المنعم — playlists linked from the imported RSS feeds.
@@ -41,14 +42,24 @@ export function podcastCoverUrl(
   const cover = (podcast.cover_url || '').trim();
   const realEpisodeCover = (episodeCover || '').trim();
 
-  if (realEpisodeCover) return realEpisodeCover;
+  if (realEpisodeCover && !/picsum\.photos|images\.unsplash\.com|placeholder|dummyimage/i.test(realEpisodeCover)) {
+    return realEpisodeCover;
+  }
 
   const override = COVER_OVERRIDES[podcast.id];
   if (override) return override;
 
   // Old seed rows still carrying a generated placeholder image are treated as
   // artwork-less; the presenter's real portrait is a truthful fallback.
-  if (!cover || /picsum\.photos/i.test(cover)) return hostPhotoUrl(podcast.host);
+  if (
+    !cover ||
+    /picsum\.photos/i.test(cover) ||
+    /images\.unsplash\.com/i.test(cover) ||
+    /placeholder/i.test(cover) ||
+    /dummyimage/i.test(cover)
+  ) {
+    return `/podcast-artwork/${encodeURIComponent(podcast.id)}.svg`;
+  }
 
   return cover;
 }

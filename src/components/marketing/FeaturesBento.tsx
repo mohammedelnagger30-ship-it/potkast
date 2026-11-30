@@ -1,5 +1,5 @@
 import { BellRing, CheckCircle2, Clock3, Headphones, ListChecks, Trophy } from 'lucide-react';
-import { formatPercent } from '@/lib/formatNumber';
+import { Percent } from '@/components/ui';
 
 /** Four capabilities at four visual weights — no four identical white cards. */
 export function FeaturesBento() {
@@ -42,7 +42,7 @@ export function FeaturesBento() {
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-100 text-accent-800 dark:bg-accent-900/30 dark:text-accent-300">
                 <Trophy size={20} aria-hidden="true" />
               </span>
-              <h3 className="mt-4 font-display text-xl font-extrabold text-neutral-900 dark:text-white">متصدّرون بلا تقدير وهمي</h3>
+              <h3 className="mt-4 font-display text-xl font-extrabold text-neutral-900 dark:text-white">ترتيب من نقاط حقيقية فقط</h3>
             </div>
           </div>
           <p className="mt-2 text-base leading-arabic text-neutral-700 dark:text-neutral-300">الترتيب من نقاط مسجّلة، والأسبوعي من آخر سبعة أيام.</p>
@@ -83,7 +83,7 @@ export function FeaturesBento() {
             <div className="flex items-center gap-2 text-sm font-bold text-neutral-700 dark:text-neutral-300">
               <CheckCircle2 size={16} className="text-success-600" />
               <span>مكتملة</span>
-              <span className="ms-auto tabular-nums" dir="ltr">{formatPercent(90)}+</span>
+              <span className="ms-auto"><Percent value={90} />+</span>
             </div>
             <div className="flex items-center gap-2 text-sm font-bold text-neutral-700 dark:text-neutral-300">
               <Clock3 size={16} className="text-accent-700 dark:text-accent-300" />

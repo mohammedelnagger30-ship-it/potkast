@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Layout } from '@/components/layout';
-import { Card, CardHeader, Badge, ProgressBar } from '@/components/ui';
+import { Card, CardHeader, Badge, Percent, ProgressBar } from '@/components/ui';
 import {
   Activity, Award, Calendar, Zap, Flame, Mic, Target,
   BookOpen, Footprints, CheckCircle, Sparkles, Trophy, Clock, Headphones,
@@ -15,6 +15,8 @@ import {
 import { CategoryRadarChart, WeeklyBarChart, CalendarHeatmap } from '@/components/Charts';
 import { LISTENING_CREDITED_EVENT } from '@/lib/progress';
 import { localDateKey, localDateKeyFromIso } from '@/lib/appDate';
+import { formatCount } from '@/lib/formatNumber';
+import { pluralArabic } from '@/lib/arabicPlural';
 
 const iconMap: Record<string, typeof Award> = {
   footprints: Footprints,
@@ -366,24 +368,30 @@ export default function ProgressPage() {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-3xl font-extrabold text-neutral-900 dark:text-white">{Math.round(overallPercent)}%</span>
-              <span className="text-xs text-neutral-500 dark:text-neutral-400">المستوى {levelInfo.level}</span>
+              <span className="text-3xl font-extrabold text-neutral-900 dark:text-white"><Percent value={overallPercent} /></span>
+              <span className="text-sm text-neutral-600 dark:text-neutral-300">المستوى <bdi>{formatCount(levelInfo.level)}</bdi></span>
             </div>
           </div>
           <div className="min-w-0">
             <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white mb-1 break-words">
               {levelInfo.title}
             </h2>
-            <p className="text-sm text-neutral-500 dark:text-neutral-400">
-              {xpProgress.needed - xpProgress.current} نقطة للمستوى {levelInfo.level + 1}
+            <p className="text-sm text-neutral-600 dark:text-neutral-300">
+              <bdi>{formatCount(xpProgress.needed - xpProgress.current)}</bdi> نقطة للمستوى <bdi>{formatCount(levelInfo.level + 1)}</bdi>
             </p>
             <div className="flex gap-2 mt-3 flex-wrap">
-              <Badge variant="primary">المستوى {levelInfo.level}</Badge>
-              <Badge variant="accent">{xp.toLocaleString('ar-EG')} نقطة</Badge>
+              <Badge variant="primary">المستوى <bdi>{formatCount(levelInfo.level)}</bdi></Badge>
+              <Badge variant="accent"><bdi>{formatCount(xp)}</bdi> نقطة</Badge>
               {streak > 0 && (
-                <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 text-xs font-bold">
-                  <Flame size={12} />
-                  {streak} أيام
+                <span className="flex items-center gap-1 rounded-lg bg-orange-100 px-2.5 py-1 text-sm font-bold text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">
+                  <Flame size={13} />
+                  {pluralArabic(streak, {
+                    zero: 'لا أيام',
+                    one: 'يوم واحد',
+                    two: 'يومان',
+                    few: 'أيام',
+                    many: 'يوماً',
+                  })}
                 </span>
               )}
             </div>
@@ -393,17 +401,17 @@ export default function ProgressPage() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
-          { icon: Zap, label: 'نقاط الخبرة', value: xp.toLocaleString('ar-EG'), color: 'text-accent-500' },
-          { icon: Calendar, label: 'أيام نشطة', value: activeDays.toString(), color: 'text-primary-600' },
-          { icon: Target, label: 'مهام مكتملة', value: missionsCompleted.toString(), color: 'text-success-500' },
-          { icon: Flame, label: 'أطول سلسلة', value: longestStreak.toString(), color: 'text-orange-500' },
+          { icon: Zap, label: 'نقاط الخبرة', value: formatCount(xp), color: 'text-accent-600' },
+          { icon: Calendar, label: 'أيام نشطة', value: formatCount(activeDays), color: 'text-primary-600' },
+          { icon: Target, label: 'مهام مكتملة', value: formatCount(missionsCompleted), color: 'text-success-700' },
+          { icon: Flame, label: 'أطول سلسلة', value: formatCount(longestStreak), color: 'text-orange-600' },
         ].map((stat, i) => (
           <Card key={i}>
             <div className={`flex items-center justify-center w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 ${stat.color} mb-2`}>
               <stat.icon size={18} />
             </div>
             <p className="text-xl font-extrabold text-neutral-900 dark:text-white">{stat.value}</p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">{stat.label}</p>
+            <p className="text-sm text-neutral-600 dark:text-neutral-300">{stat.label}</p>
           </Card>
         ))}
       </div>
@@ -429,8 +437,14 @@ export default function ProgressPage() {
                 <div className="flex justify-between mb-1.5">
                   <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{cat.label}</span>
                   <div className="flex items-center gap-3">
-                    <span className="text-xs text-neutral-400">{cat.missionsCompleted} مهمة</span>
-                    <span className="text-sm font-bold text-neutral-900 dark:text-white">{cat.value}%</span>
+                    <span className="text-sm text-neutral-600 dark:text-neutral-300">{pluralArabic(cat.missionsCompleted, {
+                      zero: 'لا مهام',
+                      one: 'مهمة',
+                      two: 'مهمتان',
+                      few: 'مهام',
+                      many: 'مهمة',
+                    })}</span>
+                    <span className="text-sm font-bold text-neutral-900 dark:text-white"><Percent value={cat.value} /></span>
                   </div>
                 </div>
                 <ProgressBar

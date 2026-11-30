@@ -7,6 +7,7 @@ import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { Badge } from '@/components/ui';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
+import { hostPhotoUrl } from '@/lib/hostPhotos';
 import { podcastLevelLabel } from '@/lib/podcastLevels';
 import { loadFirstEpisodeBatch } from '@/lib/podcastFeed';
 import { canonicalHostSlug } from '@/lib/hostAliases';
@@ -97,6 +98,8 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
   const hostLink = podcast.host?.slug ? `/hosts/${canonicalHostSlug(podcast.host.slug)}` : null;
   const hostName = podcast.host?.name_ar || podcast.host_name;
   const coverUrl = podcastCoverUrl(podcast, episodeCover);
+  const fallbackHostPhoto = hostPhotoUrl(podcast.host);
+  const artworkUrl = episodeCover || coverUrl || fallbackHostPhoto;
 
   // The whole card is already a <Link>; nesting another <a> inside it is
   // invalid HTML, so navigate in JS from a span that looks like a link.
@@ -113,18 +116,15 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
         className="flex-shrink-0 w-40 lg:w-48 group"
       >
         <div className="relative w-full aspect-square rounded-2xl overflow-hidden mb-2 bg-neutral-200 dark:bg-neutral-800">
-          {coverUrl ? (
+          {artworkUrl ? (
             <OptimizedImage
-              src={coverUrl}
+              src={artworkUrl}
+              fallbackSrc={fallbackHostPhoto || undefined}
               alt={podcast.title}
               width={320}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              className="relative w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-primary-700 to-primary-900 flex items-center justify-center text-white/90 text-3xl font-extrabold">
-              {podcast.title.charAt(0)}
-            </div>
-          )}
+          ) : null}
           <button
             onClick={handlePlay}
             onMouseEnter={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
@@ -168,18 +168,15 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
       className="card-base p-4 card-hover group block"
     >
       <div className="relative w-full aspect-square rounded-xl overflow-hidden mb-3 bg-neutral-200 dark:bg-neutral-800">
-        {coverUrl ? (
+        {artworkUrl ? (
           <OptimizedImage
-            src={coverUrl}
+            src={artworkUrl}
+            fallbackSrc={fallbackHostPhoto || undefined}
             alt={podcast.title}
             width={400}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="relative w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-primary-700 to-primary-900 flex items-center justify-center text-white/90 text-4xl font-extrabold">
-            {podcast.title.charAt(0)}
-          </div>
-        )}
+        ) : null}
         <button
           onClick={handlePlay}
           onMouseEnter={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}

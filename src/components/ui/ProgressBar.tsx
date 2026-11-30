@@ -1,3 +1,5 @@
+import { Percent } from './Percent';
+
 interface ProgressBarProps {
   value: number;
   max?: number;
@@ -8,8 +10,8 @@ interface ProgressBarProps {
 }
 
 const sizes = {
-  sm: 'h-1.5',
-  md: 'h-2.5',
+  sm: 'h-2',
+  md: 'h-3',
   lg: 'h-4',
 };
 
@@ -36,12 +38,12 @@ export function ProgressBar({
         <div className="flex justify-between mb-1.5">
           <span className="text-sm font-medium text-neutral-600 dark:text-neutral-400">التقدّم</span>
           <span className="text-sm font-bold text-neutral-900 dark:text-neutral-100">
-            {Math.round(percentage)}%
+            <Percent value={percentage} />
           </span>
         </div>
       )}
       <div
-        className={`w-full ${sizes[size]} bg-neutral-200 dark:bg-neutral-800 rounded-full overflow-hidden`}
+        className={`w-full ${sizes[size]} bg-neutral-300 dark:bg-neutral-700 rounded-full overflow-hidden`}
         role="progressbar"
         aria-label="التقدّم"
         aria-valuenow={value}

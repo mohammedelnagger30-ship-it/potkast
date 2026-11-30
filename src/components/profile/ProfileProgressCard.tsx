@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Download, Headphones, TrendingUp } from 'lucide-react';
-import { Card, CardHeader, ProgressBar } from '@/components/ui';
+import { Card, CardHeader, Percent, ProgressBar } from '@/components/ui';
 import { useProgress } from '@/context/ProgressContext';
+import { formatCount } from '@/lib/formatNumber';
 import { formatDuration } from '@/types/podcast';
 
 export function ProfileProgressCard({ limitHosts = 5 }: { limitHosts?: number }) {
@@ -27,19 +28,19 @@ export function ProfileProgressCard({ limitHosts = 5 }: { limitHosts?: number })
         <div className="flex-1">
           <div className="flex items-center justify-between mb-1.5">
             <p className="text-sm font-bold text-neutral-800 dark:text-neutral-200">المستوى الكلي</p>
-            <p className="text-lg font-extrabold text-primary-600 dark:text-primary-400">{progress.percent}%</p>
+            <p className="text-lg font-extrabold text-primary-700 dark:text-primary-300"><Percent value={progress.percent} /></p>
           </div>
           <ProgressBar value={progress.percent} size="md" variant="success" />
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 text-center text-xs text-neutral-500 dark:text-neutral-400 mb-4">
+      <div className="mb-4 grid grid-cols-3 gap-2 text-center text-sm text-neutral-600 dark:text-neutral-300">
         <p>
-          <span className="block font-extrabold text-neutral-800 dark:text-white">{progress.completedEpisodes}</span>
+          <span className="block font-extrabold text-neutral-900 dark:text-white">{formatCount(progress.completedEpisodes)}</span>
           حلقة مكتملة
         </p>
         <p>
-          <span className="block font-extrabold text-neutral-800 dark:text-white">{progress.startedEpisodes}</span>
+          <span className="block font-extrabold text-neutral-900 dark:text-white">{formatCount(progress.startedEpisodes)}</span>
           حلقة بدأتها
         </p>
         <p>
@@ -50,7 +51,7 @@ export function ProfileProgressCard({ limitHosts = 5 }: { limitHosts?: number })
 
       {progress.perHost.length > 0 && (
         <div className="border-t border-neutral-100 dark:border-neutral-800 pt-3 space-y-2.5">
-          <p className="text-xs font-bold text-neutral-500 dark:text-neutral-400">تقدّمك لكل مقدم</p>
+          <p className="text-sm font-bold text-neutral-600 dark:text-neutral-300">تقدّمك لكل مقدم</p>
           {progress.perHost.slice(0, limitHosts).map((host) => (
             <div key={host.hostId}>
               <div className="flex items-center justify-between gap-2 mb-1">
@@ -64,8 +65,8 @@ export function ProfileProgressCard({ limitHosts = 5 }: { limitHosts?: number })
                 ) : (
                   <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300 truncate">{host.name}</span>
                 )}
-                <span className="text-[10px] text-neutral-500 flex-shrink-0">
-                  {host.completedEpisodes}/{host.totalEpisodes || host.startedEpisodes} — {host.percent}%
+                <span className="flex-shrink-0 text-sm text-neutral-600 dark:text-neutral-300">
+                  <bdi>{formatCount(host.completedEpisodes)}/{formatCount(host.totalEpisodes || host.startedEpisodes)}</bdi> — <Percent value={host.percent} />
                 </span>
               </div>
               <ProgressBar value={host.percent} size="sm" variant="success" />

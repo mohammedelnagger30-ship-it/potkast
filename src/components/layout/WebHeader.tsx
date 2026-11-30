@@ -2,12 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Bell, ChevronDown, LogOut, Moon, Search, Settings2, ShieldCheck,
-  Sparkles, Sun, UserRound,
+  Sun, UserRound,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { useAdminStatus } from '@/lib/admin';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
+import { BrandMark } from '@/components/BrandMark';
+import { formatCount } from '@/lib/formatNumber';
 import { webNavItems } from './navConfig';
 
 /**
@@ -43,13 +45,7 @@ export function WebHeader() {
     <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-white/85 backdrop-blur-xl dark:border-neutral-800/80 dark:bg-neutral-950/85">
       <div className="mx-auto flex h-[72px] max-w-[1400px] items-center gap-4 px-5 sm:px-8">
         <Link to="/" className="flex flex-shrink-0 items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white shadow-glow">
-            <Sparkles size={21} />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-lg font-extrabold tracking-tight text-neutral-900 dark:text-white">Sada</span>
-            <span className="block text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">تطوير الذات</span>
-          </span>
+          <BrandMark tagline />
         </Link>
 
         <nav aria-label="التنقل الرئيسي" className="hidden flex-1 items-center gap-1 lg:flex">
@@ -97,12 +93,16 @@ export function WebHeader() {
           <Link
             to="/notifications"
             className="relative flex h-10 w-10 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"
-            aria-label={unread > 0 ? `الإشعارات، ${unread} غير مقروءة` : 'الإشعارات'}
+            aria-label={unread > 0
+              ? unread > 9
+                ? `الإشعارات، أكثر من ${formatCount(9)} غير مقروءة`
+                : `الإشعارات، ${formatCount(unread)} غير مقروءة`
+              : 'الإشعارات'}
           >
             <Bell size={19} />
             {unread > 0 && (
               <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-neutral-950">
-                {unread > 9 ? '9+' : unread}
+                <bdi>{unread > 9 ? '9+' : formatCount(unread)}</bdi>
               </span>
             )}
           </Link>

@@ -25,10 +25,10 @@ import { OptimizedImage } from '@/components/OptimizedImage';
 import { supabase } from '@/lib/supabase';
 import { formatTime, formatDuration, type Episode } from '@/types/podcast';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
+import { formatCount } from '@/lib/formatNumber';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 2];
-const arabicNumber = (value: number) => value.toLocaleString('ar-EG');
 
 export default function PlayerPage() {
   usePageMetadata('المشغل الصوتي', 'استمع إلى حلقتك الحالية وتابع تقدّمك من مشغّل صدى.');
@@ -428,7 +428,7 @@ function UpNext({
           <ListMusic size={16} className="text-primary-600 dark:text-primary-400" />
           <h3 className="text-sm font-extrabold text-neutral-900 dark:text-white">التالي في القائمة</h3>
           <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-extrabold text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">
-            {arabicNumber(queue.length)}
+            {formatCount(queue.length)}
           </span>
         </div>
         <span className="text-[11px] font-bold text-neutral-400">
@@ -458,7 +458,7 @@ function UpNext({
               className="flex w-full items-center gap-3 rounded-2xl border border-neutral-100 bg-white/80 p-3 text-right shadow-sm transition-all hover:border-primary-300 hover:bg-primary-50/50 dark:border-neutral-800 dark:bg-neutral-900/70 dark:hover:border-primary-800 dark:hover:bg-primary-950/20"
             >
               <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-primary-50 text-xs font-extrabold text-primary-600 dark:bg-primary-900/30">
-                {arabicNumber(idx + 1)}
+                {formatCount(idx + 1)}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold text-neutral-800 dark:text-neutral-100">

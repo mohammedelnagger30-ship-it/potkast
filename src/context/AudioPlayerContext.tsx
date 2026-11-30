@@ -3,6 +3,7 @@ import { useAuth } from '@/context/AuthContext';
 import { recordListeningProgress } from '@/lib/statsHelper';
 import { supabase } from '@/lib/supabase';
 import { bySeries } from '@/lib/episodeOrder';
+import { loadFallbackEpisodes } from '@/lib/podcastFeed';
 import { optimizedImageUrl } from '@/lib/imageUrls';
 import { localUrlFor, OFFLINE_AUDIO_PREFIX } from '@/lib/downloads';
 import { isQuranRecitationId } from '@/lib/ahmedArabiQuran';
@@ -128,7 +129,13 @@ function getCompletedCache(): Set<string> {
 // Play the downloaded file when one exists, otherwise stream the real remote URL.
 // No experimental/placeholder audio is ever played.
 function resolveAudioUrl(url?: string | null, episodeId?: string): string {
-  return (episodeId && localUrlFor(episodeId)) || url || '';
+  const remote = (url || '')
+    .trim()
+    .replace(/&amp;amp;/gi, '&')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#38;/gi, '&')
+    .replace(/&#x26;/gi, '&');
+  return (episodeId && localUrlFor(episodeId)) || remote;
 }
 
 function notificationArtist(episode: Episode | null, podcast: Podcast | null): string {
@@ -235,6 +242,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   // the newest callbacks instead of the empty first-render closures (which is
   // why "next episode after finish" never used to run).
   const handleEndedRef = useRef<() => void>(() => undefined);
+  const handleMediaErrorRef = useRef<() => void>(() => undefined);
   // A finished source can emit `ended` more than once. The source token makes
   // auto-advance fire exactly once per episode, including the near-end fallback.
   const endHandledTokenRef = useRef<number>(-1);
@@ -490,6 +498,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       setIsPlaying(false);
       setIsBuffering(false);
       pushNotification(false);
+      handleMediaErrorRef.current();
     };
 
     audio.addEventListener('timeupdate', onTimeUpdate);
@@ -704,7 +713,17 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
           .filter((ep) => !!ep.audio_url)
           .sort(bySeries);
         if (siblings.length === 0) {
-          stopIfCurrent();
+          const fallback = await loadFallbackEpisodes(finished.podcast_id);
+          if (token !== playTokenRef.current) return;
+          const playable = fallback.filter((ep) => !!ep.audio_url).sort(bySeries);
+          if (playable.length === 0) {
+            stopIfCurrent();
+            return;
+          }
+          const podcast = currentPodcastRef.current || finished.podcast || undefined;
+          const withPodcast = playable.map((ep) => ({ ...ep, podcast: ep.podcast || podcast }));
+          setQueue(withPodcast);
+          startQueuedEpisode(0, withPodcast);
           return;
         }
         const currentIdx = siblings.findIndex((ep) => ep.id === finished.id);
@@ -766,6 +785,10 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   // Native `ended` comes from an element created on the first render; this ref
   // keeps it connected to the latest queue/repeat state.
   handleEndedRef.current = handleEnded;
+  handleMediaErrorRef.current = () => {
+    const failed = currentEpisodeRef.current;
+    if (failed) void loadSiblingAndPlay(failed);
+  };
 
   // Auto-save progress periodically while playing
   useEffect(() => {

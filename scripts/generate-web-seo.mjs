@@ -1,8 +1,10 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { loadEnv } from 'vite';
 
 const dist = 'dist';
-const siteUrl = process.env.VITE_SITE_URL?.trim().replace(/\/+$/, '');
+const env = loadEnv(process.env.NODE_ENV || 'production', process.cwd(), '');
+const siteUrl = env.VITE_SITE_URL?.trim().replace(/\/+$/, '');
 
 async function existingRobots() {
   try {

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Crown, Medal, Trophy, Zap } from 'lucide-react';
 import { Card } from '@/components/ui';
+import { formatCount } from '@/lib/formatNumber';
+import { pluralArabic } from '@/lib/arabicPlural';
 import { loadLeaderboard, type LeaderboardPayload } from '@/lib/leaderboard';
 import { useAuth } from '@/context/AuthContext';
 
@@ -29,16 +31,24 @@ export function LeaderboardPreviewCard() {
   const me = board?.me;
 
   return (
-    <Card className="mb-6 overflow-hidden border-yellow-200 bg-gradient-to-br from-yellow-50 to-orange-50 dark:border-yellow-900/40 dark:from-yellow-950/30 dark:to-orange-950/30">
+    <Card className="mb-6 overflow-hidden border-primary-200 bg-gradient-to-br from-primary-50 to-white dark:border-primary-900/40 dark:from-primary-950/30 dark:to-neutral-900">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-yellow-400 to-orange-500 text-white flex items-center justify-center flex-shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-primary-600 text-white flex items-center justify-center flex-shrink-0">
             <Trophy size={22} />
           </div>
           <div>
-            <h3 className="font-extrabold text-neutral-900 dark:text-white">لوحة المتصدّرين</h3>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              {board ? `${board.participants.toLocaleString('ar-EG')} مشارك يتنافسون على الصدارة` : 'تابع ترتيبك بين المتصدّرين'}
+            <h3 className="font-extrabold text-neutral-900 dark:text-white">ترتيبك بين المتصدّرين</h3>
+            <p className="text-sm text-neutral-600 dark:text-neutral-300">
+              {board
+                ? pluralArabic(board.participants, {
+                    zero: 'لا مشاركين في اللوحة',
+                    one: 'مشارك واحد في اللوحة',
+                    two: 'مشاركان في اللوحة',
+                    few: 'مشاركين في اللوحة',
+                    many: 'مشاركاً في اللوحة',
+                  })
+                : 'تابع ترتيبك بين المتصدّرين'}
             </p>
           </div>
         </div>
@@ -63,15 +73,15 @@ export function LeaderboardPreviewCard() {
               {entry.avatar ? (
                 <img src={entry.avatar} alt="" className="w-7 h-7 rounded-full object-cover" />
               ) : (
-                <span className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 flex items-center justify-center text-xs font-extrabold">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-100 text-sm font-extrabold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
                   {entry.name.charAt(0)}
                 </span>
               )}
-              <span className="min-w-0 flex-1 truncate text-xs font-bold text-neutral-800 dark:text-neutral-100">
+              <span className="min-w-0 flex-1 truncate text-sm font-bold text-neutral-900 dark:text-white">
                 {entry.name}{entry.is_me && ' (أنت)'}
               </span>
-              <span className="flex items-center gap-0.5 text-[11px] font-extrabold text-accent-600">
-                <Zap size={10} /> {entry.score.toLocaleString('ar-EG')}
+              <span className="flex items-center gap-0.5 text-sm font-extrabold text-accent-700 dark:text-accent-300">
+                <Zap size={10} /> {formatCount(entry.score)}
               </span>
             </div>
           ))}
@@ -82,11 +92,11 @@ export function LeaderboardPreviewCard() {
 
       {me && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-primary-600 px-3 py-2.5 text-white">
-          <span className="text-xs font-bold">ترتيبك الحالي</span>
-          <span className="flex items-center gap-2 text-sm font-extrabold">
-            المركز #{me.rank.toLocaleString('ar-EG')}
+          <span className="text-sm font-bold">ترتيبك الحالي</span>
+          <span className="flex items-center gap-2 text-base font-extrabold">
+            المركز #{formatCount(me.rank)}
             <span className="flex items-center gap-0.5 text-yellow-200">
-              <Zap size={12} /> {me.score.toLocaleString('ar-EG')}
+              <Zap size={12} /> {formatCount(me.score)}
             </span>
           </span>
         </div>

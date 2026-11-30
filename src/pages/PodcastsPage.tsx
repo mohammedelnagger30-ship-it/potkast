@@ -12,6 +12,7 @@ import { supabase } from '@/lib/supabase';
 import { readCatalogCache, writeCatalogCache } from '@/lib/catalogCache';
 import { loadFallbackEpisodeCounts } from '@/lib/podcastFeed';
 import { matchesAnyArabicSearch } from '@/lib/arabicSearch';
+import { hostPhotoUrl } from '@/lib/hostPhotos';
 import type { Podcast, Category, Episode, ListeningHistory } from '@/types/podcast';
 import { typeLabels, interestToCategoryMap } from '@/types/podcast';
 import {
@@ -32,7 +33,13 @@ interface TopicEpisode {
   audio_url?: string;
   duration_seconds?: number;
   image_url?: string | null;
-  podcast?: { id: string; title: string; cover_url?: string | null; host_name?: string | null } | null;
+  podcast?: {
+    id: string;
+    title: string;
+    cover_url?: string | null;
+    host_name?: string | null;
+    host?: { slug?: string | null; photo_url?: string | null; cover_url?: string | null } | null;
+  } | null;
 }
 
 const TOPICS = [
@@ -45,11 +52,37 @@ const isTopicKey = (value: string): value is TopicKey => TOPICS.some((topic) => 
 
 const PAGE_SIZE = 24;
 const SECTION_SIZE = 8;
+const CATEGORY_SECTION_LIMIT = 4;
 
 /** Communication shows are grouped by what the show actually is, not by a loose keyword. */
 const isCommunicationPodcast = (podcast: Podcast): boolean =>
   podcast.type === 'communication' ||
   /فن العلاقات|The Art of Communication|من زكاها/.test(podcast.title);
+
+function normalizePodcastTitle(value: string): string {
+  return value.normalize('NFKC')
+    .replace(/[ًٌٍَُِّْـ]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .toLocaleLowerCase('ar');
+}
+
+function deduplicateIdenticalShows(podcasts: Podcast[]): Podcast[] {
+  const groups = new Map<string, Podcast[]>();
+  podcasts.forEach((podcast) => {
+    const key = `${normalizePodcastTitle(podcast.title)}|${(podcast.cover_url || '').trim()}`;
+    const group = groups.get(key) || [];
+    group.push(podcast);
+    groups.set(key, group);
+  });
+  return [...groups.values()].flatMap((group) => {
+    if (group.length === 1) return group;
+    return [[...group].sort((a, b) =>
+      (b.episodes_count || 0) - (a.episodes_count || 0)
+    )[0]];
+  });
+}
+
 
 function TopicEpisodeCard({
   episode,
@@ -60,20 +93,26 @@ function TopicEpisodeCard({
   compact?: boolean;
   onPlay: () => void;
 }) {
-  const cover = episode.image_url || episode.podcast?.cover_url;
+  const hostPhoto = hostPhotoUrl(episode.podcast?.host);
+  const cover = episode.image_url || episode.podcast?.cover_url || hostPhoto;
+  const fallbackCover = episode.podcast?.cover_url || hostPhoto;
   return (
     <button
       onClick={onPlay}
       className={`group text-right card-base p-3 card-hover ${compact ? 'w-72 flex-shrink-0' : 'w-full'}`}
     >
       <div className="relative w-full h-32 rounded-xl overflow-hidden mb-2 bg-neutral-200 dark:bg-neutral-800">
+        <div className="absolute inset-0 bg-gradient-to-br from-primary-700 to-primary-900 flex items-center justify-center text-white/90" aria-hidden="true">
+          <Headphones size={30} />
+        </div>
         {cover ? (
           <OptimizedImage
             src={cover}
+            fallbackSrc={fallbackCover}
             alt={episode.title}
             width={480}
             sizes="(max-width: 640px) 80vw, 288px"
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="relative z-10 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-primary-700 to-primary-900 flex items-center justify-center text-white/90 text-3xl font-extrabold">
@@ -100,7 +139,9 @@ export default function PodcastsPage() {
   // Paint the last good catalog from localStorage immediately, then refresh it
   // in the background. The first visit is unchanged; every revisit is instant.
   const cachedCatalog = useRef(readCatalogCache()).current;
-  const [allPodcasts, setAllPodcasts] = useState<Podcast[]>(cachedCatalog?.podcasts || []);
+  const [allPodcasts, setAllPodcasts] = useState<Podcast[]>(
+    deduplicateIdenticalShows(cachedCatalog?.podcasts || [])
+  );
   const [categories, setCategories] = useState<CategoryWithCount[]>(
     (cachedCatalog?.categories || []) as CategoryWithCount[]
   );
@@ -126,12 +167,17 @@ export default function PodcastsPage() {
   const [sortBy, setSortBy] = useState<SortBy>('newest');
   const [showFilters, setShowFilters] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [categorySectionLimit, setCategorySectionLimit] = useState(CATEGORY_SECTION_LIMIT);
 
   // Painting hundreds of covers at once starves the connection and makes
   // starting playback feel slow. Show a page at a time instead.
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [searchQuery, selection, filterType, filterLevel, sortBy]);
+
+  useEffect(() => {
+    setCategorySectionLimit(CATEGORY_SECTION_LIMIT);
+  }, [searchQuery, selection]);
 
   // A horizontal chip row in an RTL page does not respond to a normal mouse
   // wheel. Translate vertical wheel movement into horizontal scrolling, while
@@ -168,7 +214,6 @@ export default function PodcastsPage() {
       { data: categoriesData },
       { data: favData },
       { data: episodeCoverData },
-      fallbackCounts,
     ] = await Promise.all([
       // Only card/filter fields — pulling every long description for 754 shows
       // made the list slower to open without being displayed anywhere.
@@ -182,10 +227,9 @@ export default function PodcastsPage() {
       // podcast's downloaded cover. This is a tiny query, not the whole feed.
       supabase
         .from('episodes')
-        .select('podcast_id,image_url,published_at')
+        .select('podcast_id,title,audio_url,image_url,published_at')
         .not('image_url', 'is', null)
         .order('published_at', { ascending: true }),
-      loadFallbackEpisodeCounts(),
     ]);
 
     const favSet = new Set<string>();
@@ -209,20 +253,18 @@ export default function PodcastsPage() {
         .map((p) => {
           const id = String(p.id);
           const direct = Number(p.episodes_count) || 0;
-          const fallback = fallbackCounts[id] || 0;
-          if (direct === 0 && fallback === 0) return null;
           return {
             ...p,
             episodes_count: direct,
-            uses_host_feed: direct === 0 && fallback > 0,
+            uses_host_feed: false,
             is_favorited: favSet.has(id),
           } as Podcast;
-        })
-        .filter((p): p is Podcast => p !== null);
-      setAllPodcasts(enriched);
+        });
+      const deduplicated = deduplicateIdenticalShows(enriched);
+      setAllPodcasts(deduplicated);
       // Strip user-specific flags before caching so another account never
       // inherits the previous user's filled favourite hearts on first paint.
-      const rawPodcasts = enriched.map((p) => {
+      const rawPodcasts = deduplicated.map((p) => {
         const raw = { ...p };
         delete raw.is_favorited;
         return raw;
@@ -231,12 +273,30 @@ export default function PodcastsPage() {
     }
     if (categoriesData) setCategories(mappedCategories);
     setLoading(false);
+
+    // Counts for host-feed fallbacks are not needed to paint the catalogue.
+    // Load and merge them after the stable first view is rendered.
+    void loadFallbackEpisodeCounts().then((fallbackCounts) => {
+      setAllPodcasts((current) =>
+        deduplicateIdenticalShows(
+          current.map((podcast) => {
+          const direct = Number(podcast.episodes_count) || 0;
+          const fallback = fallbackCounts[podcast.id] || 0;
+          return {
+            ...podcast,
+            episodes_count: direct || fallback,
+            uses_host_feed: direct === 0 && fallback > 0,
+          };
+          })
+        )
+      );
+    });
   }, [user]);
 
   // Topic rails are built from real episode titles. A podcast is never
   // relabelled as "body language" just because it has one such episode.
   const fetchTopicEpisodes = useCallback(async () => {
-    const select = 'id,title,podcast_id,audio_url,duration_seconds,image_url,published_at,podcast:podcasts(id,title,cover_url,host_name)';
+    const select = 'id,title,podcast_id,audio_url,duration_seconds,image_url,published_at,podcast:podcasts(id,title,cover_url,host_name,host:hosts(id,name_ar,slug,photo_url,cover_url,is_verified))';
     const [body, bodyAlt, influence] = await Promise.all([
       supabase.from('episodes').select(select).ilike('title', '%لغة الجسد%').order('published_at', { ascending: false }).limit(30),
       supabase.from('episodes').select(select).ilike('title', '%لغة جسدك%').order('published_at', { ascending: false }).limit(20),
@@ -348,7 +408,7 @@ export default function PodcastsPage() {
         .filter((p) => p.category?.name_ar === category.name_ar)
         .sort((a, b) => a.title.localeCompare(b.title, 'ar')),
     })).filter((group) => group.podcasts.length > 0),
-    [categoryOptions, allPodcasts]
+    [categoryOptions, allPodcasts, episodeCovers]
   );
 
   // Everything except the level filter. The level chips are built from this
@@ -416,9 +476,10 @@ export default function PodcastsPage() {
     const list = podcastsBeforeLevelFilter.filter(
       (p) => filterLevel === 'all' || normalizePodcastLevel(p.audience_level) === filterLevel
     );
-    return [...list].sort((a, b) => sortBy === 'alpha'
+    const sorted = [...list].sort((a, b) => sortBy === 'alpha'
       ? a.title.localeCompare(b.title, 'ar')
       : new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    return sorted;
   }, [podcastsBeforeLevelFilter, filterLevel, sortBy]);
 
   const filteredTopicEpisodes = useMemo(() => {
@@ -429,14 +490,14 @@ export default function PodcastsPage() {
   }, [activeTopic, topicEpisodes, searchQuery]);
 
   // Recommended: match user interests to category names
-  const recommended = profile?.interests && profile.interests.length > 0
-    ? allPodcasts
-        .filter((p) => {
-          const catName = p.category?.name_ar;
-          return profile.interests.some((interest) => interestToCategoryMap[interest] === catName);
-        })
-        .slice(0, 12)
-    : [];
+  const recommended = useMemo(() => {
+    if (!profile?.interests || profile.interests.length === 0) return [];
+    const matched = allPodcasts.filter((p) => {
+      const catName = p.category?.name_ar;
+      return profile.interests.some((interest) => interestToCategoryMap[interest] === catName);
+    });
+    return matched.slice(0, 12);
+  }, [profile?.interests, allPodcasts]);
 
   const hasActiveFilters = Boolean(searchQuery) || selection !== 'all' || filterType !== 'all' || filterLevel !== 'all';
 
@@ -467,19 +528,34 @@ export default function PodcastsPage() {
     }
   };
 
+  const chipClassName = (active: boolean) =>
+    `flex-shrink-0 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold whitespace-nowrap transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary-500 ${
+      active
+        ? 'border-primary-600 bg-primary-600 text-white shadow-sm shadow-primary-600/20'
+        : 'border-neutral-200 bg-white text-neutral-700 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-primary-700 dark:hover:bg-primary-950/40 dark:hover:text-primary-300'
+    }`;
+
   return (
     <Layout title="البودكاست">
       {/* Hero banner */}
-      <div className="mb-6 animate-fade-in">
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-700 to-primary-900 p-6">
-          <div className="absolute -bottom-6 -left-6 w-32 h-32 bg-accent-500/20 rounded-full blur-2xl" />
-          <div className="relative flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-white/15 flex items-center justify-center text-white">
-              <Headphones size={30} />
+      <div className="mb-7 animate-fade-in">
+        <div className="relative isolate overflow-hidden rounded-3xl border border-primary-700/20 bg-gradient-to-br from-primary-800 via-primary-700 to-primary-900 px-5 py-6 shadow-xl shadow-primary-950/10 sm:px-7 sm:py-8">
+          <div className="pointer-events-none absolute -left-10 -top-14 h-44 w-44 rounded-full bg-accent-400/15 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 right-1/3 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
+          <div className="relative flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white shadow-inner sm:h-16 sm:w-16">
+                <Headphones size={28} />
+              </div>
+              <div className="min-w-0">
+                <p className="mb-1 text-xs font-bold tracking-wide text-primary-100/80">استمع، اكتشف، وتعلّم</p>
+                <h2 className="text-xl font-extrabold text-white sm:text-2xl">بودكاست Sada</h2>
+                <p className="mt-1 text-sm text-primary-100/90">{allPodcasts.length} بودكاست في تطوير الذات</p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-xl font-extrabold text-white">بودكاست Sada</h2>
-              <p className="text-primary-100 text-sm mt-1">{allPodcasts.length} بودكاست في تطوير الذات</p>
+            <div className="hidden flex-shrink-0 items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-white sm:flex">
+              <Sparkles size={17} className="text-accent-300" />
+              <span className="text-sm font-bold">محتوى يلهم يومك</span>
             </div>
           </div>
         </div>
@@ -489,8 +565,8 @@ export default function PodcastsPage() {
       {!hasActiveFilters && <FeaturedHosts />}
 
       {/* Search bar */}
-      <div className="mb-4 relative">
-        <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+      <div className="relative mb-5">
+        <Search size={19} className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400" />
         <label htmlFor="podcast-search" className="sr-only">ابحث عن بودكاست أو مقدم</label>
         <input
           id="podcast-search"
@@ -498,13 +574,13 @@ export default function PodcastsPage() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="ابحث عن بودكاست أو مقدم..."
-          className="w-full pr-11 pl-11 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
+          className="w-full rounded-2xl border border-neutral-200 bg-white py-3.5 pl-11 pr-12 text-neutral-900 shadow-sm shadow-neutral-900/5 transition-all placeholder:text-neutral-400 hover:border-neutral-300 focus:border-primary-500 focus:outline-none focus:ring-4 focus:ring-primary-500/10 dark:border-neutral-800 dark:bg-neutral-900 dark:text-white dark:hover:border-neutral-700"
         />
         {searchQuery && (
           <button
             onClick={() => setSearchQuery('')}
             aria-label="مسح البحث"
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+            className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
           >
             <X size={18} />
           </button>
@@ -512,22 +588,24 @@ export default function PodcastsPage() {
       </div>
 
       {/* Category + topic strip, then the filter button */}
-      <div className="flex items-center gap-2 mb-4">
+      <div className="mb-6 flex items-center gap-2 rounded-2xl border border-neutral-200/80 bg-neutral-100/70 p-2 dark:border-neutral-800 dark:bg-neutral-900/60">
         <button
           onClick={() => scrollChips('prev')}
-          className="flex-shrink-0 hidden sm:flex items-center justify-center w-8 h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-primary-600 hover:border-primary-300 transition-all"
+          className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-500 shadow-sm transition-all hover:border-primary-300 hover:text-primary-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-primary-700 dark:hover:text-primary-400 sm:flex"
           aria-label="الفئات السابقة"
         >
           <ChevronRight size={17} />
         </button>
-        <div ref={categoryStripRef} className="flex-1 flex gap-2 overflow-x-auto no-scrollbar">
+        <div
+          ref={categoryStripRef}
+          role="group"
+          aria-label="تصفية حسب الفئة أو الموضوع"
+          className="flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain scroll-smooth no-scrollbar"
+        >
           <button
             onClick={() => selectFilter('all')}
-            className={`px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all ${
-              selection === 'all'
-                ? 'bg-primary-600 text-white'
-                : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-            }`}
+            aria-pressed={selection === 'all'}
+            className={chipClassName(selection === 'all')}
           >
             الكل <span className="opacity-70">({allPodcasts.length})</span>
           </button>
@@ -535,11 +613,8 @@ export default function PodcastsPage() {
             <button
               key={cat.id}
               onClick={() => selectFilter(cat.name_ar)}
-              className={`px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all ${
-                selectedCategory === cat.name_ar
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              }`}
+              aria-pressed={selectedCategory === cat.name_ar}
+              className={chipClassName(selectedCategory === cat.name_ar)}
             >
               {cat.name_ar} <span className="opacity-60">({cat.podcast_count || 0})</span>
             </button>
@@ -550,30 +625,28 @@ export default function PodcastsPage() {
               key={topic.key}
               onClick={() => selectFilter(`topic:${topic.key}`)}
               title={topic.hint}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all ${
-                activeTopic === topic.key
-                  ? 'bg-accent-500 text-white'
-                  : 'bg-accent-50 dark:bg-accent-900/20 text-accent-700 dark:text-accent-300 hover:bg-accent-100 dark:hover:bg-accent-900/40'
-              }`}
+              aria-pressed={activeTopic === topic.key}
+              className={chipClassName(activeTopic === topic.key)}
             >
-              <Sparkles size={14} className="flex-shrink-0" />
+              <Sparkles size={14} className="flex-shrink-0 opacity-70" />
               {topic.label}
             </button>
           ))}
         </div>
         <button
           onClick={() => scrollChips('next')}
-          className="flex-shrink-0 hidden sm:flex items-center justify-center w-8 h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-primary-600 hover:border-primary-300 transition-all"
+          className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-500 shadow-sm transition-all hover:border-primary-300 hover:text-primary-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-primary-700 dark:hover:text-primary-400 sm:flex"
           aria-label="الفئات التالية"
         >
           <ChevronLeft size={17} />
         </button>
         <button
           onClick={() => setShowFilters(!showFilters)}
-          className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-sm transition-all ${
+          aria-expanded={showFilters}
+          className={`flex-shrink-0 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-bold transition-all duration-200 ${
             showFilters || filterType !== 'all' || filterLevel !== 'all'
-              ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400'
-              : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+              ? 'border-primary-600 bg-primary-600 text-white shadow-sm shadow-primary-600/20'
+              : 'border-neutral-200 bg-white text-neutral-700 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-primary-700 dark:hover:bg-primary-950/40 dark:hover:text-primary-300'
           }`}
         >
           <SlidersHorizontal size={16} />
@@ -746,13 +819,17 @@ export default function PodcastsPage() {
                     className="card-base p-3 w-full text-right card-hover block"
                   >
                     <div className="relative w-full h-32 rounded-xl overflow-hidden mb-2 bg-neutral-200 dark:bg-neutral-800">
+                      <div className="absolute inset-0 bg-gradient-to-br from-primary-700 to-primary-900 flex items-center justify-center text-white/90" aria-hidden="true">
+                        <Headphones size={30} />
+                      </div>
                       {ep.podcast?.cover_url && (
                         <OptimizedImage
                           src={ep.podcast.cover_url}
+                          fallbackSrc={hostPhotoUrl(ep.podcast.host)}
                           alt={ep.podcast.title}
                           width={480}
                           sizes="(max-width: 640px) 80vw, 288px"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          className="relative z-10 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
@@ -820,7 +897,7 @@ export default function PodcastsPage() {
           )}
 
           {/* The full catalogue, filed under one category each */}
-          {categoryGroups.map((group) => (
+          {categoryGroups.slice(0, categorySectionLimit).map((group) => (
             <CarouselSection
               key={group.name}
               title={group.name}
@@ -839,6 +916,18 @@ export default function PodcastsPage() {
               ))}
             </CarouselSection>
           ))}
+          {categoryGroups.length > categorySectionLimit && (
+            <button
+              type="button"
+              onClick={() => setCategorySectionLimit((limit) => limit + CATEGORY_SECTION_LIMIT)}
+              className="mb-8 flex w-full items-center justify-center rounded-2xl border border-dashed border-primary-200 bg-primary-50/60 py-3 text-sm font-bold text-primary-700 transition-all hover:border-primary-400 hover:bg-primary-100 dark:border-primary-900 dark:bg-primary-950/20 dark:text-primary-300"
+            >
+              تحميل المزيد من الأقسام (
+              {categoryGroups.length - categorySectionLimit}
+              {' متبقٍ'}
+              )
+            </button>
+          )}
         </div>
       )}
     </Layout>

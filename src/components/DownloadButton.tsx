@@ -1,5 +1,6 @@
 import { CheckCircle2, Download, Loader2, RotateCcw } from 'lucide-react';
 import { useDownload } from '@/context/DownloadContext';
+import { formatCount, formatPercent } from '@/lib/formatNumber';
 import type { Episode, Podcast } from '@/types/podcast';
 
 type PodcastRef = Podcast | { id: string; title: string } | null;
@@ -33,7 +34,7 @@ function ProgressRing({ value }: { value: number }) {
         />
       </svg>
       <span className="absolute text-[8px] font-extrabold text-primary-700 dark:text-primary-300">
-        {pct}
+        {formatCount(pct)}
       </span>
     </span>
   );
@@ -76,12 +77,12 @@ export function DownloadButton({
   if (busy) {
     const progress = record?.progress || 0;
     const pct = Math.round(progress * 100);
-    const label = opaque ? 'جارٍ الحفظ' : record?.status === 'queued' ? 'في الانتظار' : `${pct}%`;
+    const label = opaque ? 'جارٍ الحفظ' : record?.status === 'queued' ? 'في الانتظار' : formatPercent(pct);
     return (
       <button
         onClick={() => cancel(episode.id)}
-        title={opaque ? 'جارٍ حفظ الحلقة للتشغيل بدون إنترنت' : `جارٍ التنزيل ${pct}% - اضغط للإلغاء`}
-        aria-label={`جارٍ التنزيل ${pct}%`}
+        title={opaque ? 'جارٍ حفظ الحلقة للتشغيل بدون إنترنت' : `جارٍ التنزيل ${formatPercent(pct)} — اضغط للإلغاء`}
+        aria-label={`جارٍ التنزيل ${formatPercent(pct)}`}
         className={`${base} text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30`}
       >
         {compact ? <ProgressRing value={progress} /> : <Loader2 size={16} className="animate-spin" />}

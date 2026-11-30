@@ -32,10 +32,11 @@ import {
 } from 'recharts';
 import { Link } from 'react-router-dom';
 import { Layout } from '@/components/layout';
-import { Card, CardHeader, Badge, Button, ProgressBar } from '@/components/ui';
+import { Card, CardHeader, Badge, Button, Percent, ProgressBar } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { lifeWheelAreas, type LifeWheelAssessment } from '@/types/features';
+import { formatPercent } from '@/lib/formatNumber';
 
 type Recommendation = {
   type: 'podcast' | 'mission';
@@ -270,7 +271,7 @@ export default function LifeWheelPage() {
       '# تقرير عجلة الحياة — صدى',
       '',
       `التاريخ: ${shortDate(latest.created_at)}`,
-      `متوسط التوازن: ${assessmentAverage(latest)}%`,
+      `متوسط التوازن: ${formatPercent(Math.round(assessmentAverage(latest)))}`,
       '',
       ...lifeWheelAreas.map((area) => `- ${area.label}: ${scoreOf(latest, area.key)}/10`),
       '',
@@ -404,7 +405,7 @@ export default function LifeWheelPage() {
               />
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {[
-                  { label: 'متوسط التوازن', value: `${overview.average}%`, icon: TrendingUp },
+                  { label: 'متوسط التوازن', value: formatPercent(Math.round(overview.average)), icon: TrendingUp },
                   {
                     label: 'أقوى مجال',
                     value: `${areaEmoji[overview.strongest.key] || '⭐'} ${overview.strongest.label}`,
@@ -531,7 +532,7 @@ export default function LifeWheelPage() {
                     <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-neutral-400" />
                     <Tooltip
                       contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '12px', fontSize: '13px', color: '#fff' }}
-                      formatter={(value) => [`${value}%`, 'متوسط التوازن']}
+                      formatter={(value) => [formatPercent(Number(value)), 'متوسط التوازن']}
                     />
                     <Line type="monotone" dataKey="average" stroke="#0F766E" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
                   </RechartsLineChart>
@@ -587,7 +588,7 @@ export default function LifeWheelPage() {
                           size="sm"
                           variant={score >= 70 ? 'success' : score >= 40 ? 'accent' : 'warning'}
                         />
-                        <span className="text-xs font-bold text-neutral-600 dark:text-neutral-400 w-9 text-left">{score}%</span>
+                        <span className="w-12 text-left text-sm font-bold text-neutral-700 dark:text-neutral-300"><Percent value={score} /></span>
                         <span className="text-[11px] font-semibold text-neutral-400 w-12 flex items-center gap-0.5">
                           {delta === null ? (
                             <Minus size={12} />
@@ -659,7 +660,7 @@ export default function LifeWheelPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between rounded-xl bg-primary-50 dark:bg-primary-900/20 px-4 py-3">
                 <span className="text-sm font-semibold text-primary-800 dark:text-primary-200">متوسط التوازن الحالي</span>
-                <span className="text-xl font-extrabold text-primary-700 dark:text-primary-300">{formAverage}%</span>
+                <span className="text-xl font-extrabold text-primary-700 dark:text-primary-300"><Percent value={formAverage} /></span>
               </div>
               {lifeWheelAreas.map((area) => (
                 <div key={area.key}>

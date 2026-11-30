@@ -21,6 +21,7 @@ import { Button, Card, CardHeader, Badge } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { matchesArabicSearch } from '@/lib/arabicSearch';
+import { formatCount } from '@/lib/formatNumber';
 import { moodMeta, type JournalEntry } from '@/types/features';
 
 type Mood = JournalEntry['mood'];
@@ -328,7 +329,7 @@ export default function JournalPage() {
   );
 
   const hasFilters = Boolean(query.trim()) || moodFilter !== 'all' || range !== 'all' || Boolean(selectedDate);
-  const nf = (value: number) => value.toLocaleString('ar-EG');
+  const nf = (value: number) => formatCount(value);
 
   const clearFilters = () => {
     setQuery('');

@@ -287,7 +287,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       if (isNativeUpdateSupported()) {
         const { downloadId } = await ApkUpdate.startDownload({
           url: latest.apkUrl,
-          fileName: latest.apkName || 'sada-update.apk',
+          fileName: `sada-update-${Date.now()}.apk`,
         });
         setDownload((prev) => ({ ...prev, status: 'downloading', downloadId }));
         stopPolling();

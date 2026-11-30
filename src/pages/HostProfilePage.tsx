@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
-import { Button, Badge, ProgressBar } from '@/components/ui';
+import { Button, Badge, Percent, ProgressBar } from '@/components/ui';
 import { PodcastCard } from '@/components/PodcastCard';
 import { DownloadButton } from '@/components/DownloadButton';
 import { OptimizedImage } from '@/components/OptimizedImage';
@@ -659,7 +659,7 @@ export default function HostProfilePage() {
               },
               ...(hostIsHesham
                 ? [
-                    { icon: Youtube, value: HESHAM_ESMAT_VIDEOS.length.toLocaleString('ar-EG'), label: 'فيديو' },
+                    { icon: Youtube, value: formatCount(HESHAM_ESMAT_VIDEOS.length), label: 'فيديو' },
                     { icon: BookOpen, value: HESHAM_ESMAT_VIDEO_CATEGORIES.length.toString(), label: 'قسم' },
                   ]
                 : [
@@ -667,7 +667,7 @@ export default function HostProfilePage() {
                     { icon: Headphones, value: totalEpisodes.toString(), label: 'حلقة' },
                   ]),
               ...(hostIsQuran
-                ? [{ icon: BookOpen, value: quranEpisodes.length.toLocaleString('ar-EG'), label: 'تلاوة' }]
+                ? [{ icon: BookOpen, value: formatCount(quranEpisodes.length), label: 'تلاوة' }]
                 : []),
               { icon: Play, value: formatCount(totalPlays), label: 'تشغيل' },
             ].map((s, i) => (
@@ -735,13 +735,13 @@ export default function HostProfilePage() {
               من حلقات هذا المقدم — بيتحدّث تلقائياً كل ما تسمع.
             </p>
           </div>
-          <p className="text-2xl font-extrabold text-primary-600 dark:text-primary-400">{hostProgress.percent}%</p>
+          <p className="text-2xl font-extrabold text-primary-700 dark:text-primary-300"><Percent value={hostProgress.percent} /></p>
         </div>
         <ProgressBar value={hostProgress.percent} size="md" variant="success" />
         <div className="flex flex-wrap gap-4 mt-3 text-xs text-neutral-500 dark:text-neutral-400">
-          <span>{hostProgress.completedEpisodes} حلقة مكتملة من {hostProgress.totalEpisodes.toLocaleString('ar-EG')}</span>
+          <span><bdi>{formatCount(hostProgress.completedEpisodes)}</bdi> حلقة مكتملة من <bdi>{formatCount(hostProgress.totalEpisodes)}</bdi></span>
           <span>{hostProgress.startedEpisodes} حلقة بدأتها</span>
-          <span>تقدّم الاستماع: {hostProgress.listenPercent}%</span>
+          <span>تقدّم الاستماع: <Percent value={hostProgress.listenPercent} /></span>
         </div>
       </div>
 
@@ -933,7 +933,7 @@ export default function HostProfilePage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 mt-8 mb-3">
           <h3 className="font-extrabold text-neutral-800 dark:text-neutral-200">
-            كل الحلقات ({totalEpisodes.toLocaleString('ar-EG')})
+            كل الحلقات (<bdi>{formatCount(totalEpisodes)}</bdi>)
           </h3>
           <div className="flex gap-2">
             <button
@@ -1251,7 +1251,7 @@ function QuranRecitationsSection({
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500 dark:text-neutral-400">
-          <span>{episodes.length.toLocaleString('ar-EG')} تلاوة متاحة من المصدر</span>
+          <span><bdi>{formatCount(episodes.length)}</bdi> تلاوة متاحة من المصدر</span>
           <a
             href={sourceUrl}
             target="_blank"
@@ -1286,7 +1286,7 @@ function QuranRecitationsSection({
                 }`}
               >
                 <span className="w-8 flex-shrink-0 text-center text-xs font-extrabold text-neutral-400">
-                  {number !== undefined ? number.toLocaleString('ar-EG') : '—'}
+                  {number !== undefined ? <bdi>{formatCount(number)}</bdi> : '—'}
                 </span>
                 <button
                   onClick={() => onPlay(episode)}
@@ -1548,7 +1548,7 @@ function FlatEpisodeList({
       )}
       {!state.hasMore && state.items.length > 0 && (
         <p className="text-center text-xs text-neutral-400 mt-3">
-          تم عرض كل الحلقات ({state.items.length.toLocaleString('ar-EG')}) — كاملة.
+          تم عرض كل الحلقات (<bdi>{formatCount(state.items.length)}</bdi>) — كاملة.
         </p>
       )}
     </div>
@@ -1574,7 +1574,7 @@ function EpisodeRow({
     <div className={`card-base p-4 flex items-center gap-4 transition-all ${isCurrent ? 'ring-2 ring-primary-500' : ''}`}>
       {number !== undefined && (
         <span className="w-6 flex-shrink-0 text-center text-xs font-extrabold text-neutral-400">
-          {number.toLocaleString('ar-EG')}
+          <bdi>{formatCount(number)}</bdi>
         </span>
       )}
       <button

@@ -3,6 +3,7 @@ import { Award, Camera, Check, Pencil, Trash2, Zap } from 'lucide-react';
 import { Badge, Button, ProgressBar } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { levelFromXp, xpProgressInLevel } from '@/lib/gamification';
+import { formatCount } from '@/lib/formatNumber';
 
 function compressAvatar(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -140,7 +141,7 @@ export function ProfileIdentityCard({ compact = false }: { compact?: boolean }) 
             </Badge>
             <Badge variant="neutral" className="!bg-white/15 !text-white">
               <Award size={14} className="ml-1" />
-              {xp.toLocaleString('ar-EG')} نقطة
+              <bdi>{formatCount(xp)}</bdi> نقطة
             </Badge>
           </div>
 

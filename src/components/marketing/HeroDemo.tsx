@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { trackEvent } from '@/lib/analytics';
-import { formatPercent } from '@/lib/formatNumber';
+import { Percent } from '@/components/ui';
 
 const THRESHOLD = 90;
 const DEMO_DURATION = 5200;
@@ -104,7 +104,7 @@ export function HeroDemo() {
           <div className="mt-4">
             <div className="mb-2 flex items-center justify-between text-sm font-bold">
               <span id="demo-progress-label" className="text-neutral-300">تقدّم الاستماع</span>
-              <span className="tabular-nums text-white" dir="ltr">{formatPercent(Math.round(progress))}</span>
+              <span className="text-white"><Percent value={progress} /></span>
             </div>
             <div
               className="relative h-2.5 w-full overflow-hidden rounded-full bg-white/15"
@@ -121,7 +121,7 @@ export function HeroDemo() {
             </div>
             <div className="mt-2 flex items-center justify-between text-xs font-semibold text-neutral-400">
               <span>البداية</span>
-              <span>عتبة الاكتمال {formatPercent(THRESHOLD)}</span>
+              <span>عتبة الاكتمال <Percent value={THRESHOLD} /></span>
             </div>
           </div>
 
@@ -164,7 +164,7 @@ export function HeroDemo() {
             </div>
           ) : (
             <p className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 text-base leading-relaxed text-neutral-700 dark:border-neutral-800 dark:bg-neutral-800/50 dark:text-neutral-300">
-              شغّل المثال لترى ما يحدث عند الوصول إلى {formatPercent(THRESHOLD)} من الحلقة.
+              شغّل المثال لترى ما يحدث عند الوصول إلى <Percent value={THRESHOLD} /> من الحلقة.
             </p>
           )}
         </div>

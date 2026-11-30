@@ -3,6 +3,7 @@ import { optimizedImageUrl, optimizedImageSrcSet, type ImageAspect } from '@/lib
 
 interface OptimizedImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'srcSet'> {
   src?: string | null;
+  fallbackSrc?: string | null;
   /** Rendered width in CSS pixels. The 2x candidate is generated automatically. */
   width?: number;
   aspect?: ImageAspect;
@@ -17,6 +18,7 @@ interface OptimizedImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 
  */
 export function OptimizedImage({
   src,
+  fallbackSrc,
   width = 400,
   aspect = 'square',
   priority = false,
@@ -28,13 +30,15 @@ export function OptimizedImage({
 }: OptimizedImageProps) {
   const [current, setCurrent] = useState(() => optimizedImageUrl(src, width, aspect));
   const [usedFallback, setUsedFallback] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setCurrent(optimizedImageUrl(src, width, aspect));
     setUsedFallback(false);
-  }, [src, width, aspect]);
+    setFailed(false);
+  }, [src, fallbackSrc, width, aspect]);
 
-  if (!src) return null;
+  if (!src || failed) return null;
 
   const srcSet = usedFallback ? undefined : optimizedImageSrcSet(src, width, aspect);
 
@@ -48,10 +52,20 @@ export function OptimizedImage({
       decoding="async"
       {...{ fetchpriority: fetchPriority ?? (priority ? 'high' : 'low') }}
       onError={(event) => {
+        const fallback = (fallbackSrc || '').trim();
+        if (fallback && current !== fallback) {
+          setUsedFallback(true);
+          setCurrent(optimizedImageUrl(fallback, width, aspect));
+          onError?.(event);
+          return;
+        }
         if (!usedFallback && current !== src) {
           setUsedFallback(true);
           setCurrent(src);
+          onError?.(event);
+          return;
         }
+        setFailed(true);
         onError?.(event);
       }}
     />

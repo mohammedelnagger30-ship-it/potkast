@@ -95,11 +95,8 @@ export interface Episode {
   source_podcast_cover?: string;
 }
 
-export function formatCount(n: number): string {
-  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
-  return n.toLocaleString('ar-EG');
-}
+/** Keep the compact count formatter on the same Latin numeral system as the UI. */
+export { formatCount } from '@/lib/formatNumber';
 
 export interface Favorite {
   user_id: string;

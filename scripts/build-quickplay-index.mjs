@@ -28,26 +28,33 @@ const headers = {
   Authorization: `Bearer ${key}`,
   Accept: 'application/json',
 };
-const PAGE = 1000;
+const PAGE = 500;
 const fields = 'id,podcast_id,title,audio_url,duration_seconds';
 const firstByPodcast = new Map();
 let offset = 0;
 let pages = 0;
 
 while (true) {
-  const url = `${rest}/episodes?select=${fields}&order=published_at.desc&limit=${PAGE}&offset=${offset}`;
+  const url = `${rest}/episodes?select=${fields}&audio_url=not.is.null&order=published_at.desc&limit=${PAGE}&offset=${offset}`;
   const res = await fetch(url, { headers });
   if (!res.ok) throw new Error(`episodes ${offset}: HTTP ${res.status} ${await res.text()}`);
   const rows = await res.json();
   pages += 1;
   for (const row of rows) {
-    if (!row.audio_url || !row.podcast_id) continue;
+      if (!row.audio_url || !row.podcast_id) continue;
+      const audioUrl = String(row.audio_url)
+        .replace(/&amp;amp;/gi, '&')
+        .replace(/&amp;/gi, '&')
+        .replace(/&#38;/gi, '&')
+        .replace(/&#x26;/gi, '&')
+        .trim();
+      if (!/^https?:\/\//i.test(audioUrl)) continue;
     if (!firstByPodcast.has(row.podcast_id)) {
       firstByPodcast.set(row.podcast_id, {
         id: row.id,
         podcast_id: row.podcast_id,
         title: row.title,
-        audio_url: row.audio_url,
+          audio_url: audioUrl,
         duration_seconds: row.duration_seconds,
       });
     }

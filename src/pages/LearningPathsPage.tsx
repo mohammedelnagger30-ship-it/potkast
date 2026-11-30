@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, useCallback } from 'react';
 import { Layout } from '@/components/layout';
-import { Card, Badge, ProgressBar, Button } from '@/components/ui';
+import { Card, Badge, Percent, ProgressBar, Button } from '@/components/ui';
 import {
   Route, CheckCircle2, Circle, Play, ArrowLeft, Mic, Target, Lightbulb,
   PenLine, Lock, BookOpen, Clock, Sparkles, Filter, AlertCircle,
@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { pathDifficultyLabels, type LearningPath, type LearningPathStep, type UserPathEnrollment } from '@/types/features';
+import { formatPercent } from '@/lib/formatNumber';
 
 type StepType = 'podcast' | 'mission' | 'tip' | 'reflection';
 
@@ -252,7 +253,7 @@ export default function LearningPathsPage() {
               <div className="grid grid-cols-3 gap-2 sm:gap-3 md:w-[360px]">
                 <StatBox label="مساراتي" value={stats.enrolled} />
                 <StatBox label="مكتملة" value={stats.completed} />
-                <StatBox label="التقدم" value={`${stats.progress}%`} />
+                <StatBox label="التقدم" value={formatPercent(Math.round(stats.progress))} />
               </div>
             </div>
           </div>
@@ -366,7 +367,7 @@ export default function LearningPathsPage() {
                     <div className="mt-4">
                       <div className="mb-1.5 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
                         <span>التقدم في المسار</span>
-                        <span className="font-bold text-primary-600 dark:text-primary-400">{Math.round(progressPct)}%</span>
+                        <span className="font-bold text-primary-700 dark:text-primary-300"><Percent value={progressPct} /></span>
                       </div>
                       <ProgressBar value={progressPct} size="sm" variant="accent" />
                     </div>

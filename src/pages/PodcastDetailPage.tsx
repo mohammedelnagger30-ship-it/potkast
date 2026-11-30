@@ -19,7 +19,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, Percent } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { DownloadButton, DownloadPodcastButton } from '@/components/DownloadButton';
@@ -631,7 +631,7 @@ export default function PodcastDetailPage() {
                         />
                       </div>
                       <span className="text-[10px] font-extrabold text-primary-600 dark:text-primary-400">
-                        {Math.round(progressPct)}%
+                        <Percent value={progressPct} />
                       </span>
                     </div>
                   )}

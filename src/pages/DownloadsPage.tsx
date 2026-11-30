@@ -6,12 +6,13 @@ import {
 } from 'lucide-react';
 import { matchesAnyArabicSearch } from '@/lib/arabicSearch';
 import { Layout } from '@/components/layout';
-import { Card, ProgressBar } from '@/components/ui';
+import { Card, Percent, ProgressBar } from '@/components/ui';
 import { useDownload } from '@/context/DownloadContext';
 import { useProgress } from '@/context/ProgressContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { formatBytes, saveDownloadedFile, downloadLocationLabel } from '@/lib/downloads';
 import { formatDuration } from '@/types/podcast';
+import { formatCount, formatPercent } from '@/lib/formatNumber';
 import type { DownloadRecord } from '@/lib/downloads';
 import type { Podcast } from '@/types/podcast';
 
@@ -114,14 +115,14 @@ export default function DownloadsPage() {
         <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4">
           <Headphones size={18} className="text-primary-600 mb-2" />
           <p className="text-2xl font-extrabold text-neutral-900 dark:text-white">
-            {finished.length.toLocaleString('ar-EG')}
+            {formatCount(finished.length)}
           </p>
           <p className="text-[11px] text-neutral-500">حلقة جاهزة بدون نت</p>
         </div>
         <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4">
           <Loader2 size={18} className="text-accent-500 mb-2" />
           <p className="text-2xl font-extrabold text-neutral-900 dark:text-white">
-            {active.length.toLocaleString('ar-EG')}
+            {formatCount(active.length)}
           </p>
           <p className="text-[11px] text-neutral-500">جارٍ تنزيلها الآن</p>
         </div>
@@ -132,7 +133,7 @@ export default function DownloadsPage() {
         </div>
         <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4">
           <CheckCircle2 size={18} className="text-violet-500 mb-2" />
-          <p className="text-2xl font-extrabold text-neutral-900 dark:text-white">{progress.percent}%</p>
+          <p className="text-2xl font-extrabold text-neutral-900 dark:text-white"><Percent value={progress.percent} /></p>
           <p className="text-[11px] text-neutral-500">تقدّم الاستماع الكلي</p>
         </div>
       </div>
@@ -324,7 +325,7 @@ export default function DownloadsPage() {
                         <p className="text-xs text-neutral-500 truncate">{row.podcastTitle}</p>
                       </div>
                       <span className="text-sm font-extrabold text-primary-600 flex-shrink-0">
-                        {row.status === 'queued' ? 'في الانتظار' : `${pct}%`}
+                        {row.status === 'queued' ? 'في الانتظار' : formatPercent(pct)}
                       </span>
                       <button
                         onClick={() => cancel(row.id)}
@@ -411,16 +412,16 @@ export default function DownloadsPage() {
             </button>
           </div>
           <div className="flex items-center gap-4 mb-3">
-            <p className="text-3xl font-extrabold text-primary-600 dark:text-primary-400">{progress.percent}%</p>
+            <p className="text-3xl font-extrabold text-primary-700 dark:text-primary-300"><Percent value={progress.percent} /></p>
             <div className="flex-1"><ProgressBar value={progress.percent} size="md" /></div>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 py-2">
-              <p className="font-extrabold text-neutral-900 dark:text-white">{progress.completedEpisodes.toLocaleString('ar-EG')}</p>
+              <p className="font-extrabold text-neutral-900 dark:text-white">{formatCount(progress.completedEpisodes)}</p>
               <p className="text-[10px] text-neutral-500">مكتملة</p>
             </div>
             <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 py-2">
-              <p className="font-extrabold text-neutral-900 dark:text-white">{progress.startedEpisodes.toLocaleString('ar-EG')}</p>
+              <p className="font-extrabold text-neutral-900 dark:text-white">{formatCount(progress.startedEpisodes)}</p>
               <p className="text-[10px] text-neutral-500">بدأتها</p>
             </div>
             <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 py-2">
@@ -443,7 +444,7 @@ export default function DownloadsPage() {
                     ) : (
                       <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300 truncate">{host.name}</span>
                     )}
-                    <span className="text-[10px] text-neutral-500 flex-shrink-0">{host.percent}%</span>
+                    <span className="flex-shrink-0 text-sm text-neutral-600 dark:text-neutral-300"><Percent value={host.percent} /></span>
                   </div>
                   <ProgressBar value={host.percent} size="sm" variant="success" />
                 </div>

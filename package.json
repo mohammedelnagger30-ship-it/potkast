@@ -1,7 +1,7 @@
 {
   "name": "sada",
   "private": true,
-  "version": "1.9.9",
+  "version": "1.10.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "release:check": "node scripts/verify-release.mjs",
     "icons": "node scripts/render-icons.mjs",
-    "build:quickplay": "node scripts/build-quickplay-index.mjs"
+    "build:quickplay": "node scripts/build-quickplay-index.mjs",
+    "artwork": "node scripts/generate-podcast-artwork.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

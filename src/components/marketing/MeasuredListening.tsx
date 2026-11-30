@@ -1,24 +1,28 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Ban, CheckCircle2, LockKeyhole, Timer } from 'lucide-react';
-import { formatPercent } from '@/lib/formatNumber';
+import { Percent } from '@/components/ui';
 
 const RULES = [
   {
+    id: 'seconds',
     icon: Timer,
     title: 'الثواني تُسجّل كما حدثت',
     body: 'المشغّل يرسل وقت الاستماع الفعلي إلى دفتر أحداث مستقل، لا إلى عدّاد في الواجهة.',
   },
   {
+    id: 'threshold',
     icon: CheckCircle2,
-    title: `العتبة ${formatPercent(90)} من الحلقة`,
-    body: 'تُعتبر الحلقة مكتملة عند بلوغ 90% من مدتها، ويبقى الإنجاز محفوظاً عند إعادة الاستماع.',
+    title: <>العتبة <Percent value={90} /> من الحلقة</>,
+    body: <>تُعتبر الحلقة مكتملة عند بلوغ <Percent value={90} /> من مدتها، ويبقى الإنجاز محفوظاً عند إعادة الاستماع.</>,
   },
   {
+    id: 'seek',
     icon: Ban,
     title: 'القفز لا يضيف وقتاً',
     body: 'الانتقال للأمام أو إعادة تشغيل مقطع لا يُحتسب استماعاً جديداً؛ الخادم يتحقق من الموضع والزمن.',
   },
   {
+    id: 'server',
     icon: LockKeyhole,
     title: 'القرار النهائي على الخادم',
     body: 'المتصفح لا يمنح نقاطاً بنفسه. التحقق والاحتساب يتمان في إجراء موثوق على قاعدة البيانات.',
@@ -33,11 +37,11 @@ export function MeasuredListening() {
         <div>
           <p className="mb-3 text-sm font-extrabold text-primary-200">الاستماع المحسوب</p>
           <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">لا عدّاد يتحرك من تلقاء نفسه</h2>
-          <p className="mt-6 text-lg leading-arabic text-primary-50">
-            نقول لك بالضبط كيف نحسب الاستماع، لأن هذه هي القاعدة التي يجني عليها كل رقم في حسابك.
+          <p className="mt-6 text-lg leading-arabic text-white">
+            نقول لك بالضبط كيف نحسب الاستماع، لأن هذه هي القاعدة التي تُبنى عليها كل رقم في حسابك.
           </p>
-          <p className="mt-4 text-base leading-arabic text-primary-100">
-            إن كانت الحلقة قصيرة أو طويلة، فالعتبة دائماً {formatPercent(90)} من مدتها الفعلية — لا رقماً ثابتاً نختاره للعرض.
+          <p className="mt-4 text-base leading-arabic text-white/90">
+            إن كانت الحلقة قصيرة أو طويلة، فالعتبة دائماً <Percent value={90} /> من مدتها الفعلية — لا رقماً ثابتاً نختاره للعرض.
           </p>
           <Link
             to="/faq"
@@ -51,7 +55,7 @@ export function MeasuredListening() {
           {RULES.map((rule, index) => {
             const Icon = rule.icon;
             return (
-              <li key={rule.title} className="rounded-2xl border border-white/15 bg-white/5 p-5 sm:p-6">
+              <li key={rule.id} className="rounded-2xl border border-white/15 bg-white/5 p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-primary-100">
                     <Icon size={19} aria-hidden="true" />
@@ -59,7 +63,7 @@ export function MeasuredListening() {
                   <span className="text-sm font-bold tabular-nums text-primary-200" dir="ltr">0{index + 1}</span>
                 </div>
                 <h3 className="mt-4 font-display text-lg font-extrabold">{rule.title}</h3>
-                <p className="mt-2 text-base leading-arabic text-primary-100">{rule.body}</p>
+                <p className="mt-2 text-base leading-arabic text-white/90">{rule.body}</p>
               </li>
             );
           })}

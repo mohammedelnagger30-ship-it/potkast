@@ -44,9 +44,10 @@ import {
   YAxis,
 } from 'recharts';
 import { Layout } from '@/components/layout';
-import { Badge, Button, Card, CardHeader, ProgressBar } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, Percent, ProgressBar } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { formatListeningTime, formatListeningTimePrecise, getLevelInfo, xpProgressInLevel } from '@/lib/gamification';
+import { formatCount, formatPercent } from '@/lib/formatNumber';
 import {
   adminActions,
   clearAdminAccessCache,
@@ -63,7 +64,7 @@ type Tab = 'overview' | 'users' | 'activity' | 'content' | 'missions' | 'tools';
 type UserFilter = 'all' | 'onboarded' | 'new' | 'active' | 'admins' | 'banned';
 type UserSort = 'xp' | 'recent' | 'joined' | 'listening';
 
-const nf = (value: number) => Number(value || 0).toLocaleString('ar-EG');
+const nf = (value: number) => formatCount(Number(value || 0));
 const dateOnly = (value: string | null) =>
   value
     ? new Date(value).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -451,7 +452,7 @@ export default function AdminPage() {
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <InfoTile label="أكملوا الـ onboarding" value={`${onboardingRate}%`} icon={UserCheck} />
+            <InfoTile label="أكملوا الـ onboarding" value={formatPercent(Math.round(onboardingRate))} icon={UserCheck} />
             <InfoTile label="أدمن نشط" value={totals.admins} icon={ShieldCheck} />
             <InfoTile label="بودكاست / حلقات" value={`${nf(totals.podcasts)} / ${nf(totals.episodes)}`} icon={Mic} />
             <InfoTile label="مقدمون / تصنيفات" value={`${nf(totals.hosts)} / ${nf(totals.categories)}`} icon={Award} />
@@ -1097,7 +1098,7 @@ export default function AdminPage() {
                         </div>
                         <div className="text-left flex-shrink-0">
                           <p className="text-xs font-bold text-neutral-700 dark:text-neutral-200">{formatListeningTime(ep.progressSeconds)}</p>
-                          <p className="text-[10px] text-neutral-400">{ep.percent}% · {dateOnly(ep.updatedAt)}</p>
+                          <p className="text-sm text-neutral-600 dark:text-neutral-300"><Percent value={ep.percent} /> · {dateOnly(ep.updatedAt)}</p>
                           {ep.completed && <Badge variant="success" size="sm">مكتملة</Badge>}
                         </div>
                       </div>

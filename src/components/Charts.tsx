@@ -13,6 +13,7 @@ import {
   CartesianGrid,
   Cell,
 } from 'recharts';
+import { formatPercent } from '@/lib/formatNumber';
 
 interface RadarDataItem {
   category: string;
@@ -26,14 +27,14 @@ export function CategoryRadarChart({ data }: { data: RadarDataItem[] }) {
         <PolarGrid stroke="currentColor" className="text-neutral-200 dark:text-neutral-700" />
         <PolarAngleAxis
           dataKey="category"
-          tick={{ fontSize: 11, fill: 'currentColor' }}
-          className="text-neutral-600 dark:text-neutral-400"
+          tick={{ fontSize: 13, fill: 'currentColor' }}
+          className="text-neutral-700 dark:text-neutral-300"
         />
         <PolarRadiusAxis
           angle={90}
           domain={[0, 100]}
-          tick={{ fontSize: 9, fill: 'currentColor' }}
-          className="text-neutral-400"
+          tick={{ fontSize: 12, fill: 'currentColor' }}
+          className="text-neutral-600 dark:text-neutral-300"
           tickCount={5}
         />
         <Radar
@@ -53,7 +54,7 @@ export function CategoryRadarChart({ data }: { data: RadarDataItem[] }) {
             color: '#fff',
           }}
           labelStyle={{ color: '#94A3B8' }}
-          formatter={(value) => [`${value}%`, 'التقدّم']}
+          formatter={(value) => [formatPercent(Number(value)), 'التقدّم']}
         />
       </RechartsRadarChart>
     </ResponsiveContainer>
