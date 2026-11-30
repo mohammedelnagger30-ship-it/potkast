@@ -36,10 +36,8 @@ export default function PrivacyPage() {
 
       <section id="contact" className="scroll-mt-24">
         <h2 className="mb-3 font-display text-2xl font-extrabold text-neutral-900 dark:text-white">طلبات الخصوصية وحذف الحساب</h2>
-        <p>لطلب الوصول إلى بياناتك أو تصحيحها أو حذف الحساب بالكامل، استخدم قناة التواصل الرسمية.</p>
-        <p className="mt-3 rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-sm font-semibold text-warning-800 dark:border-warning-900/40 dark:bg-warning-900/20 dark:text-warning-300">
-          TODO قبل النشر: إضافة البريد الرسمي أو نموذج التواصل، وتوفير حذف ذاتي للحساب داخل الإعدادات.
-        </p>
+        <p>يمكنك حذف الملاحظات والمحتوى الذي أضفته من داخل التطبيق. حذف الحساب بالكامل غير متاح ذاتياً حالياً.</p>
+        {/* TODO(product/legal): add a named contact channel and self-service account deletion before publishing. */}
       </section>
     </PublicInfoPage>
   );

@@ -18,11 +18,12 @@ function setMeta(attribute: 'name' | 'property', key: string, content: string): 
  */
 export function usePageMetadata(title: string, description: string): void {
   useEffect(() => {
-    document.title = `${title} — Sada`;
+    const fullTitle = `${title} | صدى`;
+    document.title = fullTitle;
     setMeta('name', 'description', description);
-    setMeta('property', 'og:title', title);
+    setMeta('property', 'og:title', fullTitle);
     setMeta('property', 'og:description', description);
-    setMeta('name', 'twitter:title', title);
+    setMeta('name', 'twitter:title', fullTitle);
     setMeta('name', 'twitter:description', description);
 
     if (!isWebApp) return;

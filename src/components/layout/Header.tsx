@@ -7,6 +7,7 @@ import { useAdminStatus } from '@/lib/admin';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import { navItems } from './navConfig';
 import { levelFromXp } from '@/lib/gamification';
+import { formatCount } from '@/lib/formatNumber';
 
 export function Header({ title }: { title: string }) {
   const { theme, toggleTheme } = useTheme();
@@ -42,12 +43,16 @@ export function Header({ title }: { title: string }) {
           <Link
             to="/notifications"
             className="relative flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800 transition-all duration-200"
-            aria-label={unreadNotifications > 0 ? `الإشعارات، ${unreadNotifications} غير مقروءة` : 'الإشعارات'}
+            aria-label={unreadNotifications > 0
+              ? unreadNotifications > 9
+                ? `الإشعارات، أكثر من ${formatCount(9)} غير مقروءة`
+                : `الإشعارات، ${formatCount(unreadNotifications)} غير مقروءة`
+              : 'الإشعارات'}
           >
             <Bell size={20} />
             {unreadNotifications > 0 && (
               <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-neutral-900">
-                {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                <bdi>{unreadNotifications > 9 ? '9+' : formatCount(unreadNotifications)}</bdi>
               </span>
             )}
           </Link>
@@ -118,7 +123,7 @@ export function Header({ title }: { title: string }) {
                 <div className="min-w-0">
                   <p className="truncate font-extrabold text-neutral-900 dark:text-white" dir="auto">{displayName}</p>
                   <p className="truncate text-[11px] text-neutral-400">
-                    المستوى {level.toLocaleString('ar-EG')} · {xp.toLocaleString('ar-EG')} نقطة
+                    المستوى <bdi>{formatCount(level)}</bdi> · <bdi>{formatCount(xp)}</bdi> نقطة
                   </p>
                 </div>
               </div>

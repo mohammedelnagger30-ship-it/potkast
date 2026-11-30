@@ -9,9 +9,9 @@ import {
   saveDownloadMeta, storageInfo, type DownloadRecord,
 } from '@/lib/downloads';
 import { canUseNativeDownloads } from '@/lib/nativeDownload';
+import { loadAllPodcastEpisodes } from '@/lib/podcastFeed';
 
 const MAX_CONCURRENT = 2;
-const PAGE_SIZE = 1000;
 
 interface DownloadContextValue {
   downloads: DownloadRecord[];
@@ -212,22 +212,7 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
         .maybeSingle();
       if (!pod) return;
 
-      const all: Episode[] = [];
-      let offset = 0;
-      while (true) {
-        const { data, error } = await supabase
-          .from('episodes')
-          .select('*')
-          .eq('podcast_id', podcastId)
-          .order('published_at', { ascending: false })
-          .range(offset, offset + PAGE_SIZE - 1);
-        if (error) throw error;
-        const batch = (data || []) as Episode[];
-        all.push(...batch);
-        if (batch.length < PAGE_SIZE) break;
-        offset += PAGE_SIZE;
-      }
-
+      const all = await loadAllPodcastEpisodes(podcastId);
       enqueue(all.map((ep) => recordFromEpisode(ep, pod as { id: string; title: string })));
     } catch {
       // A failed fetch simply leaves the button usable again.

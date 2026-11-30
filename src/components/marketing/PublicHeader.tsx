@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Menu, Moon, Sun, X } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
+import { BrandMark } from '@/components/BrandMark';
 import { trackEvent } from '@/lib/analytics';
 
 const LINKS = [
@@ -20,11 +21,7 @@ export function PublicHeader() {
     <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-white/90 backdrop-blur-xl dark:border-neutral-800/80 dark:bg-neutral-950/90">
       <div className="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between gap-3 px-5 sm:px-8">
         <Link to="/" className="flex items-center gap-2.5 rounded-xl" aria-label="صدى — الصفحة الرئيسية">
-          <img src="/brand/sada-icon.svg" alt="" width={40} height={40} className="h-10 w-10 flex-shrink-0" />
-          <span className="leading-tight">
-            <span className="block font-display text-lg font-extrabold text-neutral-900 dark:text-white">صدى</span>
-            <span className="block text-xs font-semibold text-neutral-600 dark:text-neutral-400" dir="ltr">Sada</span>
-          </span>
+          <BrandMark tagline />
         </Link>
 
         <nav aria-label="القائمة الرئيسية" className="hidden items-center gap-1 lg:flex">

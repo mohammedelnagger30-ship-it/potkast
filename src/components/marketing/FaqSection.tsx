@@ -14,9 +14,10 @@ export function FaqSection() {
         </div>
 
         <div className="space-y-3">
-          {FAQ_ITEMS.slice(0, 6).map((item) => (
+          {FAQ_ITEMS.slice(0, 6).map((item, index) => (
             <details
               key={item.question}
+              open={index === 0}
               className="group rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900"
               onToggle={(event) => {
                 if (event.currentTarget.open) trackEvent('faq_open', { question: item.question });

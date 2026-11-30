@@ -38,11 +38,6 @@ export default function FaqPage() {
               <ChevronDown size={20} className="flex-shrink-0 text-primary-600 transition-transform group-open:rotate-180 dark:text-primary-400" aria-hidden="true" />
             </summary>
             <p className="mt-4 text-base leading-arabic text-neutral-700 dark:text-neutral-300">{item.answer}</p>
-            {item.note && (
-              <p className="mt-3 rounded-xl bg-warning-50 px-4 py-3 text-sm font-semibold text-warning-800 dark:bg-warning-900/20 dark:text-warning-300">
-                {item.note}
-              </p>
-            )}
           </details>
         ))}
       </div>

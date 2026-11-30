@@ -32,9 +32,9 @@ export function ClosingCta() {
           </div>
           <ul className="space-y-3 rounded-2xl border border-white/15 bg-white/5 p-5 sm:p-6">
             {[
-              'حساب مجاني بلا بيانات مالية',
-              'اختر اهتماماتك في خطوات قصيرة',
-              'أول مهمة تظهر بعد الاستماع مباشرة',
+              'التسجيل متاح الآن دون بيانات مالية',
+              'اختر اهتماماتك في أربع خطوات قصيرة',
+              'مهام يومية تساعدك على تطبيق ما سمعته',
             ].map((item) => (
               <li key={item} className="flex items-start gap-3 text-base leading-relaxed text-white">
                 <CheckCircle2 size={19} className="mt-0.5 flex-shrink-0 text-accent-300" aria-hidden="true" />

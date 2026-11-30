@@ -17,6 +17,9 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { getLevelInfo, xpProgressInLevel } from '@/lib/gamification';
+import { formatCount } from '@/lib/formatNumber';
+import { pluralArabic } from '@/lib/arabicPlural';
+import { Percent } from '@/components/ui';
 import {
   loadLeaderboard,
   type LeaderboardEntry,
@@ -86,18 +89,36 @@ function LeaderboardRow({ entry }: { entry: LeaderboardEntry }) {
           </p>
           <Badge variant="neutral" size="sm">L{level.level} · {level.title}</Badge>
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <span className="flex items-center gap-0.5 font-bold text-accent-600 dark:text-accent-400">
-            <Zap size={11} /> {entry.score.toLocaleString('ar-EG')} نقطة
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="flex items-center gap-0.5 font-bold text-accent-700 dark:text-accent-300">
+            <Zap size={12} /> {formatCount(entry.score)} نقطة
           </span>
-          <span className="text-neutral-500">{entry.missions} مهمة</span>
+          <span className="text-neutral-600 dark:text-neutral-300">{pluralArabic(entry.missions, {
+            zero: 'لا مهام',
+            one: 'مهمة',
+            two: 'مهمتان',
+            few: 'مهام',
+            many: 'مهمة',
+          })}</span>
           {entry.streak > 0 && (
-            <span className="flex items-center gap-0.5 font-bold text-orange-500">
-              <Flame size={11} /> {entry.streak} يوم
+            <span className="flex items-center gap-0.5 font-bold text-orange-600 dark:text-orange-400">
+              <Flame size={12} /> {pluralArabic(entry.streak, {
+                zero: 'لا أيام',
+                one: 'يوم',
+                two: 'يومان',
+                few: 'أيام',
+                many: 'يوماً',
+              })}
             </span>
           )}
         </div>
-        <ProgressBar value={xpProgressInLevel(entry.total_xp).percent} size="sm" className="mt-2" />
+        <div className="mt-2">
+          <div className="mb-1 flex items-center justify-between text-sm font-semibold text-neutral-600 dark:text-neutral-300">
+            <span>تقدّم المستوى</span>
+            <Percent value={xpProgressInLevel(entry.total_xp).percent} />
+          </div>
+          <ProgressBar value={xpProgressInLevel(entry.total_xp).percent} size="sm" />
+        </div>
       </div>
     </li>
   );
@@ -164,17 +185,17 @@ export default function LeaderboardPage() {
   return (
     <Layout title="لوحة المتصدّرين">
       <div className="mb-6">
-        <Card className="bg-gradient-to-br from-yellow-500 to-orange-600 text-white">
+        <Card className="bg-gradient-to-br from-primary-600 to-primary-800 text-white">
           <div className="flex flex-wrap items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0">
               <Trophy size={28} />
             </div>
             <div className="min-w-[200px] flex-1">
-              <h2 className="text-xl font-extrabold">لوحة المتصدّرين</h2>
-              <p className="text-yellow-50 text-sm mt-0.5">
+              <h2 className="sr-only">لوحة المتصدّرين</h2>
+              <p className="text-sm text-primary-50">
                 {optedOut
                   ? 'أنت مخفي من اللوحة — يمكنك الظهور مجدداً'
-                  : 'تنافس مع الآخرين وحافظ على صدارتك'}
+                  : 'الترتيب من نقاط مسجّلة فعلياً'}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -208,21 +229,21 @@ export default function LeaderboardPage() {
         <Card className="text-center">
           <Users size={18} className="mx-auto mb-1 text-primary-600" />
           <p className="text-lg font-extrabold text-neutral-900 dark:text-white">
-            {(payload?.participants || 0).toLocaleString('ar-EG')}
+            {formatCount(payload?.participants || 0)}
           </p>
           <p className="text-[11px] text-neutral-400">مشارك</p>
         </Card>
         <Card className="text-center">
           <Trophy size={18} className="mx-auto mb-1 text-yellow-500" />
           <p className="text-lg font-extrabold text-neutral-900 dark:text-white">
-            {me ? `#${me.rank.toLocaleString('ar-EG')}` : '—'}
+            {me ? `#${formatCount(me.rank)}` : '—'}
           </p>
           <p className="text-[11px] text-neutral-400">ترتيبك</p>
         </Card>
         <Card className="text-center">
           <Zap size={18} className="mx-auto mb-1 text-accent-600" />
           <p className="text-lg font-extrabold text-neutral-900 dark:text-white">
-            {me ? me.score.toLocaleString('ar-EG') : '—'}
+            {me ? formatCount(me.score) : '—'}
           </p>
           <p className="text-[11px] text-neutral-400">نقاطك</p>
         </Card>
@@ -276,12 +297,24 @@ export default function LeaderboardPage() {
                   <p className="font-bold text-neutral-900 dark:text-white">ترتيبك الحالي</p>
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold">
                     <span className="flex items-center gap-1 text-accent-600">
-                      <Zap size={12} /> {me.score.toLocaleString('ar-EG')} نقطة
+                      <Zap size={12} /> {formatCount(me.score)} نقطة
                     </span>
-                    <span className="text-primary-600">{me.missions} مهمة مكتملة</span>
+                    <span className="text-primary-700 dark:text-primary-300">{pluralArabic(me.missions, {
+                      zero: 'لا مهام مكتملة',
+                      one: 'مهمة مكتملة',
+                      two: 'مهمتان مكتملتان',
+                      few: 'مهام مكتملة',
+                      many: 'مهمة مكتملة',
+                    })}</span>
                     {me.streak > 0 && (
-                      <span className="flex items-center gap-1 text-orange-600">
-                        <Flame size={12} /> {me.streak} يوم متتالي
+                      <span className="flex items-center gap-1 text-orange-600 dark:text-orange-400">
+                        <Flame size={12} /> {pluralArabic(me.streak, {
+                          zero: 'لا أيام',
+                          one: 'يوم متتالي',
+                          two: 'يومان متتاليان',
+                          few: 'أيام متتالية',
+                          many: 'يوماً متتالياً',
+                        })}
                       </span>
                     )}
                   </div>
@@ -325,7 +358,7 @@ export default function LeaderboardPage() {
                           {entry.name} {entry.is_me && '(أنت)'}
                         </p>
                         <p className="mt-1 text-center text-sm font-extrabold text-accent-600">
-                          {entry.score.toLocaleString('ar-EG')} نقطة
+                          {formatCount(entry.score)} نقطة
                         </p>
                       </Card>
                     </li>

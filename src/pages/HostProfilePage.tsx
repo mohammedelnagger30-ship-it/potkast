@@ -25,6 +25,7 @@ import { PodcastCard } from '@/components/PodcastCard';
 import { DownloadButton } from '@/components/DownloadButton';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { hostCoverUrl, hostPhotoUrl } from '@/lib/hostPhotos';
+import { canonicalHostSlug } from '@/lib/hostAliases';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 import { byLatest, byPlays, bySeries } from '@/lib/episodeOrder';
 import {
@@ -213,6 +214,12 @@ export default function HostProfilePage() {
       setHost(null);
 
       const resolvedSlug = slug;
+      const canonicalSlug = canonicalHostSlug(resolvedSlug);
+      if (canonicalSlug !== resolvedSlug) {
+        navigate(`/hosts/${canonicalSlug}`, { replace: true });
+        return;
+      }
+
       const { data: hostData } = await supabase
         .from('hosts')
         .select('*, category:categories(*)')
@@ -279,15 +286,22 @@ export default function HostProfilePage() {
           .order('created_at', { ascending: false })
           .range(0, 999);
 
-        pods = ((podData || []) as unknown as (PodcastWithCount & { episodes?: { count: number }[] })[]).map(
-          ({ episodes: counted, ...rest }) => ({ ...rest, episodes_count: counted?.[0]?.count ?? 0 })
-        );
+        pods = ((podData || []) as unknown as (PodcastWithCount & { episodes?: { count: number }[] })[])
+          .map(({ episodes: counted, ...rest }) => ({ ...rest, episodes_count: counted?.[0]?.count ?? 0 }))
+          .filter((podcast) => podcast.episodes_count > 0);
         // Largest courses first makes both the summaries and the course grid
         // predictable instead of following import timestamps.
         pods.sort((a, b) => (b.episodes_count || 0) - (a.episodes_count || 0) || a.title.localeCompare(b.title, 'ar'));
         map = new Map(pods.map((p) => [p.id, p]));
         ids = pods.map((p) => p.id);
         total = pods.reduce((sum, p) => sum + (p.episodes_count || 0), 0);
+        // A non-curated presenter with no imported audio is only a stale seed
+        // row. Send old links back to the real catalogue instead of an empty profile.
+        if (pods.length === 0) {
+          setLoading(false);
+          navigate('/hosts', { replace: true });
+          return;
+        }
       } else {
         total = isAhmed
           ? ahmedIds.length
@@ -384,7 +398,7 @@ export default function HostProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [slug, user]);
+  }, [slug, user, navigate]);
 
   const loadFlat = useCallback(
     async (key: FlatTab) => {

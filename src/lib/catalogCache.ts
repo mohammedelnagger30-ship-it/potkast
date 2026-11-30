@@ -1,7 +1,7 @@
 import type { Category, Podcast } from '@/types/podcast';
 
 /** Lightweight offline cache for the podcast catalog list. */
-const CACHE_KEY = 'sada:catalog-cache-v1';
+const CACHE_KEY = 'sada:catalog-cache-v2';
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface CachedCatalog {

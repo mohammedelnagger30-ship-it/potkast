@@ -31,13 +31,17 @@ export function TrustStrip() {
     void Promise.all([
       supabase.from('episodes').select('id', { count: 'exact', head: true }),
       supabase.from('podcasts').select('id', { count: 'exact', head: true }),
-      supabase.from('hosts').select('id', { count: 'exact', head: true }),
+      // Count only presenters with something real to play. A raw hosts count
+      // includes old empty seed rows that /hosts deliberately hides.
+      supabase.rpc('visible_host_count').then(({ data, error }) => (
+        error ? null : (data as number | null)
+      )),
     ]).then(([episodes, podcasts, hosts]) => {
       if (!active) return;
       setStats({
         episodes: episodes.error ? null : episodes.count,
         podcasts: podcasts.error ? null : podcasts.count,
-        hosts: hosts.error ? null : hosts.count,
+        hosts,
       });
     });
     return () => { active = false; };
@@ -52,7 +56,7 @@ export function TrustStrip() {
       </div>
       <p className="mx-auto flex max-w-[1280px] items-center justify-center gap-2 px-5 pb-4 text-sm text-neutral-700 dark:text-neutral-300 sm:px-8">
         <Database size={15} aria-hidden="true" className="text-primary-600 dark:text-primary-400" />
-        تُقرأ هذه الأرقام من قاعدة البيانات عند فتح الصفحة. إن تعذّر القراءة نعرض «—» بدل رقم غير مؤكد.
+        تُقرأ هذه الأرقام من الكتالوج عند فتح الصفحة، ويُحسب المقدمون ممن لديهم محتوى متاح فعلياً. إن تعذّر القراءة نعرض «—» بدل رقم غير مؤكد.
       </p>
     </section>
   );

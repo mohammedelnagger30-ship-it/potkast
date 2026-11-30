@@ -30,10 +30,8 @@ export default function TermsPage() {
 
       <section>
         <h2 className="mb-3 font-display text-2xl font-extrabold text-neutral-900 dark:text-white">التواصل</h2>
-        <p>أي استفسار حول هذه الشروط يُرسل عبر القناة الرسمية الموضحة في صفحة الخصوصية.</p>
-        <p className="mt-3 rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-sm font-semibold text-warning-800 dark:border-warning-900/40 dark:bg-warning-900/20 dark:text-warning-300">
-          TODO قبل النشر: مراجعة الشروط قانونياً، وتحديد جهة الاختصاص والطريقة الرسمية للإخطار.
-        </p>
+        <p>هذه الصفحة تصف ما يفعله المنتج حالياً، وليست نصاً قانونياً معتمداً.</p>
+        {/* TODO(product/legal): legal review, jurisdiction and a named notice channel before publishing. */}
       </section>
     </PublicInfoPage>
   );

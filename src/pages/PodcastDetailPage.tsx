@@ -26,6 +26,8 @@ import { DownloadButton, DownloadPodcastButton } from '@/components/DownloadButt
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { hostPhotoUrl } from '@/lib/hostPhotos';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
+import { loadFirstEpisodeBatch } from '@/lib/podcastFeed';
+import { canonicalHostSlug } from '@/lib/hostAliases';
 import { byLatest, byOldest, byPlays, bySeries } from '@/lib/episodeOrder';
 import { supabase } from '@/lib/supabase';
 import { podcastLevelLabel } from '@/lib/podcastLevels';
@@ -51,13 +53,14 @@ const episodeSortOptions: { value: EpisodeSort; label: string }[] = [
 
 // A small LRU of podcast pages makes revisits instant and keeps the last opened
 // shows readable offline. Only the first batch is stored, never the whole show.
-const DETAIL_CACHE_KEY = 'sada:podcast-detail-cache';
+const DETAIL_CACHE_KEY = 'sada:podcast-detail-cache-v2';
 const DETAIL_CACHE_LIMIT = 20;
 const DETAIL_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface CachedDetail {
   podcast: Podcast;
   episodes: Episode[];
+  usesHostFeed?: boolean;
   at: number;
 }
 
@@ -72,10 +75,15 @@ function readDetailCache(id: string): CachedDetail | null {
   return null;
 }
 
-function writeDetailCache(id: string, podcast: Podcast, episodes: Episode[]) {
+function writeDetailCache(
+  id: string,
+  podcast: Podcast,
+  episodes: Episode[],
+  usesHostFeed = false
+) {
   try {
     const all = JSON.parse(localStorage.getItem(DETAIL_CACHE_KEY) || '{}') as Record<string, CachedDetail>;
-    all[id] = { podcast, episodes: episodes.slice(0, 100), at: Date.now() };
+    all[id] = { podcast, episodes: episodes.slice(0, 100), usesHostFeed, at: Date.now() };
     const keys = Object.keys(all);
     if (keys.length > DETAIL_CACHE_LIMIT) {
       keys
@@ -112,6 +120,7 @@ export default function PodcastDetailPage() {
 
   const [podcast, setPodcast] = useState<Podcast | null>(null);
   const [episodes, setEpisodes] = useState<Episode[]>([]);
+  const [usesHostFeed, setUsesHostFeed] = useState(false);
   const [isFavorited, setIsFavorited] = useState(false);
   const [favoriteEpisodeIds, setFavoriteEpisodeIds] = useState<Set<string>>(new Set());
   const [historyMap, setHistoryMap] = useState<Map<string, ListeningHistory>>(new Map());
@@ -135,6 +144,7 @@ export default function PodcastDetailPage() {
       if (cached) {
         setPodcast(cached.podcast);
         setEpisodes(cached.episodes);
+        setUsesHostFeed(!!cached.usesHostFeed);
         setVisibleEpisodes(EPISODES_PER_PAGE);
         setDescExpanded(false);
         setLoading(false);
@@ -145,18 +155,13 @@ export default function PodcastDetailPage() {
       // Podcast details and the first episode batch are independent. Fetch them
       // together and show the page as soon as they arrive — the rest of a long
       // show's episodes load in the background instead of blocking first paint.
-      const [podRes, firstRes] = await Promise.all([
+      const [podRes, firstBatch] = await Promise.all([
         supabase
           .from('podcasts')
           .select('*, category:categories(*), host:hosts(*)')
           .eq('id', id)
           .maybeSingle(),
-        supabase
-          .from('episodes')
-          .select('*')
-          .eq('podcast_id', id)
-          .order('title', { ascending: true })
-          .range(0, 99),
+        loadFirstEpisodeBatch(id, 100),
       ]);
 
       if (cancelled) return;
@@ -168,25 +173,27 @@ export default function PodcastDetailPage() {
       setPodcast(podData as Podcast);
       setDescExpanded(false);
 
-      const firstBatch = (firstRes.data || []) as Episode[];
-      setEpisodes(firstBatch);
+      setEpisodes(firstBatch.episodes);
+      setUsesHostFeed(firstBatch.usesHostFeed);
       setVisibleEpisodes(EPISODES_PER_PAGE);
       setLoading(false);
-      writeDetailCache(id, podData as Podcast, firstBatch);
+      writeDetailCache(id, podData as Podcast, firstBatch.episodes, firstBatch.usesHostFeed);
 
       void (async () => {
-        const allEpisodes = [...firstBatch];
-        for (let offset = 100; firstBatch.length === 100; offset += 100) {
-          const { data } = await supabase
-            .from('episodes')
-            .select('*')
-            .eq('podcast_id', id)
-            .order('title', { ascending: true })
-            .range(offset, offset + 99);
-          const batch = (data || []) as Episode[];
-          allEpisodes.push(...batch);
-          if (batch.length < 100) break;
-          if (cancelled) return;
+        const allEpisodes = [...firstBatch.episodes];
+        if (!firstBatch.usesHostFeed) {
+          for (let offset = 100; firstBatch.episodes.length === 100; offset += 100) {
+            const { data } = await supabase
+              .from('episodes')
+              .select('*')
+              .eq('podcast_id', id)
+              .order('title', { ascending: true })
+              .range(offset, offset + 99);
+            const batch = (data || []) as Episode[];
+            allEpisodes.push(...batch);
+            if (batch.length < 100) break;
+            if (cancelled) return;
+          }
         }
         if (!cancelled) setEpisodes(allEpisodes);
 
@@ -339,6 +346,9 @@ export default function PodcastDetailPage() {
   }
 
   const cleanDescription = plainText(podcast.description);
+  const host = podcast.host;
+  const hostSlug = host?.slug ? canonicalHostSlug(host.slug) : '';
+  const hostLink = hostSlug ? `/hosts/${hostSlug}` : '';
 
   return (
     <Layout title="البودكاست">
@@ -390,13 +400,13 @@ export default function PodcastDetailPage() {
               </h2>
               <p className="text-sm text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
                 <Mic size={14} />
-                {podcast.host?.slug ? (
+                {host && hostLink ? (
                   <Link
-                    to={`/hosts/${podcast.host.slug}`}
+                    to={hostLink}
                     className="hover:text-primary-600 dark:hover:text-primary-400 transition-colors inline-flex items-center gap-1 font-semibold"
                   >
-                    {podcast.host.name_ar}
-                    {podcast.host.is_verified && <BadgeCheck size={14} className="text-primary-600" />}
+                    {host.name_ar}
+                    {host.is_verified && <BadgeCheck size={14} className="text-primary-600" />}
                   </Link>
                 ) : (
                   podcast.host_name
@@ -447,28 +457,28 @@ export default function PodcastDetailPage() {
             </div>
           )}
 
-          {podcast.host?.slug ? (
+          {host && hostLink ? (
             <Link
-              to={`/hosts/${podcast.host.slug}`}
+              to={hostLink}
               className="mt-3 p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 flex items-center gap-3 hover:ring-1 hover:ring-primary-300 transition-all group"
             >
               <div className="w-11 h-11 rounded-full overflow-hidden flex-shrink-0 bg-neutral-200 dark:bg-neutral-700">
-                {hostPhotoUrl(podcast.host) ? (
-                  <OptimizedImage src={hostPhotoUrl(podcast.host)} alt={podcast.host.name_ar} width={88} className="w-full h-full object-cover" />
+                {hostPhotoUrl(host) ? (
+                  <OptimizedImage src={hostPhotoUrl(host)} alt={host.name_ar} width={88} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center font-extrabold text-primary-600">
-                    {podcast.host.name_ar.charAt(0)}
+                    {host.name_ar.charAt(0)}
                   </div>
                 )}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold text-neutral-400 mb-0.5 flex items-center gap-1">
                   المقدم
-                  {podcast.host.is_verified && <BadgeCheck size={12} className="text-primary-600" />}
+                  {host.is_verified && <BadgeCheck size={12} className="text-primary-600" />}
                 </p>
                 <p className="text-sm font-bold text-neutral-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors truncate">
-                  {podcast.host.title_ar ? `${podcast.host.title_ar} ${podcast.host.name_ar}` : podcast.host.name_ar}
-                  {podcast.host.specialty_ar && <span className="font-normal text-neutral-500 dark:text-neutral-400"> — {podcast.host.specialty_ar}</span>}
+                  {host.title_ar ? `${host.title_ar} ${host.name_ar}` : host.name_ar}
+                  {host.specialty_ar && <span className="font-normal text-neutral-500 dark:text-neutral-400"> — {host.specialty_ar}</span>}
                 </p>
               </div>
               <ChevronLeft size={18} className="text-neutral-400 flex-shrink-0" />
@@ -484,7 +494,7 @@ export default function PodcastDetailPage() {
           <div className="flex items-center gap-4 mt-4 text-sm text-neutral-500 dark:text-neutral-400">
             <span className="flex items-center gap-1">
               <Clock size={14} />
-              {episodes.length} حلقة
+              {episodes.length} {usesHostFeed ? 'حلقة من مكتبة المقدم' : 'حلقة'}
             </span>
             {podcast.plays_count > 0 && (
               <span className="flex items-center gap-1">
@@ -530,7 +540,7 @@ export default function PodcastDetailPage() {
             ))}
           </div>
           <span className="shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-bold text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400 whitespace-nowrap">
-            {orderedEpisodes.length} حلقة
+            {orderedEpisodes.length} {usesHostFeed ? 'حلقة متاحة' : 'حلقة'}
           </span>
         </div>
       </div>
@@ -603,6 +613,11 @@ export default function PodcastDetailPage() {
                       </span>
                     )}
                     <span className="text-[11px] text-neutral-400">{formatRelativeTime(ep.published_at)}</span>
+                    {ep.source_podcast_title && (
+                      <span className="max-w-[15rem] truncate text-[11px] font-semibold text-primary-600 dark:text-primary-400">
+                        من {ep.source_podcast_title}
+                      </span>
+                    )}
                     {isCompleted && (
                       <span className="text-[11px] font-bold text-success-500">مكتملة</span>
                     )}

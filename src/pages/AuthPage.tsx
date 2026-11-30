@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Mail, Lock, User as UserIcon, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Mail, Lock, User as UserIcon, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/ui';
+import { BrandMark } from '@/components/BrandMark';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { trackEvent } from '@/lib/analytics';
 
@@ -88,12 +89,7 @@ export default function AuthPage() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-neutral-50 to-primary-50 dark:from-neutral-950 dark:to-neutral-900">
       {/* Top bar */}
       <div className="flex items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-primary-600 text-white">
-            <Sparkles size={18} />
-          </div>
-          <span className="text-lg font-extrabold text-neutral-900 dark:text-white">Sada</span>
-        </div>
+        <BrandMark size="sm" />
         <button
           onClick={toggleTheme}
           className="w-10 h-10 rounded-xl flex items-center justify-center text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800 transition-all"

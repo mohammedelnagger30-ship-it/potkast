@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ClipboardCheck, Headphones, UserPlus } from 'lucide-react';
-import { formatPercent } from '@/lib/formatNumber';
+import { ClipboardCheck, Headphones, UserPlus } from 'lucide-react';
+import { Percent } from '@/components/ui';
 
 const STEPS = [
   {
@@ -42,7 +42,7 @@ function StepPreview({ index }: { index: number }) {
       <div aria-hidden="true">
         <div className="flex items-center justify-between text-sm font-bold text-neutral-700 dark:text-neutral-300">
           <span>تقدّم الحلقة</span>
-          <span dir="ltr">{formatPercent(90)}</span>
+          <Percent value={90} />
         </div>
         <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-700">
           <div className="h-full w-[90%] rounded-full bg-primary-600" />
@@ -129,11 +129,6 @@ export function HowItWorks() {
                       <p className="mt-2 text-base leading-arabic text-neutral-700 dark:text-neutral-300">{step.body}</p>
                     </div>
                   </div>
-                  {index < STEPS.length - 1 && (
-                    <div className="mt-6 flex items-center gap-2 text-sm font-bold text-primary-700 dark:text-primary-400">
-                      ثم تنتقل إلى المحطة التالية <ArrowLeft size={16} aria-hidden="true" />
-                    </div>
-                  )}
                 </li>
               );
             })}

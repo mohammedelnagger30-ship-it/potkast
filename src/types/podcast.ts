@@ -72,6 +72,10 @@ export interface Podcast {
   created_at: string;
   category?: Category;
   is_favorited?: boolean;
+  /** Episode count used by listings; zero means the show has no real feed. */
+  episodes_count?: number;
+  /** True when the visible episodes come from the presenter's real catalogue. */
+  uses_host_feed?: boolean;
 }
 
 export interface Episode {
@@ -85,6 +89,10 @@ export interface Episode {
   published_at: string;
   image_url?: string;
   podcast?: Podcast;
+  /** Present only on a presenter-feed fallback episode. */
+  source_podcast_id?: string;
+  source_podcast_title?: string;
+  source_podcast_cover?: string;
 }
 
 export function formatCount(n: number): string {

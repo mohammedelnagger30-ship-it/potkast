@@ -1,4 +1,5 @@
 import type { Podcast } from '@/types/podcast';
+import { hostPhotoUrl } from './hostPhotos';
 
 /**
  * Real podcast artwork only.
@@ -44,6 +45,10 @@ export function podcastCoverUrl(
 
   const override = COVER_OVERRIDES[podcast.id];
   if (override) return override;
+
+  // Old seed rows still carrying a generated placeholder image are treated as
+  // artwork-less; the presenter's real portrait is a truthful fallback.
+  if (!cover || /picsum\.photos/i.test(cover)) return hostPhotoUrl(podcast.host);
 
   return cover;
 }

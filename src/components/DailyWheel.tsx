@@ -5,18 +5,19 @@ import { supabase } from '@/lib/supabase';
 import { localDateKey } from '@/lib/appDate';
 import { useAuth } from '@/context/AuthContext';
 import type { WheelSpin } from '@/types/features';
+import { formatCount } from '@/lib/formatNumber';
 
 // Weight = visual slice size = real probability. The 200-XP prize stays rare
 // but visible: 6 / 110 ≈ 5.5%, not a microscopic sliver.
 const segments = [
-  { type: 'xp', amount: 50, label: '+50 نقطة', top: '+50', bottom: 'نقطة', color: '#0D9488', light: '#2DD4BF', icon: Zap, weight: 20 },
-  { type: 'tip', amount: 0, label: 'نصيحة خاصة', top: 'نصيحة', bottom: 'خاصة', color: '#D97706', light: '#FBBF24', icon: Lightbulb, weight: 18 },
-  { type: 'xp', amount: 100, label: '+100 نقطة', top: '+100', bottom: 'نقطة', color: '#059669', light: '#34D399', icon: Zap, weight: 14 },
-  { type: 'mission', amount: 0, label: 'مهمة مفاجئة', top: 'مهمة', bottom: 'مفاجئة', color: '#EA580C', light: '#FB923C', icon: Target, weight: 16 },
-  { type: 'xp', amount: 25, label: '+25 نقطة', top: '+25', bottom: 'نقطة', color: '#0284C7', light: '#38BDF8', icon: Zap, weight: 20 },
-  { type: 'shield', amount: 0, label: 'درع السلسلة', top: 'درع', bottom: 'السلسلة', color: '#7C3AED', light: '#A78BFA', icon: Shield, weight: 8 },
-  { type: 'xp', amount: 75, label: '+75 نقطة', top: '+75', bottom: 'نقطة', color: '#E11D48', light: '#FB7185', icon: Zap, weight: 8 },
-  { type: 'xp', amount: 200, label: '+200 نقطة', top: '+200', bottom: 'نقطة', color: '#B45309', light: '#FCD34D', icon: Sparkles, weight: 6 },
+  { type: 'xp', amount: 50, label: '+50 نقطة', color: '#0F766E', light: '#2DD4BF', icon: Zap, weight: 20 },
+  { type: 'tip', amount: 0, label: 'نصيحة خاصة', color: '#B45309', light: '#FBBF24', icon: Lightbulb, weight: 18 },
+  { type: 'xp', amount: 100, label: '+100 نقطة', color: '#047857', light: '#34D399', icon: Zap, weight: 14 },
+  { type: 'mission', amount: 0, label: 'مهمة مفاجئة', color: '#A16207', light: '#FCD34D', icon: Target, weight: 16 },
+  { type: 'xp', amount: 25, label: '+25 نقطة', color: '#0D9488', light: '#5EEAD4', icon: Zap, weight: 20 },
+  { type: 'shield', amount: 0, label: 'درع السلسلة', color: '#115E59', light: '#14B8A6', icon: Shield, weight: 8 },
+  { type: 'xp', amount: 75, label: '+75 نقطة', color: '#065F46', light: '#10B981', icon: Zap, weight: 8 },
+  { type: 'xp', amount: 200, label: '+200 نقطة', color: '#92400E', light: '#FDE68A', icon: Sparkles, weight: 6 },
 ] as const;
 
 const totalWeight = segments.reduce((sum, segment) => sum + segment.weight, 0);
@@ -137,12 +138,12 @@ export function DailyWheel() {
                   <stop offset="70%" stopColor="#FFFFFF" stopOpacity="0" />
                 </radialGradient>
                 <linearGradient id="wheel-hub" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#14B8A6" />
-                  <stop offset="100%" stopColor="#4F46E5" />
+                  <stop offset="0%" stopColor="#0F766E" />
+                  <stop offset="100%" stopColor="#D4A017" />
                 </linearGradient>
               </defs>
 
-              {segments.map((seg, i) => {
+              {segments.map((_, i) => {
                 const bound = segmentBounds[i];
                 const startAngle = bound.start - 90;
                 const endAngle = bound.end - 90;
@@ -152,33 +153,15 @@ export function DailyWheel() {
                 const y1 = 100 + 90 * Math.sin(startRad);
                 const x2 = 100 + 90 * Math.cos(endRad);
                 const y2 = 100 + 90 * Math.sin(endRad);
-                const midRad = (bound.mid - 90) * Math.PI / 180;
-                const tx = 100 + 56 * Math.cos(midRad);
-                const ty = 100 + 56 * Math.sin(midRad);
                 const largeArc = bound.end - bound.start > 180 ? 1 : 0;
                 return (
-                  <g key={i}>
-                    <path
-                      d={`M100,100 L${x1},${y1} A90,90 0 ${largeArc},1 ${x2},${y2} Z`}
-                      fill={`url(#wheel-seg-${i})`}
-                      stroke="rgba(255,255,255,0.8)"
-                      strokeWidth="1.4"
-                    />
-                    <text
-                      x={tx}
-                      y={ty}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fill="#FFFFFF"
-                      fontWeight="800"
-                      paintOrder="stroke"
-                      stroke="rgba(15,23,42,0.22)"
-                      strokeWidth="0.6"
-                    >
-                      <tspan x={tx} dy="-4" fontSize="9">{seg.top}</tspan>
-                      <tspan x={tx} dy="10" fontSize="7.5">{seg.bottom}</tspan>
-                    </text>
-                  </g>
+                  <path
+                    key={i}
+                    d={`M100,100 L${x1},${y1} A90,90 0 ${largeArc},1 ${x2},${y2} Z`}
+                    fill={`url(#wheel-seg-${i})`}
+                    stroke="rgba(255,255,255,0.8)"
+                    strokeWidth="1.4"
+                  />
                 );
               })}
 
@@ -210,8 +193,24 @@ export function DailyWheel() {
           </div>
         </div>
 
-        <p className="text-[11px] text-neutral-400 mb-3 text-center">
-          حجم كل قطعة يعادل احتمالها — جائزة الـ ٢٠٠ نقطة نادرة
+        <ul className="mb-3 grid w-full grid-cols-2 gap-2 sm:grid-cols-4" aria-label="جوائز العجلة">
+          {segments.map((segment) => {
+            const Icon = segment.icon;
+            return (
+              <li
+                key={segment.label}
+                className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm font-bold text-neutral-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+              >
+                <span className="h-3 w-3 flex-shrink-0 rounded-full" style={{ backgroundColor: segment.color }} aria-hidden="true" />
+                <Icon size={15} className="flex-shrink-0 text-primary-700 dark:text-primary-300" aria-hidden="true" />
+                <span>{segment.label}</span>
+              </li>
+            );
+          })}
+        </ul>
+
+        <p className="mb-3 text-center text-sm text-neutral-600 dark:text-neutral-300">
+          حجم كل قطعة يعادل احتمالها — جائزة <bdi>{formatCount(200)}</bdi> نقطة نادرة
         </p>
 
         {todaySpin ? (

@@ -1,18 +1,20 @@
 /**
  * Every answer is tied to behaviour that exists in this repository.
- * Anything not verifiable in code is marked TODO and never published as fact.
+ *
+ * TODO(product/legal): confirm the official pricing statement with the owner,
+ * add a named contact channel for account deletion, and obtain legal review
+ * before publishing the Privacy and Terms pages. These notes stay in code;
+ * they are never rendered as public copy.
  */
 export interface FaqItem {
   question: string;
   answer: string;
-  note?: string;
 }
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'هل صدى مجاني؟',
-    answer: 'التسجيل واستخدام الموقع مجانيان حالياً، ولا توجد اشتراكات مدفوعة داخل التطبيق. أي تغيير في التسعير سيُعلن بوضوح قبل تطبيقه.',
-    note: 'TODO: تأكيد سياسة التسعير الرسمية مع المالك قبل النشر.',
+    answer: 'التسجيل واستخدام الموقع متاحان الآن دون اشتراكات مدفوعة داخل التطبيق، ولا تُطلب بيانات مالية عند إنشاء الحساب.',
   },
   {
     question: 'كيف تُحسب الحلقة؟',
@@ -36,11 +38,10 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     question: 'كيف أبدأ بأسرع طريقة؟',
-    answer: 'أنشئ حسابك، اختر اهتماماتك، ثم شغّل حلقة واحدة اليوم. بعد الاستماع ستظهر لك مهمة صغيرة مرتبطة بما سمعته لتطبّقها فوراً.',
+    answer: 'أنشئ حسابك، اختر اهتماماتك، ثم شغّل حلقة واحدة اليوم. ستجد مهامك اليومية في صفحة المهام، وبعضها مرتبط بحلقات الاستماع.',
   },
   {
     question: 'كيف أطلب حذف حسابي؟',
-    answer: 'يمكنك حذف الملاحظات والمحتوى الذي أضفته من داخل التطبيق. لحذف الحساب وبياناته بالكامل، تواصل معنا عبر القناة الرسمية.',
-    note: 'TODO: إضافة بريد أو نموذج تواصل رسمي، وتوفير حذف ذاتي للحساب.',
+    answer: 'يمكنك حذف الملاحظات والمحتوى الذي أضفته من داخل التطبيق. حذف الحساب بالكامل غير متاح ذاتياً حالياً.',
   },
 ];

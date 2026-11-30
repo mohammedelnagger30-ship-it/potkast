@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { PublicHeader } from '@/components/marketing/PublicHeader';
@@ -14,11 +15,38 @@ import { SocialProofSection } from '@/components/marketing/SocialProofSection';
 import { ClosingCta } from '@/components/marketing/ClosingCta';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { useHashScroll } from '@/hooks/useHashScroll';
+import { useJsonLd } from '@/hooks/useJsonLd';
+import { Percent } from '@/components/ui';
+import { FAQ_ITEMS } from '@/lib/faqContent';
 import { trackEvent } from '@/lib/analytics';
 
 export default function LandingPage() {
-  usePageMetadata('صدى — استماع يُحسب، وتقدّم يُقاس', 'منصة عربية للتطوير الذاتي عبر البودكاست؛ استماع يُحسب فعلياً ومهام تحوّل ما تسمعه إلى تطبيق.');
+  usePageMetadata('استماع يُحسب، وتقدّم يُقاس', 'منصة عربية للتطوير الذاتي عبر البودكاست؛ استماع يُحسب فعلياً ومهام تحوّل ما تسمعه إلى تطبيق.');
   useHashScroll();
+
+  const jsonLd = useMemo(() => ({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'SoftwareApplication',
+        name: 'صدى',
+        alternateName: 'Sada',
+        applicationCategory: 'HealthApplication',
+        operatingSystem: 'Web',
+        inLanguage: 'ar',
+        description: 'منصة عربية للتطوير الذاتي عبر البودكاست؛ استماع يُحسب فعلياً ومهام تحوّل ما تسمعه إلى تطبيق.',
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: FAQ_ITEMS.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: { '@type': 'Answer', text: item.answer },
+        })),
+      },
+    ],
+  }), []);
+  useJsonLd('sada-landing-jsonld', jsonLd);
 
   return (
     <div className="flex min-h-screen flex-col bg-neutral-50 dark:bg-neutral-950">
@@ -65,7 +93,7 @@ export default function LandingPage() {
               </div>
               <p className="mt-6 flex items-start gap-2 text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
                 <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-success-600" aria-hidden="true" />
-                المثال توضيحي، وحده الرقم 90% هو عتبة الاكتمال الحقيقية في محرك الاستماع بصدى.
+                المثال توضيحي، وحده الرقم <Percent value={90} /> هو عتبة الاكتمال الحقيقية في محرك الاستماع بصدى.
               </p>
             </div>
             <HeroDemo />

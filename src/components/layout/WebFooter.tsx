@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { BrandMark } from '@/components/BrandMark';
 
 const explore = [
   { label: 'البودكاست', to: '/podcasts' },
@@ -22,10 +22,7 @@ export function WebFooter() {
         <div className="grid gap-10 md:grid-cols-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-600 text-white">
-                <Sparkles size={19} />
-              </span>
-              <span className="text-lg font-extrabold text-neutral-900 dark:text-white">Sada</span>
+              <BrandMark size="sm" />
             </div>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
               منصة عربية للبودكاست وتطوير الذات. استماعك ومهامك وتقدّمك محسوبة من أحداث حقيقية، مش أرقام تقديرية.
@@ -62,7 +59,7 @@ export function WebFooter() {
           </div>
         </div>
         <div className="mt-10 flex flex-col gap-2 border-t border-neutral-200 pt-6 text-xs text-neutral-400 dark:border-neutral-800 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Sada — تجربة ويب مستقلة عن تطبيق الأندرويد.</p>
+          <p>© {new Date().getFullYear()} صدى — Sada. جميع الحقوق محفوظة.</p>
           <p>البيانات المعروضة من سجلات استماع ومهام حقيقية.</p>
         </div>
       </div>

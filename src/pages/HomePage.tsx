@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useProgress } from '@/context/ProgressContext';
 import { supabase } from '@/lib/supabase';
 import { levelFromXp, xpProgressInLevel } from '@/lib/gamification';
+import { pluralArabic } from '@/lib/arabicPlural';
 import { getDailyTip, type Tip } from '@/lib/notifications';
 import { localDateKey, localDateKeyFromIso } from '@/lib/appDate';
 import { DailyWheel } from '@/components/DailyWheel';
@@ -230,7 +231,13 @@ export default function HomePage() {
           <h2 className="text-2xl lg:text-3xl font-extrabold text-white mb-2 leading-tight">
             {stats.missionsCompleted === 0
               ? 'رحلتك نحو نسخة أفضل منك تبدأ هنا'
-              : `أكملت ${stats.missionsCompleted} مهمة — واصل التقدّم!`}
+              : `أكملت ${pluralArabic(stats.missionsCompleted, {
+                  zero: 'مهام',
+                  one: 'مهمة',
+                  two: 'مهمتين',
+                  few: 'مهام',
+                  many: 'مهمة',
+                })} — واصل التقدّم!`}
           </h2>
           <p className="text-primary-100 text-base lg:text-lg mb-5 max-w-lg">
             بودكاست ملهم، مهام عملية، وتتبّع لتقدّمك — كل ما تحتاجه لتطوير ذاتك في مكان واحد.
