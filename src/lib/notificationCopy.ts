@@ -32,8 +32,8 @@ export const NOTIFICATION_LINKS: Record<NotificationType, string> = {
 export function appUpdateCopy(version: string): NotificationCopy {
   const safeVersion = version.trim() || 'جديدة';
   return {
-    title: `تحديث سدى — النسخة ${safeVersion}`,
-    body: `توفرت النسخة ${safeVersion} من سدى. افتح صفحة التحديثات لتنزيلها وتثبيتها.`,
+    title: `تحديث صدى — النسخة ${safeVersion}`,
+    body: `توفرت النسخة ${safeVersion} من صدى. افتح صفحة التحديثات لتنزيلها وتثبيتها.`,
     link: NOTIFICATION_LINKS.app_update,
   };
 }

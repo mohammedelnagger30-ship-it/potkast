@@ -16,7 +16,7 @@ export interface HostCatalogRow extends Host {
 
 type CacheEntry = { at: number; rows: HostCatalogRow[] };
 
-const CACHE_KEY = 'sada:host-catalog:v1';
+const CACHE_KEY = 'sada:host-catalog:v2';
 const TTL_MS = 5 * 60 * 1000;
 
 let memoryCache: CacheEntry | null = null;

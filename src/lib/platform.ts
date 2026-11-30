@@ -17,7 +17,7 @@ export const isNativeApp = detected !== 'web';
 export const isAndroidApp = detected === 'android';
 export const isWebApp = detected === 'web';
 
-/** Desktop web gets a completely different shell from the mobile APK. */
+/** True only for a real desktop-sized viewport, regardless of native/web. */
 export function isDesktopViewport(): boolean {
   if (typeof window === 'undefined') return false;
   return window.matchMedia('(min-width: 1024px)').matches;

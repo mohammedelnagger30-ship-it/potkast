@@ -25,7 +25,7 @@ function toHost(person: FeaturedPerson): Host {
 
 export function FeaturedHosts() {
   return (
-    <CarouselSection title="أشهر مقدمين العرب" subtitle="دوراتهم وحلقاتهم داخل سدى">
+    <CarouselSection title="أشهر مقدمين العرب" subtitle="دوراتهم وحلقاتهم داخل صدى">
       {FEATURED_HOSTS.map((person) => (
         <HostCard key={person.name} host={toHost(person)} compact />
       ))}

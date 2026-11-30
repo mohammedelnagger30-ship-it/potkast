@@ -77,6 +77,14 @@
 
   html {
     scroll-behavior: smooth;
+    /* Anchor targets clear the sticky public header. */
+    scroll-padding-top: 6rem;
+  }
+
+  /* A single baseline for the whole product; landing never goes below 16px
+     for body copy, and Arabic line-height stays between 1.7 and 1.9. */
+  html {
+    font-size: 16px;
   }
 
   /* Keep every page inside the phone viewport, including RTL overflow that
@@ -101,7 +109,7 @@
   }
 
   body {
-    @apply font-sans antialiased;
+    @apply font-sans text-base leading-arabic antialiased;
     @apply bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -183,6 +191,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  /* Respect the OS setting everywhere, not just in the loading animation. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .app-loading-wave > span {
     animation: none;
   }

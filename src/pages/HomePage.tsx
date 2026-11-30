@@ -1,7 +1,7 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Layout } from '@/components/layout';
 import { Card, CardHeader, Badge, ProgressBar } from '@/components/ui';
-import { Sparkles, Mic, Target, TrendingUp, ArrowLeft, Zap, CheckCircle2, Flame, Lightbulb, Quote, ScrollText, Brain, RefreshCw, AlertCircle } from 'lucide-react';
+import { Sparkles, Mic, Target, TrendingUp, ArrowLeft, Zap, CheckCircle2, Flame, Lightbulb, Quote, ScrollText, Brain, RefreshCw, AlertCircle, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useProgress } from '@/context/ProgressContext';
@@ -63,6 +63,10 @@ export default function HomePage() {
   const [tipLoading, setTipLoading] = useState(!cached);
   const [dataReady, setDataReady] = useState(!!cached);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  // Tracks whether real data has ever been painted. A failed cold read must
+  // never be rendered as an error page while the account is still settling.
+  const hasLoadedRef = useRef(!!cached);
 
   const loadHomeData = useCallback(async () => {
     if (!user) return;
@@ -85,12 +89,16 @@ export default function HomePage() {
       getDailyTip(user, profile?.interests || []),
     ]);
 
-    // A failed read must never be painted or cached as a real zero.
+    // A failed read must never be painted or cached as a real zero. On a cold
+    // start the account can still be settling, so retry quietly instead of
+    // flashing an error page at the user.
     if (completedRes.error || todayRes.error) {
       setLoadError(completedRes.error?.message || todayRes.error?.message || 'تعذّر تحميل البيانات');
       setTipLoading(false);
       return;
     }
+    hasLoadedRef.current = true;
+    setRetryCount(0);
 
     const completedMissions = completedRes.data || [];
     const todayData = todayRes.data || [];
@@ -154,6 +162,18 @@ export default function HomePage() {
     return () => window.clearTimeout(timer);
   }, [loadHomeData, cached]);
 
+  // A cold read that fails while the account is still settling is retried
+  // silently. Only persistent failures leave a quiet retry action in the
+  // loading card — never a full-page error screen.
+  useEffect(() => {
+    if (!loadError || hasLoadedRef.current || retryCount >= 3) return;
+    const timer = window.setTimeout(() => {
+      setRetryCount((count) => count + 1);
+      void loadHomeData();
+    }, 400 * (retryCount + 1));
+    return () => window.clearTimeout(timer);
+  }, [loadError, retryCount, loadHomeData]);
+
   const displayName = profile?.name || 'صديقنا';
   const level = levelFromXp(stats.xp);
   const xpProgress = xpProgressInLevel(stats.xp);
@@ -164,19 +184,21 @@ export default function HomePage() {
   if (!dataReady) {
     return (
       <Layout title="الرئيسية">
-        <Card className="py-10 text-center">
-          <AlertCircle className="mx-auto mb-3 text-amber-500" size={32} />
-          <h2 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">تعذّر تحميل بياناتك اليومية</h2>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
-            {loadError || 'تحقّق من الاتصال وحاول مرة أخرى.'}
+        <Card className="py-14 text-center">
+          <Loader2 className="mx-auto mb-3 animate-spin text-primary-600" size={32} />
+          <h2 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">جارٍ تجهيز رحلتك...</h2>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            بنقرأ بياناتك من حسابك الآن.
           </p>
-          <button
-            type="button"
-            onClick={() => { void loadHomeData(); }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white font-bold text-sm"
-          >
-            <RefreshCw size={15} /> إعادة المحاولة
-          </button>
+          {retryCount >= 3 && (
+            <button
+              type="button"
+              onClick={() => { void loadHomeData(); }}
+              className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white font-bold text-sm"
+            >
+              <RefreshCw size={15} /> متابعة المحاولة
+            </button>
+          )}
         </Card>
       </Layout>
     );

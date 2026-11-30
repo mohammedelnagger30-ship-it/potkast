@@ -96,7 +96,7 @@ export default function SettingsPage() {
         <Card className="mb-6">
           <CardHeader title="تجربة الموقع" subtitle="كيف تتعامل النسخة الويبية مع التحديثات والإشعارات" />
           <div className="space-y-3 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
-            <p>• الموقع يتحدّث تلقائياً مع كل نشر؛ مفيش ملف APK أو تثبيت يدوي هنا.</p>
+            <p>• الموقع يتحدّث تلقائياً مع كل نشر؛ مفيش تثبيت يدوي هنا.</p>
             <p>• إشعارات المتصفح تُفعّل من <Link to="/notifications/settings" className="font-bold text-primary-600 hover:underline dark:text-primary-400">إعدادات الإشعارات</Link>، وتصل فقط بعد السماح بالإذن.</p>
             <p>• لتكبير النص استخدم إعدادات المتصفح أو اختصار التكبير (Zoom)؛ إعدادات الوضع الليلي والثيم متاحة هنا.</p>
           </div>

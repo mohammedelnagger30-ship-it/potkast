@@ -19,7 +19,7 @@ import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { formatTime } from '@/types/podcast';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
-import { isWebApp } from '@/lib/platform';
+import { useAppShell } from '@/hooks/useAppShell';
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 2];
 
@@ -47,6 +47,7 @@ export function AudioPlayer() {
   } = useAudioPlayer();
 
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+  const shell = useAppShell();
 
   // Clicking anywhere on the bar (cover, title, empty space) opens the full
   // player. Controls, links and the seek bar keep their own behaviour.
@@ -62,12 +63,13 @@ export function AudioPlayer() {
   const podcastTitle = currentPodcast?.title || '';
   const host = currentPodcast?.host;
 
-  // The website docks a compact floating player; the APK uses a full-width bar
-  // above its bottom navigation.
-  const positionClass = isWebApp
+  // Desktop web docks a compact floating player. The APK and phone-sized web
+  // views use the full-width bar above the bottom navigation.
+  const desktopShell = shell === 'desktop';
+  const positionClass = desktopShell
     ? 'fixed bottom-4 inset-x-4 z-50 mx-auto max-w-4xl cursor-pointer sm:bottom-6'
     : 'fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-50 cursor-pointer lg:bottom-0 lg:inset-x-0 lg:right-0 lg:w-[calc(100%-16rem)]';
-  const surfaceClass = isWebApp
+  const surfaceClass = desktopShell
     ? 'overflow-hidden rounded-2xl border border-neutral-200/80 bg-white/90 shadow-2xl backdrop-blur-xl dark:border-neutral-800 dark:bg-neutral-900/90'
     : 'glass-effect border-t border-neutral-200 dark:border-neutral-800 shadow-lg overflow-hidden';
 
@@ -79,16 +81,35 @@ export function AudioPlayer() {
         className={positionClass}
       >
         <div className={surfaceClass}>
-          {/* Progress bar (top line) */}
-          <div data-player-seek className="relative h-1 bg-neutral-200 dark:bg-neutral-800 cursor-pointer group" onClick={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const pct = (e.clientX - rect.left) / rect.width;
-            seek(pct * duration);
-          }}>
-            <div
-              className="absolute inset-y-0 right-0 bg-primary-600 transition-all duration-150"
-              style={{ width: `${progress}%` }}
-            />
+          {/* Progress bar (top line) — a real slider for keyboard users. */}
+          <div
+            data-player-seek
+            role="slider"
+            tabIndex={0}
+            aria-label="موضع التشغيل"
+            aria-valuemin={0}
+            aria-valuemax={Math.round(duration)}
+            aria-valuenow={Math.round(currentTime)}
+            aria-valuetext={`${formatTime(currentTime)} من ${formatTime(duration)}`}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowRight') { event.preventDefault(); seek(currentTime + 5); }
+              if (event.key === 'ArrowLeft') { event.preventDefault(); seek(currentTime - 5); }
+              if (event.key === 'Home') { event.preventDefault(); seek(0); }
+              if (event.key === 'End') { event.preventDefault(); seek(duration); }
+            }}
+            className="relative h-6 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const pct = (e.clientX - rect.left) / rect.width;
+              seek(pct * duration);
+            }}
+          >
+            <div className="absolute inset-x-0 top-2 h-1 bg-neutral-200 dark:bg-neutral-800">
+              <div
+                className="absolute inset-y-0 right-0 bg-primary-600 transition-all duration-150"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
           </div>
 
           {/* Main content */}
@@ -128,6 +149,15 @@ export function AudioPlayer() {
                 </p>
               </div>
             </div>
+
+            {/* Explicit keyboard route to the full player on small screens. */}
+            <button
+              onClick={() => navigate('/player')}
+              aria-label="فتح المشغل الكامل"
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 lg:hidden"
+            >
+              <Maximize2 size={16} />
+            </button>
 
             {/* Center controls */}
             <div className="flex items-center gap-1 lg:gap-2 mx-auto">
@@ -202,6 +232,9 @@ export function AudioPlayer() {
               <div className="relative">
                 <button
                   onClick={() => setShowSpeedMenu(!showSpeedMenu)}
+                  aria-label={`سرعة التشغيل ${playbackRate}x`}
+                  aria-expanded={showSpeedMenu}
+                  aria-haspopup="menu"
                   className="flex items-center justify-center px-2.5 h-8 rounded-lg text-xs font-bold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all min-w-[44px]"
                 >
                   {playbackRate}x
@@ -235,16 +268,20 @@ export function AudioPlayer() {
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setVolume(volume > 0 ? 0 : 1)}
-                  className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-all"
+                  aria-label={volume > 0 ? 'كتم الصوت' : 'تشغيل الصوت'}
+                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
                 >
                   {volume > 0 ? <Volume2 size={18} /> : <VolumeX size={18} />}
                 </button>
+                <label htmlFor="player-volume" className="sr-only">مستوى الصوت</label>
                 <input
+                  id="player-volume"
                   type="range"
                   min={0}
                   max={1}
                   step={0.01}
                   value={volume}
+                  aria-valuetext={`${Math.round(volume * 100)}٪`}
                   onChange={(e) => setVolume(parseFloat(e.target.value))}
                   className="w-16 accent-primary-600 cursor-pointer"
                 />
@@ -253,7 +290,7 @@ export function AudioPlayer() {
               {/* Full player */}
               <button
                 onClick={() => navigate('/player')}
-                className="text-neutral-400 hover:text-primary-600 transition-all"
+                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800"
                 aria-label="فتح المشغل الكامل"
                 title="فتح المشغل الكامل"
               >
@@ -263,7 +300,7 @@ export function AudioPlayer() {
               {/* Close */}
               <button
                 onClick={stop}
-                className="text-neutral-400 hover:text-error-500 transition-all"
+                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-error-500 dark:hover:bg-neutral-800 dark:hover:text-error-400"
                 aria-label="إغلاق"
               >
                 <X size={18} />

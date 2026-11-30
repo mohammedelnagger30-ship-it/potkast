@@ -40,7 +40,11 @@ const HOST_COVER_OVERRIDES: Record<string, string> = {
   'mohamed-saadani': 'https://i.ytimg.com/vi/namSSqEcrGQ/maxresdefault.jpg',
 };
 
-export function hostCoverUrl(host?: { slug?: string | null; cover_url?: string | null } | null): string {
+export function hostCoverUrl(
+  host?: { slug?: string | null; cover_url?: string | null; photo_url?: string | null } | null
+): string {
   if (host?.slug && HOST_COVER_OVERRIDES[host.slug]) return HOST_COVER_OVERRIDES[host.slug];
-  return host?.cover_url || '';
+  const cover = host?.cover_url || '';
+  if (!cover || /picsum\.photos/i.test(cover)) return hostPhotoUrl(host);
+  return cover;
 }

@@ -114,7 +114,7 @@ export const HOST_FACETS: ReadonlyArray<{
   {
     id: 'all',
     label: 'الكل',
-    description: 'كل المقدمين والخبراء في سدى',
+    description: 'كل المقدمين والخبراء في صدى',
     tone: 'bg-primary-600',
   },
   ...TOPIC_DEFINITIONS,

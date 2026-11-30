@@ -17,7 +17,7 @@ export function Header({ title }: { title: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const xp = profile?.xp ?? 0;
   const level = levelFromXp(xp);
-  const displayName = profile?.name?.trim() || user?.email?.split('@')[0] || 'سدى';
+  const displayName = profile?.name?.trim() || user?.email?.split('@')[0] || 'صدى';
   const handleSignOut = async () => {
     setMenuOpen(false);
     await signOut();

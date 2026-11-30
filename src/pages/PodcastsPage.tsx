@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { supabase } from '@/lib/supabase';
 import { readCatalogCache, writeCatalogCache } from '@/lib/catalogCache';
+import { loadFallbackEpisodeCounts } from '@/lib/podcastFeed';
 import { matchesAnyArabicSearch } from '@/lib/arabicSearch';
 import type { Podcast, Category, Episode, ListeningHistory } from '@/types/podcast';
 import { typeLabels, interestToCategoryMap } from '@/types/podcast';
@@ -162,12 +163,18 @@ export default function PodcastsPage() {
   };
 
   const fetchPodcasts = useCallback(async () => {
-    const [{ data: podcastsData }, { data: categoriesData }, { data: favData }, { data: episodeCoverData }] = await Promise.all([
+    const [
+      { data: podcastsData },
+      { data: categoriesData },
+      { data: favData },
+      { data: episodeCoverData },
+      fallbackCounts,
+    ] = await Promise.all([
       // Only card/filter fields — pulling every long description for 754 shows
       // made the list slower to open without being displayed anywhere.
       supabase
         .from('podcasts')
-        .select('id,title,cover_url,type,audience_level,host_name,created_at,category_id,host_id,category:categories(name_ar),host:hosts(id,name_ar,slug,is_verified,photo_url)')
+        .select('id,title,cover_url,type,audience_level,host_name,created_at,category_id,host_id,episodes_count,category:categories(name_ar),host:hosts(id,name_ar,slug,is_verified,photo_url)')
         .order('created_at', { ascending: false }),
       supabase.from('categories').select('*, podcasts(count)').order('name_ar'),
       user ? supabase.from('favorites').select('podcast_id').eq('user_id', user.id) : Promise.resolve({ data: null }),
@@ -178,6 +185,7 @@ export default function PodcastsPage() {
         .select('podcast_id,image_url,published_at')
         .not('image_url', 'is', null)
         .order('published_at', { ascending: true }),
+      loadFallbackEpisodeCounts(),
     ]);
 
     const favSet = new Set<string>();
@@ -197,10 +205,20 @@ export default function PodcastsPage() {
       }));
 
     if (podcastsData) {
-      const enriched = (podcastsData as Record<string, unknown>[]).map((p) => ({
-        ...p,
-        is_favorited: favSet.has(p.id as string),
-      })) as Podcast[];
+      const enriched = (podcastsData as Record<string, unknown>[])
+        .map((p) => {
+          const id = String(p.id);
+          const direct = Number(p.episodes_count) || 0;
+          const fallback = fallbackCounts[id] || 0;
+          if (direct === 0 && fallback === 0) return null;
+          return {
+            ...p,
+            episodes_count: direct,
+            uses_host_feed: direct === 0 && fallback > 0,
+            is_favorited: favSet.has(id),
+          } as Podcast;
+        })
+        .filter((p): p is Podcast => p !== null);
       setAllPodcasts(enriched);
       // Strip user-specific flags before caching so another account never
       // inherits the previous user's filled favourite hearts on first paint.
@@ -473,7 +491,9 @@ export default function PodcastsPage() {
       {/* Search bar */}
       <div className="mb-4 relative">
         <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+        <label htmlFor="podcast-search" className="sr-only">ابحث عن بودكاست أو مقدم</label>
         <input
+          id="podcast-search"
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -483,6 +503,7 @@ export default function PodcastsPage() {
         {searchQuery && (
           <button
             onClick={() => setSearchQuery('')}
+            aria-label="مسح البحث"
             className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
           >
             <X size={18} />

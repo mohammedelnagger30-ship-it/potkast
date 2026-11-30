@@ -342,7 +342,7 @@ export default function LeaderboardPage() {
               <Card className="mt-5 flex items-start gap-2 border-neutral-100 bg-neutral-50/70 dark:border-neutral-800 dark:bg-neutral-900/40">
                 <Info size={16} className="mt-0.5 flex-shrink-0 text-neutral-400" />
                 <p className="text-xs leading-relaxed text-neutral-500">
-                  الترتيب من بيانات حقيقية داخل سدى فقط. النقاط تُكتسب من المهام المعتمدة والاستماع
+                  الترتيب من بيانات حقيقية داخل صدى فقط. النقاط تُكتسب من المهام المعتمدة والاستماع
                   والتعلّم وعجلة الجوائز. من يختار إخفاء اسمه لا يظهر للآخرين، ويظل ترتيبه ظاهراً
                   له وحده.
                 </p>

@@ -23,7 +23,7 @@ export function WebHeader() {
   const [query, setQuery] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
 
-  const displayName = profile?.name?.trim() || user?.email?.split('@')[0] || 'سدى';
+  const displayName = profile?.name?.trim() || user?.email?.split('@')[0] || 'صدى';
 
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
@@ -33,13 +33,16 @@ export function WebHeader() {
 
   const handleSignOut = () => {
     setAccountOpen(false);
-    void signOut().then(() => navigate('/', { replace: true }));
+    // Leave the protected shell first so its auth guard cannot win the race
+    // and redirect to /auth after the public home page has already mounted.
+    navigate('/', { replace: true });
+    void signOut();
   };
 
   return (
     <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-white/85 backdrop-blur-xl dark:border-neutral-800/80 dark:bg-neutral-950/85">
       <div className="mx-auto flex h-[72px] max-w-[1400px] items-center gap-4 px-5 sm:px-8">
-        <Link to="/" className="flex flex-shrink-0 items-center gap-2.5" aria-label="سدى — الرئيسية">
+        <Link to="/" className="flex flex-shrink-0 items-center gap-2.5">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white shadow-glow">
             <Sparkles size={21} />
           </span>
@@ -111,8 +114,12 @@ export function WebHeader() {
               aria-label="قائمة الحساب"
               className="flex h-10 items-center gap-2 rounded-xl border border-neutral-200 px-1.5 transition hover:border-primary-300 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:border-primary-700 dark:hover:bg-neutral-900"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-700 text-xs font-extrabold text-white">
-                {displayName.charAt(0)}
+              <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-primary-500 to-primary-700 text-white">
+                {profile?.avatar ? (
+                  <img src={profile.avatar} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <UserRound size={16} />
+                )}
               </span>
               <ChevronDown size={14} className={`hidden text-neutral-400 transition-transform sm:block ${accountOpen ? 'rotate-180' : ''}`} />
             </button>
@@ -139,7 +146,7 @@ export function WebHeader() {
                       <ShieldCheck size={17} /> لوحة الأدمن
                     </NavLink>
                   )}
-                  <button role="menuitem" onClick={handleSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20">
+                  <button role="menuitem" onClick={handleSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20">
                     <LogOut size={17} /> تسجيل الخروج
                   </button>
                 </div>

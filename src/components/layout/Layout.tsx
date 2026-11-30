@@ -3,9 +3,11 @@ import { Sidebar } from './Sidebar';
 import { BottomNav } from './BottomNav';
 import { Header } from './Header';
 import { AudioPlayer } from '@/components/AudioPlayer';
+import { NativeOnly } from '@/components/platform/FeatureGate';
 import { UpdatePrompt } from '@/components/updates/UpdatePrompt';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
-import { isWebApp } from '@/lib/platform';
+import { useAppShell } from '@/hooks/useAppShell';
+import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { WebLayout } from './WebLayout';
 
 interface LayoutProps {
@@ -17,16 +19,19 @@ interface LayoutProps {
 
 export function Layout({ title, children, wide = false }: LayoutProps) {
   const { currentEpisode } = useAudioPlayer();
+  const shell = useAppShell();
 
-  // One page contract, two shells. The website gets a desktop-first layout;
-  // the APK keeps the mobile shell it was designed for.
-  if (isWebApp) return <WebLayout title={title} wide={wide}>{children}</WebLayout>;
+  usePageMetadata(title, `${title} — منصة صدى للبودكاست وتطوير الذات، بتقدّم محسوب من أحداث حقيقية.`);
+
+  // Desktop web gets the standalone website shell. The APK and phone-sized web
+  // viewports share the mobile player shell, with web-only features still gated.
+  if (shell === 'desktop') return <WebLayout title={title} wide={wide}>{children}</WebLayout>;
 
   const hasPlayer = !!currentEpisode;
 
   return (
     <div className="flex min-h-screen bg-neutral-50 dark:bg-neutral-950">
-      {/* Desktop sidebar */}
+      {/* Desktop sidebar — hidden by CSS on phone-sized viewports */}
       <Sidebar />
 
       {/* Main content area */}
@@ -47,8 +52,8 @@ export function Layout({ title, children, wide = false }: LayoutProps) {
       {/* Persistent audio player (stays across page navigation) */}
       <AudioPlayer />
 
-      {/* One-time prompt when a newer release is published */}
-      <UpdatePrompt />
+      {/* Release notes belong to the APK only; the website updates silently */}
+      <NativeOnly><UpdatePrompt /></NativeOnly>
     </div>
   );
 }

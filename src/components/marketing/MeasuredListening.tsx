@@ -1,0 +1,70 @@
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Ban, CheckCircle2, LockKeyhole, Timer } from 'lucide-react';
+import { formatPercent } from '@/lib/formatNumber';
+
+const RULES = [
+  {
+    icon: Timer,
+    title: 'الثواني تُسجّل كما حدثت',
+    body: 'المشغّل يرسل وقت الاستماع الفعلي إلى دفتر أحداث مستقل، لا إلى عدّاد في الواجهة.',
+  },
+  {
+    icon: CheckCircle2,
+    title: `العتبة ${formatPercent(90)} من الحلقة`,
+    body: 'تُعتبر الحلقة مكتملة عند بلوغ 90% من مدتها، ويبقى الإنجاز محفوظاً عند إعادة الاستماع.',
+  },
+  {
+    icon: Ban,
+    title: 'القفز لا يضيف وقتاً',
+    body: 'الانتقال للأمام أو إعادة تشغيل مقطع لا يُحتسب استماعاً جديداً؛ الخادم يتحقق من الموضع والزمن.',
+  },
+  {
+    icon: LockKeyhole,
+    title: 'القرار النهائي على الخادم',
+    body: 'المتصفح لا يمنح نقاطاً بنفسه. التحقق والاحتساب يتمان في إجراء موثوق على قاعدة البيانات.',
+  },
+];
+
+/** The strongest differentiator, explained plainly and without invention. */
+export function MeasuredListening() {
+  return (
+    <section id="measured" className="scroll-mt-24 bg-primary-900 py-20 text-white dark:bg-primary-950 sm:py-24">
+      <div className="mx-auto grid max-w-[1280px] gap-12 px-5 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
+        <div>
+          <p className="mb-3 text-sm font-extrabold text-primary-200">الاستماع المحسوب</p>
+          <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">لا عدّاد يتحرك من تلقاء نفسه</h2>
+          <p className="mt-6 text-lg leading-arabic text-primary-50">
+            نقول لك بالضبط كيف نحسب الاستماع، لأن هذه هي القاعدة التي يجني عليها كل رقم في حسابك.
+          </p>
+          <p className="mt-4 text-base leading-arabic text-primary-100">
+            إن كانت الحلقة قصيرة أو طويلة، فالعتبة دائماً {formatPercent(90)} من مدتها الفعلية — لا رقماً ثابتاً نختاره للعرض.
+          </p>
+          <Link
+            to="/faq"
+            className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-base font-extrabold text-primary-800 transition hover:bg-neutral-100"
+          >
+            اقرأ الأسئلة الشائعة <ArrowLeft size={18} aria-hidden="true" />
+          </Link>
+        </div>
+
+        <ol className="grid gap-3 sm:grid-cols-2">
+          {RULES.map((rule, index) => {
+            const Icon = rule.icon;
+            return (
+              <li key={rule.title} className="rounded-2xl border border-white/15 bg-white/5 p-5 sm:p-6">
+                <div className="flex items-center justify-between">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-primary-100">
+                    <Icon size={19} aria-hidden="true" />
+                  </span>
+                  <span className="text-sm font-bold tabular-nums text-primary-200" dir="ltr">0{index + 1}</span>
+                </div>
+                <h3 className="mt-4 font-display text-lg font-extrabold">{rule.title}</h3>
+                <p className="mt-2 text-base leading-arabic text-primary-100">{rule.body}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
+  );
+}

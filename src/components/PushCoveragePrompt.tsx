@@ -81,7 +81,7 @@ export function PushCoveragePrompt() {
           <BellRing size={20} />
         </span>
         <div>
-          <p className="font-extrabold">{isWebApp ? 'فعّل إشعارات المتصفح من سدى' : 'فعّل إشعارات سدى على جهازك'}</p>
+          <p className="font-extrabold">{isWebApp ? 'فعّل إشعارات المتصفح من صدى' : 'فعّل إشعارات صدى على جهازك'}</p>
           <p className="mt-0.5 text-xs leading-relaxed text-primary-700 dark:text-primary-300">
             {isWebApp
               ? 'هتصلك النصائح والتذكيرات وإنجازاتك في المتصفح حتى لو الصفحة مقفولة، وكل إشعار هيفتح الصفحة اللي تخصّه.'

@@ -25,11 +25,13 @@ import { OptimizedImage } from '@/components/OptimizedImage';
 import { supabase } from '@/lib/supabase';
 import { formatTime, formatDuration, type Episode } from '@/types/podcast';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
+import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 2];
 const arabicNumber = (value: number) => value.toLocaleString('ar-EG');
 
 export default function PlayerPage() {
+  usePageMetadata('المشغل الصوتي', 'استمع إلى حلقتك الحالية وتابع تقدّمك من مشغّل صدى.');
   const navigate = useNavigate();
   const { user } = useAuth();
   const {
@@ -94,7 +96,7 @@ export default function PlayerPage() {
 
   if (!currentEpisode) {
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-hidden bg-gradient-to-b from-primary-50 via-white to-neutral-50 px-6 text-center dark:from-neutral-900 dark:via-neutral-950 dark:to-neutral-950">
+      <main className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-hidden bg-gradient-to-b from-primary-50 via-white to-neutral-50 px-6 text-center dark:from-neutral-900 dark:via-neutral-950 dark:to-neutral-950">
         <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">
           <Headphones size={36} />
         </div>
@@ -108,7 +110,7 @@ export default function PlayerPage() {
         >
           تصفّح البودكاست
         </button>
-      </div>
+      </main>
     );
   }
 

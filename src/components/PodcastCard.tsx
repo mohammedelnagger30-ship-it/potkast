@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Play, Pause, Heart, BadgeCheck, Loader2 } from 'lucide-react';
 import type { Podcast, Episode } from '@/types/podcast';
-import { supabase } from '@/lib/supabase';
 import { loadQuickPlayIndex, quickEpisodeFor, rememberEpisodes } from '@/lib/quickPlay';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { Badge } from '@/components/ui';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 import { podcastLevelLabel } from '@/lib/podcastLevels';
+import { loadFirstEpisodeBatch } from '@/lib/podcastFeed';
+import { canonicalHostSlug } from '@/lib/hostAliases';
 import { typeLabels } from '@/types/podcast';
 
 interface PodcastCardProps {
@@ -27,20 +28,12 @@ const resolvedEpisodes = new Map<string, Episode[]>();
 function episodesFor(podcastId: string): Promise<Episode[]> {
   let request = episodesCache.get(podcastId);
   if (!request) {
-    request = Promise.resolve(
-      supabase
-        .from('episodes')
-        .select('id,podcast_id,title,audio_url,duration_seconds,published_at')
-        .eq('podcast_id', podcastId)
-        .order('published_at', { ascending: false })
-        .limit(20)
-        .then(({ data }) => {
-          const list = (data || []) as Episode[];
-          resolvedEpisodes.set(podcastId, list);
-          rememberEpisodes(podcastId, list);
-          return list;
-        })
-    );
+    request = loadFirstEpisodeBatch(podcastId, 20).then(({ episodes }) => {
+      const list = episodes.filter((ep) => !!ep.audio_url);
+      resolvedEpisodes.set(podcastId, list);
+      rememberEpisodes(podcastId, list);
+      return list;
+    });
     episodesCache.set(podcastId, request);
   }
   return request;
@@ -101,7 +94,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
     onToggleFavorite?.(podcast.id);
   };
 
-  const hostLink = podcast.host?.slug ? `/hosts/${podcast.host.slug}` : null;
+  const hostLink = podcast.host?.slug ? `/hosts/${canonicalHostSlug(podcast.host.slug)}` : null;
   const hostName = podcast.host?.name_ar || podcast.host_name;
   const coverUrl = podcastCoverUrl(podcast, episodeCover);
 
@@ -156,7 +149,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
             role="link"
             tabIndex={0}
             onClick={openHost}
-            onKeyDown={(e) => { if (e.key === 'Enter') openHost(e); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHost(e); } }}
             className="flex w-full min-w-0 items-center gap-0.5 text-xs text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer"
           >
             <span className="truncate">{hostName}</span>
@@ -207,6 +200,8 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
         {onToggleFavorite && (
           <button
             onClick={handleFavorite}
+            aria-label={podcast.is_favorited ? `إزالة ${podcast.title} من المفضلة` : `إضافة ${podcast.title} إلى المفضلة`}
+            aria-pressed={podcast.is_favorited}
             className={`absolute top-2 left-2 w-9 h-9 rounded-full backdrop-blur-md flex items-center justify-center transition-all ${
               podcast.is_favorited
                 ? 'bg-error-500/90 text-white'
@@ -220,6 +215,9 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
       <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
         <Badge variant="primary" size="sm">{typeLabels[podcast.type] || podcast.type}</Badge>
         <Badge variant="neutral" size="sm">{podcastLevelLabel(podcast.audience_level)}</Badge>
+        {podcast.uses_host_feed && (
+          <Badge variant="accent" size="sm">مكتبة المقدم</Badge>
+        )}
       </div>
       <h3 className="font-bold text-neutral-900 dark:text-white truncate">{podcast.title}</h3>
       {hostLink ? (
@@ -227,7 +225,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
           role="link"
           tabIndex={0}
           onClick={openHost}
-          onKeyDown={(e) => { if (e.key === 'Enter') openHost(e); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHost(e); } }}
           className="flex w-full min-w-0 items-center gap-1 text-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer"
         >
           <span className="truncate">{hostName}</span>

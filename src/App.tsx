@@ -35,6 +35,9 @@ const FavoritesPage = lazy(() => import('@/pages/FavoritesPage'));
 const UpdatesPage = lazy(() => import('@/pages/UpdatesPage'));
 const PlayerPage = lazy(() => import('@/pages/PlayerPage'));
 const AdminPage = lazy(() => import('@/pages/AdminPage'));
+const FaqPage = lazy(() => import('@/pages/FaqPage'));
+const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'));
+const TermsPage = lazy(() => import('@/pages/TermsPage'));
 
 function OnboardingGuard({ children }: { children: ReactNode }) {
   const { profile, loading } = useAuth();
@@ -52,8 +55,12 @@ function OnboardingGuard({ children }: { children: ReactNode }) {
 
 function HomeRoute() {
   const { user, loading } = useAuth();
-  if (loading) return <AppLoading fullScreen label="جارٍ تجهيز سدى..." />;
-  if (!user) return <LandingPage />;
+  if (loading) return <AppLoading fullScreen label="جارٍ تجهيز صدى..." />;
+  if (!user) {
+    // The landing page is the public web surface on every screen size.
+    // The native APK remains an app: it still opens straight into sign-in.
+    return isNativeApp ? <Navigate to="/auth" replace /> : <LandingPage />;
+  }
   return (
     <ProtectedRoute>
       <OnboardingGuard>
@@ -98,6 +105,9 @@ function App() {
     <Routes>
       {/* Public routes */}
       <Route path="/auth" element={<AuthPage />} />
+      <Route path="/faq" element={<FaqPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
 
       {/* Protected routes */}
       <Route

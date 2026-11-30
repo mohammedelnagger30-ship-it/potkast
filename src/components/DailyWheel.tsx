@@ -233,7 +233,7 @@ export function DailyWheel() {
           <button
             onClick={spin}
             disabled={spinning || loading}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-sm transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-sm transition-all active:scale-95 disabled:bg-primary-800 disabled:text-white disabled:cursor-not-allowed disabled:shadow-none"
           >
             <Gift size={18} />
             {spinning ? 'جارية الدوران...' : 'أدر العجلة'}

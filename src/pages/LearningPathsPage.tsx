@@ -245,7 +245,7 @@ export default function LearningPathsPage() {
                   </div>
                   <h2 className="text-2xl font-extrabold sm:text-3xl">مسارات تعلّم</h2>
                   <p className="mt-2 max-w-2xl text-sm text-primary-50/95 sm:text-base">
-                    رحلات واضحة تجمع بين الاستماع، التطبيق، والتأمل — وكل خطوة بودكاست مرتبطة بحلقة حقيقية داخل سدى.
+                    رحلات واضحة تجمع بين الاستماع، التطبيق، والتأمل — وكل خطوة بودكاست مرتبطة بحلقة حقيقية داخل صدى.
                   </p>
                 </div>
               </div>
