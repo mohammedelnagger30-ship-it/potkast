@@ -10,7 +10,7 @@ import { localDateKey, localDateKeyFromIso, previousLocalDateKey } from '@/lib/a
 import { AlertCircle, CheckCircle2, Clock, Flame, Plus, RefreshCw, ShieldCheck, Target, X, Zap } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import {
-  requestMissionApproval,
+  acceptMission,
   startMission,
   submitMissionProof,
   type MissionProofResult,
@@ -252,14 +252,14 @@ export default function MissionsPage() {
     }
   }, [user, userMissions]);
 
-  // Weekly/challenge missions are not self-assigned: an admin must approve.
+  // Accepting a weekly/challenge mission starts it; admins review proof later.
   const handleAcceptMission = async (missionId: string) => {
     setSaving(true);
     setActionError(null);
     setActionNotice(null);
     try {
-      const result = await requestMissionApproval(missionId);
-      setActionNotice(result.message || 'تم إرسال طلب القبول للأدمن.');
+      const result = await acceptMission(missionId);
+      setActionNotice(result.message || 'تم قبول المهمة وبدأت الآن.');
       setAvailableMissions((prev) => prev.filter((m) => m.id !== missionId));
       await loadUserMissions();
     } catch (err) {
@@ -504,7 +504,7 @@ function AvailableMissionCard({ mission, onAccept }: { mission: Mission; onAccep
       </div>
       <Button size="sm" variant="outline" onClick={onAccept}>
         <Plus size={16} />
-        طلب قبول
+        قبول وبدء المهمة
       </Button>
     </div>
   );

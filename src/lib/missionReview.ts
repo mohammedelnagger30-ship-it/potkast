@@ -16,7 +16,7 @@ export interface MissionProofResult {
   verification: MissionVerification;
 }
 
-export interface MissionRequestResult {
+export interface MissionAcceptanceResult {
   success: boolean;
   id: string;
   requestStatus: string;
@@ -53,8 +53,8 @@ async function callMissionRpc<T>(name: string, args: Record<string, unknown>): P
   return data as T;
 }
 
-export function requestMissionApproval(missionId: string) {
-  return callMissionRpc<MissionRequestResult>('request_mission_approval', {
+export function acceptMission(missionId: string) {
+  return callMissionRpc<MissionAcceptanceResult>('request_mission_approval', {
     p_mission_id: missionId,
   });
 }

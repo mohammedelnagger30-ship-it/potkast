@@ -35,6 +35,7 @@ export function MissionCard({ userMission, onComplete, onStart, saving }: Missio
   const isInProgress = status === 'in_progress';
   const isExpired = status === 'expired';
   const isAccepted = requestStatus === 'auto' || requestStatus === 'approved';
+  const canStart = isAccepted || requestStatus === 'pending';
   const awaitingReview = reviewStatus === 'pending';
   const canSubmit = isInProgress && isAccepted && !awaitingReview;
 
@@ -43,6 +44,10 @@ export function MissionCard({ userMission, onComplete, onStart, saving }: Missio
     setNotes(userMission.notes || '');
     setProofUrl(userMission.proof_url || '');
   }, [userMission.notes, userMission.proof_url]);
+
+  useEffect(() => {
+    if (isInProgress && isAccepted && !awaitingReview) setShowProof(true);
+  }, [isInProgress, isAccepted, awaitingReview]);
 
   if (!mission) return null;
 
@@ -76,7 +81,7 @@ export function MissionCard({ userMission, onComplete, onStart, saving }: Missio
           <button
             onClick={() => {
               if (isCompleted || isExpired || saving) return;
-              if (!isInProgress && isAccepted) onStart(userMission.id);
+              if (!isInProgress && canStart) onStart(userMission.id);
               if (isInProgress) setShowProof(true);
             }}
             disabled={isCompleted || isExpired || saving}
@@ -87,11 +92,11 @@ export function MissionCard({ userMission, onComplete, onStart, saving }: Missio
                 ? 'bg-neutral-200 dark:bg-neutral-700 text-neutral-500'
                 : isInProgress
                 ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                : !isAccepted
+                : !canStart
                 ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-400'
                 : 'bg-primary-600 text-white shadow-md shadow-primary-600/20 ring-4 ring-primary-100 hover:bg-primary-700 dark:ring-primary-900/30'
             }`}
-            aria-label={isCompleted ? 'مكتملة' : isInProgress ? 'إرسال الإثبات' : isAccepted ? 'ابدأ المهمة' : 'بانتظار الموافقة'}
+            aria-label={isCompleted ? 'مكتملة' : isInProgress ? 'إرسال الإثبات' : canStart ? 'ابدأ المهمة' : 'بانتظار الموافقة'}
           >
             {isCompleted || isInProgress ? <Check size={20} strokeWidth={3} /> : <Target size={20} strokeWidth={2.5} />}
           </button>
@@ -139,7 +144,11 @@ export function MissionCard({ userMission, onComplete, onStart, saving }: Missio
                 </Badge>
               )}
               {isExpired && <Badge variant="neutral" size="sm">منتهية</Badge>}
-              {requestStatus === 'pending' && <Badge variant="warning" size="sm">بانتظار موافقة الأدمن</Badge>}
+              {requestStatus === 'pending' && (
+                <Badge variant="warning" size="sm">
+                  {isInProgress ? 'فعّل إرسال الإثبات' : 'جاهزة للبدء'}
+                </Badge>
+              )}
               {requestStatus === 'rejected' && <Badge variant="error" size="sm">طلب القبول مرفوض</Badge>}
               {awaitingReview && <Badge variant="warning" size="sm">الإثبات تحت المراجعة</Badge>}
               {reviewStatus === 'rejected' && <Badge variant="error" size="sm">أعد إرسال الإثبات</Badge>}
@@ -223,16 +232,22 @@ export function MissionCard({ userMission, onComplete, onStart, saving }: Missio
             )}
 
             {/* Actions */}
-            {!isCompleted && !isExpired && !isAccepted && (
+            {!isCompleted && !isExpired && !canStart && (
               <Button size="sm" variant="outline" className="mt-3" disabled>
                 <ShieldCheck size={16} />
-                بانتظار موافقة الأدمن
+                {requestStatus === 'rejected' ? 'تم رفض طلب القبول' : 'بانتظار الموافقة'}
               </Button>
             )}
-            {!isCompleted && !isExpired && isAccepted && !isInProgress && (
+            {!isCompleted && !isExpired && canStart && !isInProgress && (
               <Button size="sm" variant="outline" className="mt-3" onClick={() => onStart(userMission.id)} disabled={saving}>
                 <Target size={16} />
-                ابدأ المهمة
+                {requestStatus === 'pending' ? 'ابدأ المهمة واكتب الإثبات' : 'ابدأ المهمة'}
+              </Button>
+            )}
+            {!isCompleted && !isExpired && isInProgress && requestStatus === 'pending' && (
+              <Button size="sm" variant="outline" className="mt-3" onClick={() => onStart(userMission.id)} disabled={saving}>
+                <Target size={16} />
+                فعّل إرسال الإثبات
               </Button>
             )}
             {canSubmit && (
