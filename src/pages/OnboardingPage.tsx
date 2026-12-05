@@ -12,6 +12,13 @@ import {
   Brain,
   Crown,
   Cpu,
+  Trophy,
+  Baby,
+  Laugh,
+  Landmark,
+  Lightbulb,
+  Newspaper,
+  Plane,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -40,6 +47,13 @@ const interestOptions: InterestOption[] = [
   { id: 'mental', label: 'الصحة النفسية', icon: Brain },
   { id: 'leadership', label: 'القيادة', icon: Crown },
   { id: 'technology', label: 'التقنية', icon: Cpu },
+  { id: 'sports', label: 'الرياضة', icon: Trophy },
+  { id: 'kids', label: 'الأطفال والقصص', icon: Baby },
+  { id: 'comedy', label: 'الكوميديا', icon: Laugh },
+  { id: 'history', label: 'التاريخ', icon: Landmark },
+  { id: 'philosophy', label: 'الفلسفة والفكر', icon: Lightbulb },
+  { id: 'news', label: 'الأخبار والسياسة', icon: Newspaper },
+  { id: 'travel', label: 'السفر', icon: Plane },
 ];
 
 const goalOptions = [

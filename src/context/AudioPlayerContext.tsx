@@ -7,6 +7,7 @@ import { loadFallbackEpisodes } from '@/lib/podcastFeed';
 import { optimizedImageUrl } from '@/lib/imageUrls';
 import { localUrlFor, OFFLINE_AUDIO_PREFIX } from '@/lib/downloads';
 import { isQuranRecitationId } from '@/lib/ahmedArabiQuran';
+import { announceAudioStarted, VIDEO_STARTED_EVENT } from '@/lib/mediaEvents';
 import {
   isMediaNotificationSupported,
   listenMediaNotificationActions,
@@ -65,6 +66,8 @@ const MAX_LISTEN_CREDIT_PER_CALL = 15;
 const newEventKey = () =>
   (globalThis.crypto?.randomUUID?.() || `listen-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 const PROGRESS_CACHE_KEY = 'nammy:progress-cache';
+const PLAYER_STATE_KEY = 'sada:audio-player:v1';
+const MAX_SAVED_QUEUE_ITEMS = 100;
 // An episode counts as listened once 90% of it has been reached. The counter
 // must not wait for the native `ended` event (some streams never fire it).
 const COMPLETION_RATIO = 0.9;
@@ -136,6 +139,170 @@ function resolveAudioUrl(url?: string | null, episodeId?: string): string {
     .replace(/&#38;/gi, '&')
     .replace(/&#x26;/gi, '&');
   return (episodeId && localUrlFor(episodeId)) || remote;
+}
+
+interface PersistedPlayerState {
+  currentEpisode: Episode;
+  currentPodcast: Podcast | null;
+  queue: Episode[];
+  queueIndex: number;
+  currentTime: number;
+  volume: number;
+  playbackRate: number;
+  repeatMode: RepeatMode;
+}
+
+function objectRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function parseEpisode(value: unknown): Episode | null {
+  const episode = objectRecord(value);
+  if (
+    !episode
+    || typeof episode.id !== 'string'
+    || typeof episode.podcast_id !== 'string'
+    || typeof episode.title !== 'string'
+    || typeof episode.audio_url !== 'string'
+    || !episode.audio_url
+    || typeof episode.description !== 'string'
+    || typeof episode.published_at !== 'string'
+    || typeof episode.duration_seconds !== 'number'
+    || !Number.isFinite(episode.duration_seconds)
+    || typeof episode.plays_count !== 'number'
+    || !Number.isFinite(episode.plays_count)
+  ) return null;
+
+  const parsed: Episode = {
+    id: episode.id,
+    podcast_id: episode.podcast_id,
+    title: episode.title,
+    description: episode.description,
+    audio_url: episode.audio_url,
+    duration_seconds: Math.max(0, episode.duration_seconds),
+    plays_count: Math.max(0, episode.plays_count),
+    published_at: episode.published_at,
+  };
+  if (typeof episode.image_url === 'string') parsed.image_url = episode.image_url;
+  if (typeof episode.source_podcast_id === 'string') parsed.source_podcast_id = episode.source_podcast_id;
+  if (typeof episode.source_podcast_title === 'string') parsed.source_podcast_title = episode.source_podcast_title;
+  if (typeof episode.source_podcast_cover === 'string') parsed.source_podcast_cover = episode.source_podcast_cover;
+  return parsed;
+}
+
+function parsePodcast(value: unknown): Podcast | null {
+  const podcast = objectRecord(value);
+  const podcastTypes: Podcast['type'][] = [
+    'religious', 'scientific', 'cultural', 'motivational', 'professional',
+    'comedy', 'leadership', 'communication', 'improv', 'technology',
+    'health', 'relationships', 'psychology', 'history', 'sports',
+    'philosophy', 'kids',
+  ];
+  const audienceLevels: Podcast['audience_level'][] = ['beginner', 'intermediate', 'expert'];
+  if (
+    !podcast
+    || typeof podcast.id !== 'string'
+    || typeof podcast.title !== 'string'
+    || typeof podcast.description !== 'string'
+    || typeof podcast.host_name !== 'string'
+    || typeof podcast.host_bio !== 'string'
+    || !(typeof podcast.host_id === 'string' || podcast.host_id === null)
+    || typeof podcast.plays_count !== 'number'
+    || !Number.isFinite(podcast.plays_count)
+    || typeof podcast.rating_avg !== 'number'
+    || !Number.isFinite(podcast.rating_avg)
+    || typeof podcast.category_id !== 'string'
+    || typeof podcast.type !== 'string'
+    || !podcastTypes.includes(podcast.type as Podcast['type'])
+    || typeof podcast.cover_url !== 'string'
+    || typeof podcast.audience_level !== 'string'
+    || !audienceLevels.includes(podcast.audience_level as Podcast['audience_level'])
+    || typeof podcast.created_at !== 'string'
+  ) return null;
+
+  return {
+    id: podcast.id,
+    title: podcast.title,
+    description: podcast.description,
+    host_name: podcast.host_name,
+    host_bio: podcast.host_bio,
+    host_id: podcast.host_id,
+    plays_count: podcast.plays_count,
+    rating_avg: podcast.rating_avg,
+    category_id: podcast.category_id,
+    type: podcast.type as Podcast['type'],
+    cover_url: podcast.cover_url,
+    audience_level: podcast.audience_level as Podcast['audience_level'],
+    created_at: podcast.created_at,
+  };
+}
+
+function episodeForStorage(episode: Episode): Episode {
+  const stored = { ...episode };
+  delete stored.podcast;
+  return stored;
+}
+
+function clearPersistedPlayerState(): void {
+  try {
+    localStorage.removeItem(PLAYER_STATE_KEY);
+  } catch (error) {
+    console.error('Unable to clear saved audio player state', error);
+  }
+}
+
+function readPersistedPlayerState(): PersistedPlayerState | null {
+  try {
+    const raw = localStorage.getItem(PLAYER_STATE_KEY);
+    if (!raw) return null;
+    const state = objectRecord(JSON.parse(raw) as unknown);
+    const currentEpisode = parseEpisode(state?.currentEpisode);
+    if (!state || !currentEpisode) {
+      clearPersistedPlayerState();
+      return null;
+    }
+
+    const currentPodcast = parsePodcast(state.currentPodcast);
+    const episode = currentPodcast ? { ...currentEpisode, podcast: currentPodcast } : currentEpisode;
+    const queue = Array.isArray(state.queue)
+      ? state.queue.slice(0, MAX_SAVED_QUEUE_ITEMS)
+        .map(parseEpisode)
+        .filter((item): item is Episode => item !== null)
+        .map((item) => currentPodcast ? { ...item, podcast: currentPodcast } : item)
+      : [];
+    const storedIndex = typeof state.queueIndex === 'number' && Number.isInteger(state.queueIndex)
+      ? state.queueIndex
+      : -1;
+    const matchingIndex = queue.findIndex((item) => item.id === episode.id);
+    const queueIndex = storedIndex >= 0 && queue[storedIndex]?.id === episode.id
+      ? storedIndex
+      : matchingIndex;
+    const restoredQueue = queueIndex >= 0 ? queue : [episode];
+    const boundedNumber = (value: unknown, fallback: number, min: number, max: number) =>
+      typeof value === 'number' && Number.isFinite(value)
+        ? Math.min(max, Math.max(min, value))
+        : fallback;
+    const repeatMode = state.repeatMode === 'one' || state.repeatMode === 'all'
+      ? state.repeatMode
+      : 'none';
+
+    return {
+      currentEpisode: episode,
+      currentPodcast,
+      queue: restoredQueue,
+      queueIndex: queueIndex >= 0 ? queueIndex : 0,
+      currentTime: boundedNumber(state.currentTime, 0, 0, episode.duration_seconds || Number.MAX_SAFE_INTEGER),
+      volume: boundedNumber(state.volume, 1, 0, 1),
+      playbackRate: boundedNumber(state.playbackRate, 1, 0.5, 2),
+      repeatMode,
+    };
+  } catch (error) {
+    console.error('Unable to restore saved audio player state', error);
+    clearPersistedPlayerState();
+    return null;
+  }
 }
 
 function notificationArtist(episode: Episode | null, podcast: Podcast | null): string {
@@ -211,6 +378,7 @@ function resumeAfterAudible(
 
 export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const [restoredPlayerState] = useState(readPersistedPlayerState);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastSaveRef = useRef(0);
   // Credit real playback time, not position differences. Seeking or reloading
@@ -246,30 +414,94 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   // A finished source can emit `ended` more than once. The source token makes
   // auto-advance fire exactly once per episode, including the near-end fallback.
   const endHandledTokenRef = useRef<number>(-1);
-  const progressRef = useRef(0);
+  const progressRef = useRef(restoredPlayerState?.currentTime ?? 0);
   const lastTimeRenderRef = useRef(0);
   // Incremented whenever the source changes so a slow history lookup can't
   // seek a later episode or override a newer user action.
   const playTokenRef = useRef(0);
-  const currentEpisodeRef = useRef<Episode | null>(null);
-  const currentPodcastRef = useRef<Podcast | null>(null);
+  const currentEpisodeRef = useRef<Episode | null>(restoredPlayerState?.currentEpisode ?? null);
+  const currentPodcastRef = useRef<Podcast | null>(restoredPlayerState?.currentPodcast ?? null);
   const playNextRef = useRef<() => void>(() => undefined);
   const playPrevRef = useRef<() => void>(() => undefined);
   const stopRef = useRef<() => void>(() => undefined);
   const lastNotificationSyncRef = useRef(0);
-  const playbackRateRef = useRef(1);
+  const playbackRateRef = useRef(restoredPlayerState?.playbackRate ?? 1);
 
-  const [currentEpisode, setCurrentEpisode] = useState<Episode | null>(null);
-  const [currentPodcast, setCurrentPodcast] = useState<Podcast | null>(null);
-  const [queue, setQueue] = useState<Episode[]>([]);
-  const [queueIndex, setQueueIndex] = useState(0);
+  const [currentEpisode, setCurrentEpisode] = useState<Episode | null>(restoredPlayerState?.currentEpisode ?? null);
+  const [currentPodcast, setCurrentPodcast] = useState<Podcast | null>(restoredPlayerState?.currentPodcast ?? null);
+  const [queue, setQueue] = useState<Episode[]>(restoredPlayerState?.queue ?? []);
+  const [queueIndex, setQueueIndex] = useState(restoredPlayerState?.queueIndex ?? 0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [volume, setVolumeState] = useState(1);
-  const [playbackRate, setPlaybackRateState] = useState(1);
-  const [repeatMode, setRepeatMode] = useState<RepeatMode>('none');
+  const [currentTime, setCurrentTime] = useState(restoredPlayerState?.currentTime ?? 0);
+  const [duration, setDuration] = useState(restoredPlayerState?.currentEpisode.duration_seconds ?? 0);
+  const [volume, setVolumeState] = useState(restoredPlayerState?.volume ?? 1);
+  const [playbackRate, setPlaybackRateState] = useState(restoredPlayerState?.playbackRate ?? 1);
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>(restoredPlayerState?.repeatMode ?? 'none');
+  const currentTimeRef = useRef(currentTime);
+  currentTimeRef.current = currentTime;
+
+  const persistPlayerState = useCallback((position = currentTimeRef.current) => {
+    if (!currentEpisode) {
+      clearPersistedPlayerState();
+      return;
+    }
+
+    const activePodcast = currentPodcast || currentEpisode.podcast || null;
+    let savedQueue = queue;
+    let savedQueueIndex = savedQueue.findIndex((episode) => episode.id === currentEpisode.id);
+    if (savedQueueIndex < 0) {
+      savedQueue = [currentEpisode];
+      savedQueueIndex = 0;
+    } else if (savedQueue.length > MAX_SAVED_QUEUE_ITEMS) {
+      const start = Math.max(
+        0,
+        Math.min(savedQueueIndex - Math.floor(MAX_SAVED_QUEUE_ITEMS / 2), savedQueue.length - MAX_SAVED_QUEUE_ITEMS),
+      );
+      savedQueue = savedQueue.slice(start, start + MAX_SAVED_QUEUE_ITEMS);
+      savedQueueIndex -= start;
+    }
+
+    const snapshot: PersistedPlayerState = {
+      currentEpisode: episodeForStorage(currentEpisode),
+      currentPodcast: activePodcast,
+      queue: savedQueue.map(episodeForStorage),
+      queueIndex: savedQueueIndex,
+      currentTime: Number.isFinite(position)
+        ? Math.min(Math.max(0, position), currentEpisode.duration_seconds || Number.MAX_SAFE_INTEGER)
+        : 0,
+      volume,
+      playbackRate,
+      repeatMode,
+    };
+    try {
+      localStorage.setItem(PLAYER_STATE_KEY, JSON.stringify(snapshot));
+    } catch (error) {
+      console.error('Unable to save audio player state', error);
+    }
+  }, [currentEpisode, currentPodcast, queue, volume, playbackRate, repeatMode]);
+  const persistPlayerStateRef = useRef(persistPlayerState);
+  persistPlayerStateRef.current = persistPlayerState;
+
+  useEffect(() => {
+    if (!currentEpisode) {
+      clearPersistedPlayerState();
+      return;
+    }
+    persistPlayerStateRef.current();
+  }, [currentEpisode, currentPodcast, queue, queueIndex, volume, playbackRate, repeatMode, persistPlayerState]);
+
+  useEffect(() => {
+    if (!currentEpisode) return undefined;
+    const interval = window.setInterval(() => {
+      const audio = audioRef.current;
+      const position = audio && Number.isFinite(audio.currentTime)
+        ? Math.max(audio.currentTime, progressRef.current)
+        : progressRef.current;
+      persistPlayerStateRef.current(position);
+    }, 2500);
+    return () => window.clearInterval(interval);
+  }, [currentEpisode?.id]);
 
   /**
    * Resume the current episode from the app UI or the Android notification.
@@ -462,6 +694,8 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       lastTimeUpdateRef.current = { at: performance.now(), position: audio.currentTime };
       setIsPlaying(true);
       pushNotification(true);
+      // A verified YouTube video must never overlap with a podcast episode.
+      announceAudioStarted();
     };
     const onPlaying = () => {
       lastTimeUpdateRef.current = { at: performance.now(), position: audio.currentTime };
@@ -523,6 +757,16 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('error', onError);
       audio.pause();
     };
+  }, []);
+
+  // The video player announces when it starts; pause the podcast audio so two
+  // sources are never audible at the same time. Resume state is preserved.
+  useEffect(() => {
+    const pauseForVideo = () => {
+      audioRef.current?.pause();
+    };
+    window.addEventListener(VIDEO_STARTED_EVENT, pauseForVideo);
+    return () => window.removeEventListener(VIDEO_STARTED_EVENT, pauseForVideo);
   }, []);
 
   useEffect(() => { currentEpisodeRef.current = currentEpisode; }, [currentEpisode]);
@@ -673,6 +917,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       const local = isLocalAudioUrl(resolveAudioUrl(ep.audio_url, ep.id));
       // Auto-advance starts the next lesson from the beginning.
       const resumeAt = local ? cachedResumeFor(ep.id) : 0;
+      progressRef.current = resumeAt;
+      setCurrentTime(resumeAt);
+      setDuration(ep.duration_seconds || 0);
       const source = sourceFor(ep.id, ep.audio_url, resumeAt);
       audio.src = source.url;
       audio.playbackRate = playbackRateRef.current;
@@ -821,10 +1068,11 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
         void saveProgress(currentEpisode.id, progressRef.current, false, true);
       }
 
+      const activePodcast = podcast || episode.podcast || null;
       currentEpisodeRef.current = episode;
-      if (podcast) currentPodcastRef.current = podcast;
+      currentPodcastRef.current = activePodcast;
       setCurrentEpisode(episode);
-      if (podcast) setCurrentPodcast(podcast);
+      setCurrentPodcast(activePodcast);
 
       if (newQueue && newQueue.length > 0) {
         setQueue(newQueue);
@@ -841,6 +1089,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       // the caller explicitly asks to continue — an implicit remote seek adds
       // a second range request and a visible stall right after the first frame.
       const resumeAt = local ? cachedResumeFor(episode.id) : Math.max(0, resumeSeconds);
+      progressRef.current = resumeAt;
+      setCurrentTime(resumeAt);
+      setDuration(episode.duration_seconds || 0);
       // Position is resume state only. Credited seconds come from measured
       // playback, so resuming at 10:00 never adds those 10 minutes again.
       pendingListenRef.current.set(episode.id, 0);
@@ -889,6 +1140,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     // timeupdate cannot treat the jump as 10 minutes of playback.
     lastTimeUpdateRef.current = null;
     audioRef.current.currentTime = time;
+    progressRef.current = time;
     setCurrentTime(time);
   }, []);
 
@@ -896,6 +1148,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     if (!audioRef.current) return;
     lastTimeUpdateRef.current = null;
     audioRef.current.currentTime = Math.max(0, Math.min(audioRef.current.duration, audioRef.current.currentTime + seconds));
+    progressRef.current = audioRef.current.currentTime;
     setCurrentTime(audioRef.current.currentTime);
   }, []);
 
@@ -931,6 +1184,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     }
     currentEpisodeRef.current = null;
     currentPodcastRef.current = null;
+    progressRef.current = 0;
+    lastTimeUpdateRef.current = null;
+    clearPersistedPlayerState();
     stopMediaNotification();
     setCurrentEpisode(null);
     setCurrentPodcast(null);
@@ -995,7 +1251,11 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       measurePlaybackDeltaRef.current();
       const episode = currentEpisodeRef.current;
       const audio = audioRef.current;
-      if (episode && audio) flush(episode.id, audio.currentTime || progressRef.current);
+      if (episode && audio) {
+        const position = Math.max(audio.currentTime, progressRef.current);
+        flush(episode.id, position);
+        persistPlayerStateRef.current(position);
+      }
     };
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {

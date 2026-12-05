@@ -91,10 +91,12 @@ export default function HomePage() {
     ]);
 
     // A failed read must never be painted or cached as a real zero. On a cold
-    // start the account can still be settling, so retry quietly instead of
-    // flashing an error page at the user.
-    if (completedRes.error || todayRes.error) {
-      setLoadError(completedRes.error?.message || todayRes.error?.message || 'تعذّر تحميل البيانات');
+    // start the account can still be settling, so retry briefly before
+    // replacing the loading indicator with a recoverable error.
+    const error = completedRes.error ?? todayRes.error;
+    if (error) {
+      console.error('Loading home data failed:', error);
+      setLoadError(error.message || 'تعذّر تحميل البيانات');
       setTipLoading(false);
       return;
     }
@@ -163,9 +165,7 @@ export default function HomePage() {
     return () => window.clearTimeout(timer);
   }, [loadHomeData, cached]);
 
-  // A cold read that fails while the account is still settling is retried
-  // silently. Only persistent failures leave a quiet retry action in the
-  // loading card — never a full-page error screen.
+  // Retry a cold read briefly before showing a recoverable error in the card.
   useEffect(() => {
     if (!loadError || hasLoadedRef.current || retryCount >= 3) return;
     const timer = window.setTimeout(() => {
@@ -183,21 +183,33 @@ export default function HomePage() {
   const nextMission = todayMissions.find((m) => m.status !== 'completed');
 
   if (!dataReady) {
+    const hasPersistentError = Boolean(loadError && retryCount >= 3);
     return (
       <Layout title="الرئيسية">
         <Card className="py-14 text-center">
-          <Loader2 className="mx-auto mb-3 animate-spin text-primary-600" size={32} />
-          <h2 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">جارٍ تجهيز رحلتك...</h2>
+          {hasPersistentError ? (
+            <AlertCircle className="mx-auto mb-3 text-amber-600" size={32} />
+          ) : (
+            <Loader2 className="mx-auto mb-3 animate-spin text-primary-600" size={32} />
+          )}
+          <h2 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">
+            {hasPersistentError ? 'تعذّر تحميل رحلتك' : 'جارٍ تجهيز رحلتك...'}
+          </h2>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            بنقرأ بياناتك من حسابك الآن.
+            {hasPersistentError
+              ? 'في مشكلة في تحميل بيانات حسابك. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.'
+              : 'بنقرأ بياناتك من حسابك الآن.'}
           </p>
-          {retryCount >= 3 && (
+          {hasPersistentError && (
             <button
               type="button"
-              onClick={() => { void loadHomeData(); }}
+              onClick={() => {
+                setRetryCount(0);
+                void loadHomeData();
+              }}
               className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white font-bold text-sm"
             >
-              <RefreshCw size={15} /> متابعة المحاولة
+              <RefreshCw size={15} /> إعادة المحاولة
             </button>
           )}
         </Card>

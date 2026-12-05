@@ -1,4 +1,5 @@
 import type { Episode, Host, Podcast } from '@/types/podcast';
+import { baselSurahArtUrl } from './quranArtwork';
 
 /**
  * م. باسل محمد مؤنس (رحمه الله) — presenter catalogue assembled only from
@@ -34,7 +35,7 @@ export const BASEL_MOUNES_PHOTO = '/images/basel-mounes-portrait.jpg';
 // The presenter's own verified photograph is used for his profile banner and
 // lesson artwork. Archive item thumbnails stay only for the recitation section.
 const LESSON_COVER = BASEL_MOUNES_PHOTO;
-const QURAN_COVER = 'https://archive.org/services/img/basil-mounes';
+const QURAN_COVER = '/images/basel-mounes-portrait.jpg';
 
 export const BASEL_MOUNES_HOST: Host = {
   id: BASEL_MOUNES_HOST_ID,
@@ -220,6 +221,7 @@ export interface BaselQuranRecitation {
   audioUrl: string;
   sourceUrl: string;
   fileName: string;
+  imageUrl: string;
 }
 
 type SurahRow = [number, string, string, string];
@@ -318,6 +320,7 @@ export const BASEL_MOUNES_QURAN_RECITATIONS: BaselQuranRecitation[] = QURAN_SURA
     audioUrl: archiveUrl(item, fileName),
     sourceUrl: `https://archive.org/details/${item}`,
     fileName,
+    imageUrl: baselSurahArtUrl(surahNumber),
   })
 );
 
@@ -346,6 +349,6 @@ export const BASEL_MOUNES_QURAN_EPISODES: Episode[] = BASEL_MOUNES_QURAN_RECITAT
   duration_seconds: 0,
   plays_count: 0,
   published_at: '2026-11-25T00:00:00.000Z',
-  image_url: QURAN_COVER,
+  image_url: recitation.imageUrl,
   podcast: BASEL_MOUNES_QURAN_PODCAST,
 }));

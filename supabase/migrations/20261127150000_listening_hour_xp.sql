@@ -1,7 +1,7 @@
 -- Reward 50 XP for every cumulative 60 minutes of real listening in the app.
 --
 -- Requires the canonical listening ledger from
---   20261127140000_fix_listening_accounting.sql
+--   20261127140100_fix_listening_accounting.sql
 -- and the atomic XP function from
 --   20261126140000_fix_xp_levels.sql
 --

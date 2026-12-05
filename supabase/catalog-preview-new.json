@@ -1,34 +1,23 @@
 [
   {
-    "name_ar": "كلام سايبر | سجى الجلعود ونوره المبيريك",
-    "slug": "kalam-cyber",
+    "name_ar": "برادايم شفت",
+    "slug": "paradigm-shift-hamad",
     "shows": [
       {
-        "title": "كلام سايبر",
-        "type": "technology",
+        "title": "برادايم شفت",
+        "type": "motivational",
+        "episodes": 55
+      }
+    ]
+  },
+  {
+    "name_ar": "خلك انت",
+    "slug": "khallak-enta",
+    "shows": [
+      {
+        "title": "خلك انت:رسالتي لكل شخص يحس انه مو كفاية",
+        "type": "psychology",
         "episodes": 18
-      }
-    ]
-  },
-  {
-    "name_ar": "سكيوريتي بالعربي | أسامة كمال",
-    "slug": "security-in-arabic",
-    "shows": [
-      {
-        "title": "سكيوريتي بالعربي",
-        "type": "technology",
-        "episodes": 31
-      }
-    ]
-  },
-  {
-    "name_ar": "بودكاست صخر",
-    "slug": "sakhr-podcast",
-    "shows": [
-      {
-        "title": "بودكاست صخر",
-        "type": "technology",
-        "episodes": 5
       }
     ]
   }

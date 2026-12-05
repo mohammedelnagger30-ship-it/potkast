@@ -12,6 +12,8 @@ import type { Podcast } from '@/types/podcast';
 const COVER_OVERRIDES: Record<string, string> = {
   // Dirham | درهم — official programme cover for Ahmed bin Moussa.
   '95dc4ac8-8d09-463a-821a-5d1e9c060f4c': 'https://files.cohostpodcasting.com/quill-file-prod/cc50e981-a2fc-4193-ba07-1ffa9b51df9c/shows/cc54c6b4-e66a-4d83-92fb-68630a8ea7c6/cover-art/original_469838b7b6597410ff03fb18d99251a2.jpg',
+  // Ahmad bin Moussa (shown in the UI as "أحمد بن موسى | مال وفكر") — use real programme art until a dedicated cover is found.
+  '6c1dd4d4-fcbc-4cfa-8b34-e9d670e16ecc': 'https://files.cohostpodcasting.com/quill-file-prod/cc50e981-a2fc-4193-ba07-1ffa9b51df9c/shows/cc54c6b4-e66a-4d83-92fb-68630a8ea7c6/cover-art/original_469838b7b6597410ff03fb18d99251a2.jpg',
   // Highest-resolution artwork available for each playlist/episode. The client
   // proxy crops these to the same square shape as every other podcast cover.
   // د. أحمد عبد المنعم — playlists linked from the imported RSS feeds.
@@ -31,9 +33,11 @@ const COVER_OVERRIDES: Record<string, string> = {
   '5be81f1d-dced-4872-95c6-b5fe349cdfbd': 'https://i.ytimg.com/vi/namSSqEcrGQ/maxresdefault.jpg', // في الحضارة
 };
 
+import { hostPhotoUrl } from '@/lib/hostPhotos';
+
 /**
  * Cover of the first episode when available, then verified series artwork,
- * then the feed's own cover. Never generates placeholder text.
+ * then the feed's own cover. Never returns generated/placeholder SVGs.
  */
 export function podcastCoverUrl(
   podcast: Pick<Podcast, 'id' | 'title' | 'cover_url'> & { host?: Podcast['host'] },
@@ -50,15 +54,17 @@ export function podcastCoverUrl(
   if (override) return override;
 
   // Old seed rows still carrying a generated placeholder image are treated as
-  // artwork-less; the presenter's real portrait is a truthful fallback.
+  // artwork-less; callers should fall back to host photo/placeholder UI.
   if (
     !cover ||
     /picsum\.photos/i.test(cover) ||
     /images\.unsplash\.com/i.test(cover) ||
     /placeholder/i.test(cover) ||
-    /dummyimage/i.test(cover)
+    /dummyimage/i.test(cover) ||
+    /\/podcast-artwork\/.*\.svg$/i.test(cover)
   ) {
-    return `/podcast-artwork/${encodeURIComponent(podcast.id)}.svg`;
+    const hostPhoto = hostPhotoUrl(podcast.host);
+    return hostPhoto || '';
   }
 
   return cover;

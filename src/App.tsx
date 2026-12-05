@@ -7,6 +7,7 @@ import { isNativeApp } from '@/lib/platform';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { AdminRoute } from '@/components/AdminRoute';
 import { AppLoading } from '@/components/AppLoading';
+import { VideoPlayer } from '@/components/VideoPlayer';
 import HomePage from '@/pages/HomePage';
 import LandingPage from '@/pages/LandingPage';
 import AuthPage from '@/pages/AuthPage';
@@ -328,6 +329,7 @@ function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
+    <VideoPlayer />
     </>
   );
 }

@@ -55,7 +55,7 @@ select
 from public.tips;
 
 -- Match the evidence-based cleanup already used in
--- 20261129000000_catalog_integrity_and_real_numbers.sql: normalise HTML
+-- 20261129000100_catalog_integrity_and_real_numbers.sql: normalise HTML
 -- entities and compare a case-insensitive title, never a title alone.
 create temp table episode_remap as
 select

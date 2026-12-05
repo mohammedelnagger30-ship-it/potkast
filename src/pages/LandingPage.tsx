@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Headphones, ListChecks, TrendingUp } from 'lucide-react';
 import { PublicHeader } from '@/components/marketing/PublicHeader';
 import { PublicFooter } from '@/components/marketing/PublicFooter';
 import { HeroDemo } from '@/components/marketing/HeroDemo';
@@ -16,7 +16,6 @@ import { ClosingCta } from '@/components/marketing/ClosingCta';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { useHashScroll } from '@/hooks/useHashScroll';
 import { useJsonLd } from '@/hooks/useJsonLd';
-import { Percent } from '@/components/ui';
 import { FAQ_ITEMS } from '@/lib/faqContent';
 import { trackEvent } from '@/lib/analytics';
 
@@ -61,40 +60,50 @@ export default function LandingPage() {
           <div className="pointer-events-none absolute -start-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary-500/15 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-52 -end-40 h-[520px] w-[520px] rounded-full bg-accent-500/10 blur-3xl" />
           <div className="relative mx-auto grid max-w-[1280px] items-center gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
-            <div>
-              <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary-200 bg-primary-50 px-3 py-1.5 text-sm font-bold text-primary-700 dark:border-primary-800 dark:bg-primary-900/20 dark:text-primary-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-primary-600" aria-hidden="true" />
-                منصة عربية للتطوير الذاتي
+            <div className="max-w-2xl">
+              <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary-200 bg-white/80 px-3.5 py-1.5 text-sm font-bold text-primary-700 shadow-sm dark:border-primary-800 dark:bg-neutral-900/80 dark:text-primary-300">
+                <Headphones size={15} aria-hidden="true" />
+                من البودكاست إلى التطبيق
               </p>
-              <h1 className="text-balance font-display text-4xl font-extrabold leading-[1.18] tracking-tight text-neutral-900 dark:text-white sm:text-5xl lg:text-[56px]">
-                استماع حقيقي،
-                <span className="mt-1 block bg-gradient-to-l from-primary-700 via-primary-600 to-accent-700 bg-clip-text text-transparent dark:from-primary-200 dark:via-primary-300 dark:to-accent-200">
-                  وتقدّم يُقاس.
+              <h1 className="text-balance font-display text-4xl font-extrabold leading-[1.35] tracking-tight text-neutral-900 dark:text-white sm:text-5xl lg:text-[60px]">
+                استمع لما يلهمك،
+                <span className="mt-1 block pb-1 bg-gradient-to-l from-primary-700 via-primary-600 to-accent-700 bg-clip-text text-transparent dark:from-primary-200 dark:via-primary-300 dark:to-accent-200">
+                  وحوّله إلى فعل.
                 </span>
               </h1>
-              <p className="mt-6 max-w-xl text-lg leading-arabic text-neutral-700 dark:text-neutral-300">
-                صدى تحوّل ما تسمعه في البودكاست إلى مهام قابلة للتطبيق، وتحسب تقدّمك من وقت استماع فعلي.
+              <p className="mt-6 max-w-xl text-lg leading-[1.9] text-neutral-700 dark:text-neutral-300 sm:text-xl">
+                صدى يربط حلقات البودكاست المختارة بخطوات عملية، ويتابع تقدّمك من وقت استماعك الفعلي.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link
                   to="/auth"
                   onClick={() => trackEvent('cta_primary_click', { placement: 'hero' })}
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-base font-bold text-white shadow-lg shadow-primary-600/20 transition hover:bg-primary-700"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-base font-bold text-white shadow-lg shadow-primary-600/25 transition duration-200 hover:-translate-y-0.5 hover:bg-primary-700 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950"
                 >
                   ابدأ مجاناً <ArrowLeft size={18} aria-hidden="true" />
                 </Link>
                 <Link
                   to="/#how"
                   onClick={() => trackEvent('cta_secondary_click', { placement: 'hero' })}
-                  className="inline-flex items-center gap-2 rounded-xl border border-neutral-300 px-5 py-3 text-base font-bold text-neutral-800 transition hover:border-primary-400 hover:text-primary-700 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-primary-600 dark:hover:text-primary-300"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-neutral-300 bg-white/70 px-5 py-3 text-base font-bold text-neutral-800 transition hover:border-primary-400 hover:bg-white hover:text-primary-700 dark:border-neutral-700 dark:bg-neutral-900/60 dark:text-neutral-200 dark:hover:border-primary-600 dark:hover:bg-neutral-900 dark:hover:text-primary-300"
                 >
-                  شاهد كيف يعمل
+                  اكتشف كيف يعمل
                 </Link>
               </div>
-              <p className="mt-6 flex items-start gap-2 text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
-                <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-success-600" aria-hidden="true" />
-                المثال توضيحي، وحده الرقم <Percent value={90} /> هو عتبة الاكتمال الحقيقية في محرك الاستماع بصدى.
-              </p>
+              <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">
+                <li className="inline-flex items-center gap-2">
+                  <Headphones size={16} className="text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                  استماع فعلي محسوب
+                </li>
+                <li className="inline-flex items-center gap-2">
+                  <ListChecks size={16} className="text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                  مهام قابلة للتطبيق
+                </li>
+                <li className="inline-flex items-center gap-2">
+                  <TrendingUp size={16} className="text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                  تقدّم تراه بوضوح
+                </li>
+              </ul>
             </div>
             <HeroDemo />
           </div>

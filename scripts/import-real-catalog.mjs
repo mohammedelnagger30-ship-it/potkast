@@ -1,15 +1,16 @@
 /**
  * Nammy — one-time importer for the REAL catalog of every host.
  *
- * For each host it finds every show the host/publisher has on Apple Podcasts,
- * downloads each public RSS feed, and stores EVERY episode it contains
- * (real titles, real descriptions, real audio URLs, real dates).
+ * For each host it discovers public shows and imports every episode from feeds
+ * it can fetch. The final report lists unavailable or empty sources.
  *
  * Usage:
- *   node scripts/import-real-catalog.mjs --dry     # fetch + report only
- *   node scripts/import-real-catalog.mjs           # wipe content tables + import
+ *   node scripts/import-real-catalog.mjs --dry       # fetch + report only
+ *   node scripts/import-real-catalog.mjs --append    # safely merge missing rows
+ *   node scripts/import-real-catalog.mjs --replace   # explicitly replace content
  *
- * Requires `supabase/enable_seed_writes.sql` to have been run once.
+ * Database writes require SUPABASE_SERVICE_ROLE_KEY in the local .env file.
+ * Never expose that key to the browser or commit it.
  */
 
 import fs from 'node:fs';
@@ -28,10 +29,25 @@ const ENV = Object.fromEntries(
 );
 
 const SUPABASE_URL = ENV.VITE_SUPABASE_URL;
-const ANON_KEY = ENV.VITE_SUPABASE_ANON_KEY;
+const SERVICE_ROLE_KEY = ENV.SUPABASE_SERVICE_ROLE_KEY;
 const REST = `${SUPABASE_URL}/rest/v1`;
 const DRY = process.argv.includes('--dry');
 const APPEND = process.argv.includes('--append');
+const REPLACE = process.argv.includes('--replace');
+const ALLOW_PARTIAL = process.argv.includes('--allow-partial');
+
+if (APPEND && REPLACE) {
+  console.error('Choose either --append or --replace, not both.');
+  process.exit(1);
+}
+if (!DRY && !APPEND && !REPLACE) {
+  console.error('No database changes made. Choose --append to merge or --replace to replace content.');
+  process.exit(1);
+}
+if (!DRY && !SERVICE_ROLE_KEY) {
+  console.error('No database changes made. Add SUPABASE_SERVICE_ROLE_KEY to the local .env file before importing.');
+  process.exit(1);
+}
 
 const UA = 'NammyCatalogImporter/2.0 (+https://nammy.app)';
 
@@ -968,6 +984,69 @@ const HOSTS = [
     feeds: ["https://feeds.soundcloud.com/users/soundcloud:users:399992814/sounds.rss"],
   },
 
+  /* --- Personal development / confidence / strong personality (external, real RSS) --- */
+  {
+    artist: 'Jur3a Podcast',
+    name_ar: 'بودكاست جرعة',
+    slug: 'jur3a-podcast',
+    title_ar: '',
+    specialty_ar: 'تطوير الذات والثقة بالنفس',
+    country: 'السعودية',
+    type: 'psychology',
+    typeOverride: 'psychology',
+    feedsOnly: true,
+    feeds: ['https://feeds.soundcloud.com/users/soundcloud:users:862313122/sounds.rss'],
+  },
+  {
+    artist: 'Podcast Sadah',
+    name_ar: 'بودكاست سادة',
+    slug: 'podcast-sadah',
+    title_ar: '',
+    specialty_ar: 'تنمية الذات وردود الفعل الإيجابية',
+    country: '',
+    type: 'motivational',
+    typeOverride: 'motivational',
+    feedsOnly: true,
+    feeds: ['https://anchor.fm/s/d7d55d54/podcast/rss'],
+  },
+  {
+    artist: 'Maddar',
+    name_ar: 'بودكاست مهارات',
+    slug: 'maharat-podcast',
+    title_ar: '',
+    specialty_ar: 'مهارات التواصل والشخصية',
+    country: 'مصر',
+    type: 'professional',
+    typeOverride: 'professional',
+    feedsOnly: true,
+    feeds: ['https://media.rss.com/maharatpodcast/feed.xml'],
+  },
+  {
+    artist: 'Hamad Alfailakawi',
+    name_ar: 'برادايم شفت',
+    slug: 'paradigm-shift-hamad',
+    title_ar: '',
+    specialty_ar: 'الثقة بالنفس وقوة الشخصية وردود الفعل',
+    country: 'الكويت',
+    type: 'motivational',
+    typeOverride: 'motivational',
+    feedsOnly: true,
+    feeds: ['https://portal.wealthymindkw.com/podcast/feed.xml'],
+  },
+  {
+    artist: 'صوت يلمس قلبك',
+    name_ar: 'خلك انت',
+    slug: 'khallak-enta',
+    title_ar: '',
+    specialty_ar: 'تقبل الذات والثقة بالنفس',
+    country: '',
+    type: 'psychology',
+    typeOverride: 'psychology',
+    feedsOnly: true,
+    feeds: ['https://anchor.fm/s/1043c062c/podcast/rss'],
+  },
+
+  /* --- Cybersecurity in Arabic: real public feeds, Arabic-speaking hosts --- */
   /* --- Cybersecurity in Arabic: real public feeds, Arabic-speaking hosts --- */
   {
     artist: "كلام سايبر",
@@ -1018,11 +1097,13 @@ const CATEGORY_BY_TYPE = {
   health: 'الصحة واللياقة',
   relationships: 'العلاقات والأسرة',
   leadership: 'القيادة',
-  kids: 'ثقافة وأدب',
-  sports: 'الصحة واللياقة',
-  comedy: 'ثقافة وأدب',
-  history: 'العلوم',
-  philosophy: 'العلوم',
+  kids: 'الأطفال والقصص',
+  sports: 'الرياضة',
+  comedy: 'الكوميديا',
+  history: 'التاريخ',
+  philosophy: 'الفلسفة والفكر',
+  news: 'الأخبار والسياسة',
+  travel: 'السفر',
 };
 
 const FINANCE_WORDS = ['مال', 'اقتصاد', 'استثمار', 'بزنس', 'بيزنس', 'شركة', 'أعمال', 'اعمال', 'ريادة', 'أرباح', 'ارباح', 'سوق', 'تمويل', 'بنك'];
@@ -1136,30 +1217,22 @@ function toIsoDate(value) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-function hashPlays(seed, min, max) {
-  let h = 2166136261;
-  const s = String(seed);
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return min + (Math.abs(h) % (max - min + 1));
-}
-
 function classify(text, fallbackType) {
   const t = String(text || '');
   const rules = [
     { type: 'religious', words: ['قرآن', 'القران', 'دين', 'إسلام', 'اسلام', 'سيرة', 'فقه', 'تفسير', 'دعاء', 'شيخ', 'حديث', 'صحابة', 'رمضان', 'تزكية', 'عبادة', 'الله', 'نبي', 'دروس', 'محاضرات'] },
+    { type: 'news', words: ['أخبار', 'اخبار', 'سياسة', 'سياسي', 'انتخابات', 'حكومة', 'برلمان', 'دبلوماسية', 'شؤون دولية', 'صحافة', 'صحفي'] },
     { type: 'professional', words: ['أعمال', 'اعمال', 'بزنس', 'بيزنس', 'شركة', 'ريادة', 'مشروع', 'تسويق', 'وظيفة', 'كاريير', 'مهني', 'إدارة', 'ادارة', 'قيادة', 'نجاح', 'مهارات', 'تطوير', 'مال', 'اقتصاد', 'استثمار', 'أرباح', 'ارباح', 'تمويل', 'بنك'] },
     { type: 'technology', words: ['تقنية', 'تقني', 'تكنولوجيا', 'برمجة', 'مبرمج', 'كود', 'ذكاء اصطناعي', 'تطبيقات', 'إنترنت', 'انترنت', 'حاسوب', 'كمبيوتر', 'سيبراني', 'بيانات'] },
     { type: 'psychology', words: ['نفسي', 'نفسية', 'صحة نفسية', 'اكتئاب', 'قلق', 'توتر', 'مشاعر', 'علاج نفسي', 'صدمة', 'ذات'] },
-    { type: 'relationships', words: ['علاقات', 'زواج', 'حب', 'أسر', 'اسرة', 'أسري', 'تربية', 'أطفال', 'اطفال', 'والدين', 'أمومة', 'امومة', 'أبوة', 'ابوة', 'طلاق', 'خطوبة'] },
-    { type: 'health', words: ['صحة', 'لياقة', 'رياضة', 'تغذية', 'غذاء', 'دايت', 'رجيم', 'جيم', 'عضلات', 'نوم', 'طب', 'مرض', 'سكري', 'كوليسترول'] },
-    { type: 'sports', words: ['كورة', 'كرة', 'مباراة', 'دوري', 'ملاعب', 'رياضي', 'مصارعة', 'mma', 'أولمبياد', 'اولمبياد'] },
     { type: 'kids', words: ['أطفال', 'اطفال', 'حكايات', 'قصص للأطفال', 'حواديت', 'صغار'] },
+    { type: 'relationships', words: ['علاقات', 'زواج', 'حب', 'أسر', 'اسرة', 'أسري', 'تربية', 'أطفال', 'اطفال', 'والدين', 'أمومة', 'امومة', 'أبوة', 'ابوة', 'طلاق', 'خطوبة'] },
+    { type: 'sports', words: ['رياضة', 'كورة', 'كرة', 'مباراة', 'دوري', 'ملاعب', 'رياضي', 'مصارعة', 'mma', 'أولمبياد', 'اولمبياد'] },
+    { type: 'health', words: ['صحة', 'لياقة', 'تغذية', 'غذاء', 'دايت', 'رجيم', 'جيم', 'عضلات', 'نوم', 'طب', 'مرض', 'سكري', 'كوليسترول'] },
     { type: 'comedy', words: ['كوميدي', 'كوميديا', 'ضحك', 'نكتة', 'ستاند أب'] },
     { type: 'history', words: ['تاريخ', 'تاريخي', 'حضارة', 'حضارات', 'قدماء', 'مصر القديمة', 'عصور'] },
     { type: 'philosophy', words: ['فلسفة', 'فلسفي', 'فكر', 'منطق', 'وجودية', 'أخلاق', 'اخلاق'] },
+    { type: 'travel', words: ['سفر', 'سياحة', 'رحلات', 'وجهات', 'ترحال', 'جولات', 'طيران', 'مغامرات'] },
     { type: 'scientific', words: ['علم', 'علوم', 'فيزياء', 'فضاء', 'كون', 'أحياء', 'احياء', 'كيمياء', 'بحث'] },
     { type: 'motivational', words: ['تحفيز', 'طاقة', 'إلهام', 'الهام', 'عادة', 'عادات', 'تطوير ذات'] },
     { type: 'cultural', words: ['ثقافة', 'أدب', 'ادب', 'قصص', 'حكاية', 'مجتمع', 'سينما', 'فن', 'موسيقى', 'مسرح'] },
@@ -1174,7 +1247,12 @@ function classify(text, fallbackType) {
 /* Apple Podcasts lookup                                               */
 /* ------------------------------------------------------------------ */
 
-async function itunesSearch(term, country) {
+function addDiagnostic(diagnostics, key, message) {
+  diagnostics[key].count++;
+  if (diagnostics[key].samples.length < 20) diagnostics[key].samples.push(message);
+}
+
+async function itunesSearch(term, country, diagnostics) {
   const url = new URL('https://itunes.apple.com/search');
   url.searchParams.set('term', term);
   url.searchParams.set('entity', 'podcast');
@@ -1183,15 +1261,19 @@ async function itunesSearch(term, country) {
   url.searchParams.set('limit', '200');
   try {
     const res = await fetchWithRetry(url.toString());
-    if (!res.ok) return [];
+    if (!res.ok) {
+      addDiagnostic(diagnostics, 'appleFailures', `search ${country}/${term}: HTTP ${res.status}`);
+      return [];
+    }
     const json = await res.json();
     return Array.isArray(json.results) ? json.results : [];
-  } catch {
+  } catch (error) {
+    addDiagnostic(diagnostics, 'appleFailures', `search ${country}/${term}: ${error.message}`);
     return [];
   }
 }
 
-async function itunesArtistCatalog(artistId, country = 'eg') {
+async function itunesArtistCatalog(artistId, country = 'eg', diagnostics) {
   const url = new URL('https://itunes.apple.com/lookup');
   url.searchParams.set('id', String(artistId));
   url.searchParams.set('entity', 'podcast');
@@ -1199,10 +1281,14 @@ async function itunesArtistCatalog(artistId, country = 'eg') {
   url.searchParams.set('country', country);
   try {
     const res = await fetchWithRetry(url.toString());
-    if (!res.ok) return [];
+    if (!res.ok) {
+      addDiagnostic(diagnostics, 'appleFailures', `artist ${artistId}/${country}: HTTP ${res.status}`);
+      return [];
+    }
     const json = await res.json();
     return Array.isArray(json.results) ? json.results : [];
-  } catch {
+  } catch (error) {
+    addDiagnostic(diagnostics, 'appleFailures', `artist ${artistId}/${country}: ${error.message}`);
     return [];
   }
 }
@@ -1232,7 +1318,7 @@ function dedupeShows(shows) {
   return [...byName.values()];
 }
 
-async function findShows(host) {
+async function findShows(host, diagnostics) {
   const artistIds = new Set([host.artistId].filter(Boolean).map(String));
   const matched = [];
 
@@ -1245,7 +1331,7 @@ async function findShows(host) {
       const wanted = new Set(aliases.map(normalizeName));
       for (const term of aliases) {
         for (const country of ['eg', 'sa', 'ae', 'us']) {
-          const results = await itunesSearch(term, country);
+          const results = await itunesSearch(term, country, diagnostics);
           await sleep(350);
           for (const r of results) {
             if (!r.feedUrl) continue;
@@ -1259,7 +1345,7 @@ async function findShows(host) {
 
     for (const artistId of artistIds) {
       for (const country of ['eg', 'sa', 'ae']) {
-        const catalog = await itunesArtistCatalog(artistId, country);
+        const catalog = await itunesArtistCatalog(artistId, country, diagnostics);
         await sleep(300);
         for (const r of catalog) {
           if (!r.feedUrl) continue;
@@ -1358,7 +1444,6 @@ function parseFeed(xml, show) {
       audio_url: audioUrl,
       duration_seconds: duration,
       published_at: published,
-      plays_count: hashPlays(audioUrl, 800, 42000),
     });
   }
 
@@ -1388,7 +1473,7 @@ async function archiveFeed(id, show) {
   const res = await fetchWithRetry(`https://archive.org/metadata/${encodeURIComponent(id)}`, {
     timeout: 45000,
   });
-  if (!res.ok) return { episodes: [], image: '', feedTitle: '', feedDescription: '', genre: '' };
+  if (!res.ok) throw new Error(`archive metadata HTTP ${res.status}`);
   const json = await res.json();
   const files = (json.files || []).filter((f) => /\.mp3$/i.test(f.name || ''));
   const meta = json.metadata || {};
@@ -1401,7 +1486,6 @@ async function archiveFeed(id, show) {
     audio_url: `https://archive.org/download/${encodeURIComponent(id)}/${encodeURIComponent(f.name)}`,
     duration_seconds: Math.round(Number(f.length) || 0),
     published_at: published,
-    plays_count: hashPlays(f.name, 800, 42000),
   }));
 
   return {
@@ -1417,14 +1501,15 @@ async function archiveFeed(id, show) {
 /* Build the catalog                                                   */
 /* ------------------------------------------------------------------ */
 
-async function buildCatalog(hostsToImport = HOSTS) {
+async function buildCatalog(hostsToImport, diagnostics) {
   const catalog = [];
 
   for (const host of hostsToImport) {
     process.stdout.write(`\n→ ${host.name_ar} … `);
-    const shows = await findShows(host);
+    const shows = await findShows(host, diagnostics);
     if (shows.length === 0) {
       console.log('no shows found');
+      diagnostics.hostsWithoutShows.push(host.slug);
       continue;
     }
 
@@ -1435,16 +1520,24 @@ async function buildCatalog(hostsToImport = HOSTS) {
           feed = await archiveFeed(show.feedUrl.slice('archive:'.length), show);
         } else {
           const res = await fetchWithRetry(show.feedUrl, { timeout: 45000 });
-          if (!res.ok) return null;
+          if (!res.ok) throw new Error(`feed HTTP ${res.status}`);
           feed = parseFeed(await res.text(), show);
         }
         if (host.episodeMatch) {
           const rx = new RegExp(host.episodeMatch, 'i');
           feed.episodes = feed.episodes.filter((ep) => rx.test(`${ep.title} ${ep.description}`));
         }
-        if (feed.episodes.length === 0) return null;
+        if (feed.episodes.length === 0) {
+          diagnostics.emptyFeeds++;
+          return null;
+        }
         return { show, feed };
-      } catch {
+      } catch (error) {
+        addDiagnostic(
+          diagnostics,
+          'feedFailures',
+          `${host.slug} / ${show.collectionName}: ${error.message}`
+        );
         return null;
       }
     });
@@ -1467,6 +1560,7 @@ async function buildCatalog(hostsToImport = HOSTS) {
 
     if (podcasts.length === 0) {
       console.log('no usable feeds');
+      diagnostics.hostsWithoutUsableFeeds.push(host.slug);
       continue;
     }
 
@@ -1485,7 +1579,6 @@ async function buildCatalog(hostsToImport = HOSTS) {
       category: mainCategory,
       photo_url: host.photoUrl || podcasts[0].cover_url,
       bio_ar: bio,
-      followers_count: Math.round(episodeTotal * 11 + podcasts.length * 900),
       podcasts,
     });
 
@@ -1500,8 +1593,8 @@ async function buildCatalog(hostsToImport = HOSTS) {
 /* ------------------------------------------------------------------ */
 
 const restHeaders = {
-  apikey: ANON_KEY,
-  Authorization: `Bearer ${ANON_KEY}`,
+  apikey: SERVICE_ROLE_KEY,
+  Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
   'Content-Type': 'application/json',
 };
 
@@ -1513,6 +1606,22 @@ async function rest(pathname, init = {}) {
   const body = await res.text();
   if (!res.ok) throw new Error(`${init.method || 'GET'} ${pathname} → ${res.status}: ${body.slice(0, 400)}`);
   return body ? JSON.parse(body) : null;
+}
+
+async function restAll(pathname) {
+  const rows = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await rest(pathname, {
+      headers: {
+        'Range-Unit': 'items',
+        Range: `${offset}-${offset + pageSize - 1}`,
+      },
+    });
+    if (!Array.isArray(page)) throw new Error(`Expected an array response for ${pathname}.`);
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
 }
 
 async function deleteAll(table) {
@@ -1544,28 +1653,84 @@ async function insertBatch(table, rows) {
   throw new Error(`POST ${table} → ${res.status}: ${detail}`);
 }
 
-async function importCatalog(catalog, { wipe = true } = {}) {
+function normalizeCatalogTitle(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function catalogPodcastKey(hostId, title) {
+  return `${hostId}\u0000${normalizeCatalogTitle(title)}`;
+}
+
+function catalogPodcastNameKey(hostName, title) {
+  return `${normalizeName(hostName)}\u0000${normalizeCatalogTitle(title)}`;
+}
+
+function catalogEpisodeKey(episode) {
+  const title = normalizeCatalogTitle(episode.title);
+  const audioUrl = String(episode.audio_url || '').replace(/&amp;/g, '&');
+  return `${title}\u0000${audioUrl}`;
+}
+
+async function importCatalog(catalog, { replace = false } = {}) {
   console.log('\n--- categories ---');
   const categories = await rest('/categories?select=id,name_ar');
   const categoryId = new Map();
   for (const c of categories) if (!categoryId.has(c.name_ar)) categoryId.set(c.name_ar, c.id);
 
-  if (wipe) {
-    console.log('--- clearing old content ---');
+  const requiredCategories = new Set(
+    catalog.flatMap((host) => [host.category, ...host.podcasts.map((podcast) => podcast.category)])
+  );
+  const missingCategories = [...requiredCategories].filter((name) => !categoryId.has(name));
+  if (missingCategories.length > 0) {
+    throw new Error(`Missing seeded categories: ${missingCategories.join(', ')}. Run the migrations first.`);
+  }
+
+  if (replace) {
+    console.warn('--- REPLACE MODE: deleting existing episodes, podcasts, and hosts ---');
     await deleteAll('episodes');
     await deleteAll('podcasts');
     await deleteAll('hosts');
   } else {
-    console.log('--- append mode: keeping existing content ---');
+    console.log('--- append mode: merging missing hosts, shows, and episodes ---');
   }
+
+  const existingHosts = replace
+    ? []
+    : await restAll('/hosts?select=id,slug,name_ar&order=id.asc');
+  const hostIdBySlug = new Map(existingHosts.map((host) => [host.slug, host.id]));
+  const hostIdByName = new Map();
+  for (const host of existingHosts) {
+    const key = normalizeName(host.name_ar);
+    if (key && !hostIdByName.has(key)) hostIdByName.set(key, host.id);
+  }
+  const existingPodcasts = replace
+    ? []
+    : await restAll('/podcasts?select=id,host_id,host_name,title,category_id&order=id.asc');
+  const podcastByKey = new Map();
+  for (const podcast of existingPodcasts) {
+    const keys = [
+      podcast.host_id && catalogPodcastKey(podcast.host_id, podcast.title),
+      !podcast.host_id && catalogPodcastNameKey(podcast.host_name, podcast.title),
+    ].filter(Boolean);
+    for (const key of keys) if (!podcastByKey.has(key)) podcastByKey.set(key, podcast);
+  }
+  const existingEpisodes = replace
+    ? []
+    : await restAll('/episodes?select=podcast_id,title,audio_url&order=id.asc');
+  const episodeKeys = new Set(
+    existingEpisodes
+      .filter((episode) => episode.audio_url)
+      .map((episode) => catalogEpisodeKey(episode))
+  );
 
   let hostCount = 0;
   let podcastCount = 0;
   let episodeCount = 0;
 
   for (const host of catalog) {
-    const [hostRow] = await insertBatch('hosts', [
-      {
+    let hostId = hostIdBySlug.get(host.slug) || hostIdByName.get(normalizeName(host.name_ar));
+    if (!hostId) {
+      const [hostRow] = await insertBatch('hosts', [{
         name_ar: host.name_ar,
         slug: host.slug,
         photo_url: host.photo_url,
@@ -1574,51 +1739,99 @@ async function importCatalog(catalog, { wipe = true } = {}) {
         specialty_ar: host.specialty_ar,
         bio_ar: host.bio_ar,
         country: host.country,
-        category_id: categoryId.get(host.category) || null,
-        is_verified: true,
-        followers_count: host.followers_count,
+        category_id: categoryId.get(host.category),
+        is_verified: false,
+        followers_count: 0,
         social_links: {},
-      },
-    ]);
-    hostCount++;
+      }]);
+      hostId = hostRow.id;
+      hostIdBySlug.set(host.slug, hostId);
+      hostIdByName.set(normalizeName(host.name_ar), hostId);
+      hostCount++;
+    }
 
-    const podcastRows = host.podcasts.map((p) => ({
-      title: p.title,
-      description: p.description,
+    const missingPodcasts = [];
+    for (const podcast of host.podcasts) {
+      const key = catalogPodcastKey(hostId, podcast.title);
+      const nameKey = catalogPodcastNameKey(host.name_ar, podcast.title);
+      const existing = podcastByKey.get(key) || podcastByKey.get(nameKey);
+      if (!existing) {
+        missingPodcasts.push(podcast);
+        continue;
+      }
+
+      podcastByKey.set(key, existing);
+      const patch = {};
+      if (!existing.host_id) patch.host_id = hostId;
+      if (!existing.category_id) patch.category_id = categoryId.get(podcast.category);
+      if (Object.keys(patch).length > 0) {
+        await rest(`/podcasts?id=eq.${encodeURIComponent(existing.id)}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify(patch),
+        });
+        Object.assign(existing, patch);
+      }
+    }
+    const insertedPods = await insertBatch('podcasts', missingPodcasts.map((podcast) => ({
+      title: podcast.title,
+      description: podcast.description,
       host_name: host.name_ar,
       host_bio: host.bio_ar.slice(0, 300),
-      host_id: hostRow.id,
-      category_id: categoryId.get(p.category) || categoryId.get(host.category) || null,
-      type: p.type,
-      cover_url: p.cover_url,
+      host_id: hostId,
+      category_id: categoryId.get(podcast.category),
+      type: podcast.type,
+      cover_url: podcast.cover_url,
       audience_level: 'beginner',
-      plays_count: p.episodes.length * 260,
-      rating_avg: 4.6,
-    }));
-
-    const insertedPods = await insertBatch('podcasts', podcastRows);
+      plays_count: 0,
+      rating_avg: 0,
+    })));
+    if (insertedPods.length !== missingPodcasts.length) {
+      throw new Error(`Podcast insert count mismatch for ${host.slug}.`);
+    }
+    for (let i = 0; i < missingPodcasts.length; i++) {
+      const podcast = {
+        id: insertedPods[i].id,
+        host_id: hostId,
+        host_name: host.name_ar,
+        title: missingPodcasts[i].title,
+        category_id: categoryId.get(missingPodcasts[i].category),
+      };
+      podcastByKey.set(catalogPodcastKey(hostId, podcast.title), podcast);
+      podcastByKey.set(catalogPodcastNameKey(host.name_ar, podcast.title), podcast);
+    }
     podcastCount += insertedPods.length;
 
     for (let i = 0; i < host.podcasts.length; i++) {
       const pod = host.podcasts[i];
-      const podcastId = insertedPods[i].id;
+      const podcast = podcastByKey.get(catalogPodcastKey(hostId, pod.title));
+      const podcastId = podcast?.id;
+      if (!podcastId) throw new Error(`Could not resolve podcast "${pod.title}" for ${host.slug}.`);
 
-      for (let offset = 0; offset < pod.episodes.length; offset += 300) {
-        const batch = pod.episodes.slice(offset, offset + 300).map((ep) => ({
+      const missingEpisodes = pod.episodes.filter((episode) => {
+        const key = catalogEpisodeKey(episode);
+        if (episodeKeys.has(key)) return false;
+        episodeKeys.add(key);
+        return true;
+      });
+      for (let offset = 0; offset < missingEpisodes.length; offset += 300) {
+        const batch = missingEpisodes.slice(offset, offset + 300).map((ep) => ({
           podcast_id: podcastId,
           title: ep.title,
           description: ep.description,
           audio_url: ep.audio_url,
           duration_seconds: ep.duration_seconds,
           published_at: ep.published_at,
-          plays_count: ep.plays_count,
         }));
-        await insertBatch('episodes', batch);
-        episodeCount += batch.length;
+        const insertedEpisodes = await insertBatch('episodes', batch);
+        if (insertedEpisodes.length !== batch.length) {
+          throw new Error(`Episode insert count mismatch for "${pod.title}".`);
+        }
+        episodeCount += insertedEpisodes.length;
       }
       process.stdout.write(`\r  ${host.name_ar}: ${i + 1}/${host.podcasts.length} shows, ${episodeCount} episodes   `);
     }
-    console.log(`\n  ✓ ${host.name_ar}: ${host.podcasts.length} shows, ${host.podcasts.reduce((s, p) => s + p.episodes.length, 0)} episodes`);
+    console.log(`\n  ✓ ${host.name_ar}: ${host.podcasts.length} shows processed`);
   }
 
   return { hostCount, podcastCount, episodeCount };
@@ -1628,15 +1841,14 @@ async function importCatalog(catalog, { wipe = true } = {}) {
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
 
-let hostsToImport = HOSTS;
-if (APPEND) {
-  const existing = await rest('/hosts?select=slug');
-  const have = new Set((existing || []).map((h) => h.slug));
-  hostsToImport = HOSTS.filter((h) => !have.has(h.slug));
-  console.log(`append mode: ${hostsToImport.length} new hosts (of ${HOSTS.length})`);
-}
-
-const catalog = await buildCatalog(hostsToImport);
+const diagnostics = {
+  appleFailures: { count: 0, samples: [] },
+  feedFailures: { count: 0, samples: [] },
+  emptyFeeds: 0,
+  hostsWithoutShows: [],
+  hostsWithoutUsableFeeds: [],
+};
+const catalog = await buildCatalog(HOSTS, diagnostics);
 
 console.log('\n================ SUMMARY ================');
 let totalShows = 0;
@@ -1647,10 +1859,41 @@ for (const host of catalog) {
   totalEpisodes += eps;
   console.log(`${host.name_ar.padEnd(22)} shows=${String(host.podcasts.length).padStart(3)} eps=${String(eps).padStart(5)}`);
 }
-console.log(`TOTAL hosts=${catalog.length} shows=${totalShows} episodes=${totalEpisodes}`);
+console.log(`TOTAL resolved-hosts=${catalog.length}/${HOSTS.length} shows=${totalShows} episodes=${totalEpisodes}`);
+console.log(
+  `SOURCE WARNINGS apple-lookups=${diagnostics.appleFailures.count} failed-feeds=${diagnostics.feedFailures.count} empty-feeds=${diagnostics.emptyFeeds}`
+);
+if (diagnostics.hostsWithoutShows.length > 0) {
+  console.warn(`Hosts with no discovered shows: ${diagnostics.hostsWithoutShows.join(', ')}`);
+}
+if (diagnostics.hostsWithoutUsableFeeds.length > 0) {
+  console.warn(`Hosts with no usable feeds: ${diagnostics.hostsWithoutUsableFeeds.join(', ')}`);
+}
+for (const [label, report] of [
+  ['Apple lookup failures', diagnostics.appleFailures],
+  ['Feed failures', diagnostics.feedFailures],
+]) {
+  for (const sample of report.samples) console.warn(`${label}: ${sample}`);
+  if (report.count > report.samples.length) {
+    console.warn(`${label}: and ${report.count - report.samples.length} more`);
+  }
+}
+
+const hasIncompleteSources =
+  catalog.length !== HOSTS.length ||
+  diagnostics.appleFailures.count > 0 ||
+  diagnostics.feedFailures.count > 0 ||
+  diagnostics.emptyFeeds > 0 ||
+  diagnostics.hostsWithoutShows.length > 0 ||
+  diagnostics.hostsWithoutUsableFeeds.length > 0;
+if (REPLACE && !DRY && hasIncompleteSources && !ALLOW_PARTIAL) {
+  throw new Error(
+    `Refusing to replace existing data because catalog sources were incomplete. Review the warnings, or pass --allow-partial to override.`
+  );
+}
 
 fs.writeFileSync(
-  path.join(ROOT, 'supabase', APPEND ? 'catalog-preview-new.json' : 'catalog-preview.json'),
+  path.join(ROOT, 'supabase', 'catalog-preview.json'),
   JSON.stringify(
     catalog.map((h) => ({
       name_ar: h.name_ar,
@@ -1668,7 +1911,7 @@ if (DRY) {
 } else if (totalEpisodes === 0) {
   console.log('\nNothing to import.');
 } else {
-  const result = await importCatalog(catalog, { wipe: !APPEND });
+  const result = await importCatalog(catalog, { replace: REPLACE });
   console.log('\n================ IMPORTED ================');
   console.log(result);
 }

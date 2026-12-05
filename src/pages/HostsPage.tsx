@@ -402,23 +402,35 @@ export default function HostsPage() {
           )}
           <div className="space-y-8">
             {grouped.map(({ topic, items }) => (
-              <section key={topic.id} aria-labelledby={`hosts-${topic.id}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2">
-                    <span className={`w-2.5 h-2.5 rounded-full ${topic.tone}`} />
-                    <h3
-                      id={`hosts-${topic.id}`}
-                      className="text-base font-extrabold text-neutral-900 dark:text-white"
-                    >
-                      {topic.label}
-                    </h3>
-                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
-                      {items.length}
-                    </span>
+              <section
+                key={topic.id}
+                aria-labelledby={`hosts-${topic.id}`}
+                className="rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-white/60 dark:bg-neutral-900/30 p-4 sm:p-5 shadow-sm"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3 mb-4 pb-3 border-b border-neutral-100 dark:border-neutral-800">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className={`mt-1.5 h-3 w-3 flex-shrink-0 rounded-full shadow-sm ${topic.tone}`} />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3
+                          id={`hosts-${topic.id}`}
+                          className="text-lg sm:text-xl font-extrabold text-neutral-900 dark:text-white tracking-tight"
+                        >
+                          {topic.label}
+                        </h3>
+                        <span className="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/20 px-2.5 py-1 text-[11px] font-bold text-primary-700 dark:text-primary-300 border border-primary-100 dark:border-primary-900/40">
+                          {items.length} مقدم
+                        </span>
+                      </div>
+                      {topic.description && (
+                        <p className="mt-1 text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed max-w-3xl">
+                          {topic.description}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <p className="hidden text-xs text-neutral-400 sm:block">{topic.description}</p>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 2xl:grid-cols-5">
                   {items.map((host) => {
                     const followers = verifiedFollowersFor(host);
                     return (

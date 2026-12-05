@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { interestLabels } from '@/lib/interests';
 import {
   ensureNotificationSettings,
   updateNotificationSettings,
@@ -18,19 +19,6 @@ import {
   type NotificationSettings,
   type NotificationType,
 } from '@/lib/notifications';
-
-const interestLabels: Record<string, string> = {
-  spiritual: 'روحاني / ديني',
-  science: 'العلوم',
-  culture: 'ثقافة وأدب',
-  health: 'الصحة واللياقة',
-  career: 'المسيرة المهنية',
-  finance: 'المال والاستثمار',
-  relationships: 'العلاقات والأسرة',
-  mental: 'الصحة النفسية',
-  leadership: 'القيادة',
-  technology: 'التقنية',
-};
 
 const allInterests = Object.keys(interestLabels);
 

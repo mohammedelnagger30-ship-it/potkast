@@ -1,4 +1,5 @@
 import type { Episode, Podcast } from '@/types/podcast';
+import { surahArtUrl } from './quranArtwork';
 
 /**
  * Public recitation sources for د. أحمد العربي:
@@ -30,6 +31,7 @@ export interface QuranRecitation {
   title: string;
   audioUrl: string;
   sourceUrl: string;
+  imageUrl: string;
 }
 
 const SURAHS: Array<[number, string]> = [
@@ -143,6 +145,7 @@ export const AHMED_QURAN_RECITATIONS: QuranRecitation[] = [
     title: `سورة ${title}`,
     audioUrl: `${AHMED_QURAN_AUDIO_BASE}/${String(surahNumber).padStart(3, '0')}.mp3`,
     sourceUrl: `${AHMED_QURAN_SOURCE_URL}#surah-${surahNumber}`,
+    imageUrl: surahArtUrl(surahNumber),
   })),
   ...EXTRA_SURAHS.map(([surahNumber, title, path]) => ({
     id: recitationId(surahNumber),
@@ -150,6 +153,7 @@ export const AHMED_QURAN_RECITATIONS: QuranRecitation[] = [
     title: `سورة ${title}`,
     audioUrl: `${AHMED_QURAN_EXTRA_AUDIO_BASE}${path}`,
     sourceUrl: `${AHMED_QURAN_EXTRA_SOURCE_URL}#surah-${surahNumber}`,
+    imageUrl: surahArtUrl(surahNumber),
   })),
   ...PARTIAL_SURAHS.map(([surahNumber, title, range, path]) => ({
     id: `${recitationId(surahNumber)}-p`,
@@ -157,6 +161,7 @@ export const AHMED_QURAN_RECITATIONS: QuranRecitation[] = [
     title: `سورة ${title} (ما تيسر: ${range})`,
     audioUrl: `${AHMED_QURAN_EXTRA_AUDIO_BASE}${path}`,
     sourceUrl: `${AHMED_QURAN_EXTRA_SOURCE_URL}#partial-${surahNumber}`,
+    imageUrl: surahArtUrl(surahNumber),
   })),
 ].sort((a, b) => a.surahNumber - b.surahNumber);
 
@@ -190,7 +195,7 @@ export const AHMED_QURAN_EPISODES: Episode[] = AHMED_QURAN_RECITATIONS.map((reci
   duration_seconds: 0,
   plays_count: 0,
   published_at: '2026-11-25T00:00:00.000Z',
-  image_url: AHMED_QURAN_COVER,
+  image_url: recitation.imageUrl,
   podcast: AHMED_QURAN_PODCAST,
 }));
 

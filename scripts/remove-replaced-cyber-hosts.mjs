@@ -5,7 +5,7 @@
  * replaced by verified Arabic-speaking hosts in import-real-catalog.mjs.
  * This is deliberately targeted — it never wipes the catalog.
  *
- * Run while supabase/enable_seed_writes.sql is active:
+ * Requires SUPABASE_SERVICE_ROLE_KEY in the local .env file:
  *   node scripts/remove-replaced-cyber-hosts.mjs
  */
 
@@ -25,9 +25,14 @@ const ENV = Object.fromEntries(
 );
 
 const REST = `${ENV.VITE_SUPABASE_URL}/rest/v1`;
+const SERVICE_ROLE_KEY = ENV.SUPABASE_SERVICE_ROLE_KEY;
+if (!SERVICE_ROLE_KEY) {
+  console.error('No database changes made. Add SUPABASE_SERVICE_ROLE_KEY to the local .env file before running this cleanup.');
+  process.exit(1);
+}
 const HEADERS = {
-  apikey: ENV.VITE_SUPABASE_ANON_KEY,
-  Authorization: `Bearer ${ENV.VITE_SUPABASE_ANON_KEY}`,
+  apikey: SERVICE_ROLE_KEY,
+  Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
   'Content-Type': 'application/json',
 };
 

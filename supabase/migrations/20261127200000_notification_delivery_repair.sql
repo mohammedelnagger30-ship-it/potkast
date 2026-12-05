@@ -1,4 +1,4 @@
--- Repair for 20261127160000_professional_notifications.sql.
+-- Repair for 20261127160100_professional_notifications.sql.
 -- Earlier versions of that migration referenced notification columns that do
 -- not exist, so its final admin_reset_user() statement could fail. This file
 -- is safe to run on a fresh or partially migrated database.

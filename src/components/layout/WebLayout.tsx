@@ -3,6 +3,7 @@ import { WebHeader } from './WebHeader';
 import { WebFooter } from './WebFooter';
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
+import { useVideoPlayer } from '@/context/VideoPlayerContext';
 
 interface WebLayoutProps {
   title: string;
@@ -17,6 +18,8 @@ interface WebLayoutProps {
  */
 export function WebLayout({ title, children, wide = false }: WebLayoutProps) {
   const { currentEpisode } = useAudioPlayer();
+  const { currentVideo } = useVideoPlayer();
+  const hasPlayer = !!currentEpisode || !!currentVideo;
 
   return (
     <div className="flex min-h-screen flex-col bg-neutral-50 dark:bg-neutral-950">
@@ -31,7 +34,7 @@ export function WebLayout({ title, children, wide = false }: WebLayoutProps) {
         id="web-main"
         tabIndex={-1}
         className={`mx-auto w-full flex-1 px-5 pb-16 pt-8 outline-none sm:px-8 sm:pt-10 ${
-          currentEpisode ? 'pb-40' : ''
+          hasPlayer ? 'pb-40' : ''
         } ${wide ? 'max-w-[1600px]' : 'max-w-[1400px]'}`}
       >
         <div className="mb-8 border-b border-neutral-200 pb-6 dark:border-neutral-800">

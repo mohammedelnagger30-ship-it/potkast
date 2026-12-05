@@ -82,11 +82,11 @@ set search_path = public, extensions
 as $digest$
 begin
   return net.http_post(
-    url := 'https://qmbblyzathrfvyqtisur.supabase.co/functions/v1/daily-digest',
+    url := 'https://exoopcahdfyawdeawpbq.supabase.co/functions/v1/daily-digest',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'apikey', 'sb_publishable_kjKBayc9CPDKiZmkG_jSSw_63vi_chU',
-      'Authorization', 'Bearer sb_publishable_kjKBayc9CPDKiZmkG_jSSw_63vi_chU'
+      'apikey', 'sb_publishable_0EzcXk4tawQ55P2ICNcq_w_A9bhHLfl',
+      'Authorization', 'Bearer sb_publishable_0EzcXk4tawQ55P2ICNcq_w_A9bhHLfl'
     ),
     body := '{}'::jsonb,
     timeout_milliseconds := 10000

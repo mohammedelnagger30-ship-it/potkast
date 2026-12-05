@@ -15,9 +15,7 @@ import { formatDuration } from '@/types/podcast';
 import { formatCount, formatPercent } from '@/lib/formatNumber';
 import type { DownloadRecord } from '@/lib/downloads';
 import type { Podcast } from '@/types/podcast';
-
 type Tab = 'saved' | 'active' | 'issues';
-
 function recordToEpisode(record: DownloadRecord, localUrl: (id: string) => string) {
   return {
     id: record.episodeId,
@@ -375,6 +373,7 @@ export default function DownloadsPage() {
             </div>
           )
         )}
+
       </Card>
 
       <div className="grid lg:grid-cols-2 gap-6 mt-6">

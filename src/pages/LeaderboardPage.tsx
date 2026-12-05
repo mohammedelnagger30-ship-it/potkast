@@ -35,8 +35,8 @@ const TIMEFRAMES: Array<{ value: LeaderboardTimeframe; label: string; hint: stri
   },
   {
     value: 'weekly',
-    label: 'آخر ٧ أيام',
-    hint: 'نقاط المهام والاستماع والتعلّم والعجلة خلال آخر ٧ أيام',
+    label: 'نقاط الأسبوع',
+    hint: 'تبدأ دورة النقاط كل سبت عند منتصف الليل بتوقيت القاهرة',
   },
 ];
 

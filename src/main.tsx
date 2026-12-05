@@ -6,6 +6,7 @@ import { ThemeProvider } from '@/context/ThemeContext';
 import { TextScaleProvider } from '@/context/TextScaleContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { AudioPlayerProvider } from '@/context/AudioPlayerContext';
+import { VideoPlayerProvider } from '@/context/VideoPlayerContext';
 import { DownloadProvider } from '@/context/DownloadContext';
 import { ProgressProvider } from '@/context/ProgressContext';
 import { UpdateProvider } from '@/context/UpdateContext';
@@ -100,9 +101,11 @@ try {
               <DownloadProvider>
                 <ProgressProvider>
                   <AudioPlayerProvider>
-                    <BrowserRouter>
-                      <App />
-                    </BrowserRouter>
+                    <VideoPlayerProvider>
+                        <BrowserRouter>
+                          <App />
+                        </BrowserRouter>
+                    </VideoPlayerProvider>
                   </AudioPlayerProvider>
                 </ProgressProvider>
               </DownloadProvider>

@@ -129,11 +129,11 @@ begin
   select value into v_cron_secret from public.app_secrets where name = 'cron_secret';
 
   return net.http_post(
-    url := 'https://qmbblyzathrfvyqtisur.supabase.co/functions/v1/daily-digest',
+    url := 'https://exoopcahdfyawdeawpbq.supabase.co/functions/v1/daily-digest',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'apikey', 'sb_publishable_kjKBayc9CPDKiZmkG_jSSw_63vi_chU',
-      'Authorization', 'Bearer sb_publishable_kjKBayc9CPDKiZmkG_jSSw_63vi_chU',
+      'apikey', 'sb_publishable_0EzcXk4tawQ55P2ICNcq_w_A9bhHLfl',
+      'Authorization', 'Bearer sb_publishable_0EzcXk4tawQ55P2ICNcq_w_A9bhHLfl',
       'x-sada-cron-secret', coalesce(v_cron_secret, current_setting('app.cron_secret', true), '')
     ),
     body := '{}'::jsonb,

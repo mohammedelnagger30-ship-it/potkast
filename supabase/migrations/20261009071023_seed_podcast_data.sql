@@ -16,18 +16,21 @@
 - Podcast covers use picsum.photos placeholder images
 */
 
--- Seed categories
-INSERT INTO categories (name_ar, icon, color) VALUES
-  ('روحاني / ديني', 'Heart', '#0F766E'),
-  ('العلوم', 'FlaskConical', '#0EA5E9'),
-  ('ثقافة وأدب', 'BookOpen', '#8B5CF6'),
-  ('الصحة واللياقة', 'Dumbbell', '#EF4444'),
-  ('المسيرة المهنية', 'Briefcase', '#F59E0B'),
-  ('المال والاستثمار', 'Coins', '#10B981'),
-  ('العلاقات والأسرة', 'Users', '#EC4899'),
-  ('الصحة النفسية', 'Brain', '#6366F1'),
-  ('القيادة', 'Crown', '#D4A017'),
-  ('التقنية', 'Cpu', '#0F766E')
+-- Seed categories.
+-- The ids are fixed on purpose: later migrations reference these categories by
+-- the same UUIDs (inherited from the original live database). A fresh database
+-- must create them with these exact ids or those migrations hit FK violations.
+INSERT INTO categories (id, name_ar, icon, color) VALUES
+  ('b6393bd3-deea-403f-88af-f7ae0b34736c', 'روحاني / ديني', 'Heart', '#0F766E'),
+  ('0eacf812-edae-4159-9b9d-b91c71d6f3cb', 'العلوم', 'FlaskConical', '#0EA5E9'),
+  ('f26712fa-c904-43be-9f2a-a3f0f4860dd6', 'ثقافة وأدب', 'BookOpen', '#8B5CF6'),
+  ('daaed3b4-1584-4db8-b5a9-e38de540a6b1', 'الصحة واللياقة', 'Dumbbell', '#EF4444'),
+  ('ed3c22c9-f929-4cb0-973f-d394fd812824', 'المسيرة المهنية', 'Briefcase', '#F59E0B'),
+  ('b6faa3d0-cb8b-46b0-a8eb-b563d7a6dca8', 'المال والاستثمار', 'Coins', '#10B981'),
+  ('bf355132-0144-4e6c-a332-f8d4239f78f6', 'العلاقات والأسرة', 'Users', '#EC4899'),
+  ('eb96e956-ce53-4b46-83e1-7d151594c8da', 'الصحة النفسية', 'Brain', '#6366F1'),
+  ('01d3d03f-d063-45c9-be17-b6005758de96', 'القيادة', 'Crown', '#D4A017'),
+  ('9f28d38d-5095-49d7-96c2-9d03c3914888', 'التقنية', 'Cpu', '#0F766E')
 ON CONFLICT DO NOTHING;
 
 -- Seed podcasts and episodes

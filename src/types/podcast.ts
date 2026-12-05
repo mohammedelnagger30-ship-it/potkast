@@ -66,7 +66,9 @@ export interface Podcast {
     | 'history'
     | 'sports'
     | 'philosophy'
-    | 'kids';
+    | 'kids'
+    | 'news'
+    | 'travel';
   cover_url: string;
   audience_level: 'beginner' | 'intermediate' | 'expert';
   created_at: string;
@@ -137,6 +139,8 @@ export const typeLabels: Record<string, string> = {
   sports: 'رياضة',
   philosophy: 'فلسفة',
   kids: 'أطفال',
+  news: 'أخبار وسياسة',
+  travel: 'سفر',
 };
 
 export const levelLabels: Record<string, string> = {
@@ -189,4 +193,11 @@ export const interestToCategoryMap: Record<string, string> = {
   mental: 'الصحة النفسية',
   leadership: 'القيادة',
   technology: 'التقنية',
+  sports: 'الرياضة',
+  kids: 'الأطفال والقصص',
+  comedy: 'الكوميديا',
+  history: 'التاريخ',
+  philosophy: 'الفلسفة والفكر',
+  news: 'الأخبار والسياسة',
+  travel: 'السفر',
 };

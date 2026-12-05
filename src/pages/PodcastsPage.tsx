@@ -67,20 +67,40 @@ function normalizePodcastTitle(value: string): string {
     .toLocaleLowerCase('ar');
 }
 
+function podcastDedupScore(podcast: Podcast): number {
+  return (podcast.episodes_count || 0) * 1000 + (podcast.host_name?.trim() ? 10 : 0) + (podcast.description?.trim() ? 1 : 0);
+}
+
+function pickBestDuplicate(group: Podcast[]): Podcast {
+  return [...group].sort((a, b) => podcastDedupScore(b) - podcastDedupScore(a))[0];
+}
+
+/** Hide exact/cover duplicates so the catalog never shows repeated shows. */
 function deduplicateIdenticalShows(podcasts: Podcast[]): Podcast[] {
-  const groups = new Map<string, Podcast[]>();
+  const byTitle = new Map<string, Podcast[]>();
   podcasts.forEach((podcast) => {
-    const key = `${normalizePodcastTitle(podcast.title)}|${(podcast.cover_url || '').trim()}`;
-    const group = groups.get(key) || [];
+    const key = normalizePodcastTitle(podcast.title);
+    const group = byTitle.get(key) || [];
     group.push(podcast);
-    groups.set(key, group);
+    byTitle.set(key, group);
   });
-  return [...groups.values()].flatMap((group) => {
-    if (group.length === 1) return group;
-    return [[...group].sort((a, b) =>
-      (b.episodes_count || 0) - (a.episodes_count || 0)
-    )[0]];
+
+  const titleDeduped = [...byTitle.values()].map(pickBestDuplicate);
+
+  const byCover = new Map<string, Podcast[]>();
+  const noCover: Podcast[] = [];
+  titleDeduped.forEach((podcast) => {
+    const cover = (podcast.cover_url || '').trim();
+    if (!cover) {
+      noCover.push(podcast);
+      return;
+    }
+    const group = byCover.get(cover) || [];
+    group.push(podcast);
+    byCover.set(cover, group);
   });
+
+  return [...byCover.values()].map(pickBestDuplicate).concat(noCover);
 }
 
 

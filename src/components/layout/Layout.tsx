@@ -6,6 +6,7 @@ import { AudioPlayer } from '@/components/AudioPlayer';
 import { NativeOnly } from '@/components/platform/FeatureGate';
 import { UpdatePrompt } from '@/components/updates/UpdatePrompt';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
+import { useVideoPlayer } from '@/context/VideoPlayerContext';
 import { useAppShell } from '@/hooks/useAppShell';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { WebLayout } from './WebLayout';
@@ -19,6 +20,7 @@ interface LayoutProps {
 
 export function Layout({ title, children, wide = false }: LayoutProps) {
   const { currentEpisode } = useAudioPlayer();
+  const { currentVideo } = useVideoPlayer();
   const shell = useAppShell();
 
   usePageMetadata(title, `${title} — منصة صدى للبودكاست وتطوير الذات، بتقدّم محسوب من أحداث حقيقية.`);
@@ -27,7 +29,9 @@ export function Layout({ title, children, wide = false }: LayoutProps) {
   // viewports share the mobile player shell, with web-only features still gated.
   if (shell === 'desktop') return <WebLayout title={title} wide={wide}>{children}</WebLayout>;
 
-  const hasPlayer = !!currentEpisode;
+  // A YouTube video docks the same bottom bar in "audio only" mode, so the page
+  // needs the same extra room as a podcast episode.
+  const hasPlayer = !!currentEpisode || !!currentVideo;
 
   return (
     <div className="flex min-h-screen bg-neutral-50 dark:bg-neutral-950">

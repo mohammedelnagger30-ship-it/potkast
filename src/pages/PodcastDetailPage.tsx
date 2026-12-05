@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { Fragment, useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ArrowRight,
   Play,
@@ -17,20 +17,26 @@ import {
   Headphones,
   Star,
   BookOpen,
+  Video,
+  Search,
+  X,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
 import { Badge, Button, Percent } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { DownloadButton, DownloadPodcastButton } from '@/components/DownloadButton';
+import { useVideoPlayer } from '@/context/VideoPlayerContext';
+import { youtubeIdForEpisode } from '@/lib/episodeYoutubeMap';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { hostPhotoUrl } from '@/lib/hostPhotos';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 import { loadFirstEpisodeBatch } from '@/lib/podcastFeed';
 import { canonicalHostSlug } from '@/lib/hostAliases';
-import { byLatest, byOldest, byPlays, bySeries } from '@/lib/episodeOrder';
+import { byLatest, byOldest, byPlays, bySeries, episodeNumber, episodeSeason } from '@/lib/episodeOrder';
 import { supabase } from '@/lib/supabase';
 import { podcastLevelLabel } from '@/lib/podcastLevels';
+import { matchesAnyArabicSearch } from '@/lib/arabicSearch';
 import type { Podcast, Episode, ListeningHistory } from '@/types/podcast';
 import type { EpisodeBookmark, EpisodeNote } from '@/types/features';
 import {
@@ -43,10 +49,11 @@ import {
 const EPISODES_PER_PAGE = 40;
 
 type EpisodeSort = 'latest' | 'oldest' | 'series' | 'plays';
+type SeasonFilter = 'all' | 'unassigned' | number;
 
 const episodeSortOptions: { value: EpisodeSort; label: string }[] = [
   { value: 'latest', label: 'الأحدث' },
-  { value: 'series', label: 'حسب الترتيب' },
+  { value: 'series', label: 'الموسم والحلقة' },
   { value: 'oldest', label: 'الأقدم' },
   { value: 'plays', label: 'الأكثر استماعاً' },
 ];
@@ -112,11 +119,55 @@ function plainText(value: string | null | undefined): string {
     .trim();
 }
 
+interface LearningPathPlaybackIntent {
+  pathId: string;
+  stepId: string;
+  episodeId: string;
+  nextStepId: string | null;
+}
+
+function getLearningPathPlaybackIntent(value: unknown): LearningPathPlaybackIntent | null {
+  if (!value || typeof value !== 'object') return null;
+  const intent = (value as { learningPathPlayback?: unknown }).learningPathPlayback;
+  if (!intent || typeof intent !== 'object') return null;
+
+  const playback = intent as {
+    pathId?: unknown;
+    stepId?: unknown;
+    episodeId?: unknown;
+    nextStepId?: unknown;
+  };
+  if (
+    typeof playback.pathId !== 'string'
+    || typeof playback.stepId !== 'string'
+    || typeof playback.episodeId !== 'string'
+    || !(typeof playback.nextStepId === 'string' || playback.nextStepId === null)
+  ) return null;
+
+  return {
+    pathId: playback.pathId,
+    stepId: playback.stepId,
+    episodeId: playback.episodeId,
+    nextStepId: playback.nextStepId,
+  };
+}
+
 export default function PodcastDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
-  const { currentEpisode, isPlaying, togglePlay, playEpisode } = useAudioPlayer();
+  const { currentEpisode, isPlaying, currentTime, duration, togglePlay, playEpisode } = useAudioPlayer();
+  const { playVideo, currentVideo } = useVideoPlayer();
+  const pathIntent = useMemo(
+    () => getLearningPathPlaybackIntent(location.state),
+    [location.state]
+  );
+  const pathIntentKey = pathIntent
+    ? `${pathIntent.pathId}:${pathIntent.stepId}:${pathIntent.episodeId}`
+    : null;
+  const autoStartedPathIntentRef = useRef<string | null>(null);
+  const completingPathIntentRef = useRef<string | null>(null);
 
   const [podcast, setPodcast] = useState<Podcast | null>(null);
   const [episodes, setEpisodes] = useState<Episode[]>([]);
@@ -132,13 +183,20 @@ export default function PodcastDetailPage() {
   const [bookmarkTime, setBookmarkTime] = useState('0:00');
   const [visibleEpisodes, setVisibleEpisodes] = useState(EPISODES_PER_PAGE);
   const [episodeSort, setEpisodeSort] = useState<EpisodeSort>('series');
+  const [episodeSearch, setEpisodeSearch] = useState('');
+  const [seasonFilter, setSeasonFilter] = useState<SeasonFilter>('all');
   const [descExpanded, setDescExpanded] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [pathCompletionStatus, setPathCompletionStatus] = useState<'idle' | 'saving' | 'error'>('idle');
+  const [pathCompletionError, setPathCompletionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
 
     let cancelled = false;
+    setEpisodeSearch('');
+    setSeasonFilter('all');
+    setEpisodeSort('series');
     const fetchData = async () => {
       const cached = readDetailCache(id);
       if (cached) {
@@ -262,6 +320,19 @@ export default function PodcastDetailPage() {
     return earliest?.image_url || '';
   }, [episodes]);
 
+  const latestEpisode = useMemo(
+    () => [...episodes].sort(byLatest)[0],
+    [episodes]
+  );
+
+  const seasonNumbers = useMemo(
+    () => [...new Set(episodes.map((episode) => episodeSeason(episode.title))
+      .filter((season): season is number => season !== null))].sort((a, b) => a - b),
+    [episodes]
+  );
+  const hasUnassignedSeason = episodes.some((episode) => episodeSeason(episode.title) === null);
+  const hasSeasonGroups = seasonNumbers.length + (hasUnassignedSeason ? 1 : 0) > 1;
+
   const orderedEpisodes = useMemo(() => {
     const sorted = [...episodes];
     if (episodeSort === 'series') sorted.sort(bySeries);
@@ -270,6 +341,146 @@ export default function PodcastDetailPage() {
     else sorted.sort(byLatest);
     return sorted;
   }, [episodes, episodeSort]);
+
+  const matchingEpisodes = useMemo(() => {
+    const query = episodeSearch.trim();
+    if (!query) return orderedEpisodes;
+    return orderedEpisodes.filter((episode) =>
+      matchesAnyArabicSearch(query, episode.title, episode.description, episode.source_podcast_title || '')
+    );
+  }, [episodeSearch, orderedEpisodes]);
+
+  const seasonFilteredEpisodes = useMemo(() => {
+    const filtered = seasonFilter === 'all'
+      ? matchingEpisodes
+      : matchingEpisodes.filter((episode) => {
+      const season = episodeSeason(episode.title);
+      return seasonFilter === 'unassigned' ? season === null : season === seasonFilter;
+    });
+    const groups = new Map<number | null, Episode[]>();
+    filtered.forEach((episode) => {
+      const season = episodeSeason(episode.title);
+      const group = groups.get(season);
+      if (group) group.push(episode);
+      else groups.set(season, [episode]);
+    });
+    return [...groups.keys()]
+      .sort((a, b) => a === null ? 1 : b === null ? -1 : a - b)
+      .flatMap((season) => groups.get(season) || []);
+  }, [matchingEpisodes, seasonFilter]);
+
+  const seasonEpisodeCounts = useMemo(() => {
+    const counts = new Map<number | null, number>();
+    seasonFilteredEpisodes.forEach((episode) => {
+      const season = episodeSeason(episode.title);
+      counts.set(season, (counts.get(season) || 0) + 1);
+    });
+    return counts;
+  }, [seasonFilteredEpisodes]);
+
+  const visibleEpisodeList = seasonFilteredEpisodes.slice(0, visibleEpisodes);
+
+  useEffect(() => {
+    completingPathIntentRef.current = null;
+    setPathCompletionStatus('idle');
+    setPathCompletionError(null);
+  }, [pathIntentKey]);
+
+  useEffect(() => {
+    if (!pathIntent || !pathIntentKey || !podcast) return;
+    const episode = episodes.find((item) => item.id === pathIntent.episodeId);
+    if (!episode) return;
+
+    const episodeIndex = orderedEpisodes.findIndex((item) => item.id === episode.id);
+    if (episodeIndex >= 0) {
+      setVisibleEpisodes((current) => Math.max(current, episodeIndex + 1));
+    }
+
+    if (autoStartedPathIntentRef.current === pathIntentKey) return;
+    autoStartedPathIntentRef.current = pathIntentKey;
+    if (currentEpisode?.id === episode.id) {
+      if (!isPlaying) togglePlay();
+    } else if (episode.audio_url) {
+      playEpisode(episode, podcast, [episode]);
+    }
+  }, [
+    currentEpisode?.id,
+    episodes,
+    isPlaying,
+    orderedEpisodes,
+    pathIntent,
+    pathIntentKey,
+    playEpisode,
+    podcast,
+    togglePlay,
+  ]);
+
+  useEffect(() => {
+    if (!pathIntent) return undefined;
+    const episodeIndex = orderedEpisodes.findIndex((item) => item.id === pathIntent.episodeId);
+    if (episodeIndex < 0 || episodeIndex >= visibleEpisodes) return undefined;
+
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`podcast-episode-${pathIntent.episodeId}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [orderedEpisodes, pathIntent, visibleEpisodes]);
+
+  useEffect(() => {
+    if (
+      !pathIntent
+      || !pathIntentKey
+      || !user
+      || currentEpisode?.id !== pathIntent.episodeId
+      || duration <= 0
+      || currentTime < duration * 0.9
+      || pathCompletionStatus !== 'idle'
+      || completingPathIntentRef.current === pathIntentKey
+    ) return;
+
+    completingPathIntentRef.current = pathIntentKey;
+    setPathCompletionStatus('saving');
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('complete_learning_step', {
+          p_step_id: pathIntent.stepId,
+          p_completed: true,
+        });
+        if (error) throw error;
+        if (!(data as { success?: boolean } | null)?.success) {
+          throw new Error('تعذّر حفظ إكمال الخطوة في المسار.');
+        }
+        navigate('/learning-paths', {
+          replace: true,
+          state: {
+            learningPathResume: {
+              pathId: pathIntent.pathId,
+              stepId: pathIntent.nextStepId || pathIntent.stepId,
+            },
+          },
+        });
+      } catch (error) {
+        console.error('Failed to complete learning path step after listening', error);
+        completingPathIntentRef.current = null;
+        setPathCompletionError(
+          error instanceof Error ? error.message : 'تعذّر حفظ إكمال الخطوة في المسار.'
+        );
+        setPathCompletionStatus('error');
+      }
+    })();
+  }, [
+    currentEpisode?.id,
+    currentTime,
+    duration,
+    navigate,
+    pathCompletionStatus,
+    pathIntent,
+    pathIntentKey,
+    user,
+  ]);
 
   const handlePlayEpisode = (ep: Episode) => {
     if (currentEpisode?.id === ep.id) {
@@ -352,6 +563,36 @@ export default function PodcastDetailPage() {
 
   return (
     <Layout title="البودكاست">
+      {pathIntent && (
+        <div
+          role={pathCompletionStatus === 'error' ? 'alert' : 'status'}
+          className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+            pathCompletionStatus === 'error'
+              ? 'border-error-200 bg-error-50 text-error-700 dark:border-error-900/40 dark:bg-error-900/20 dark:text-error-300'
+              : 'border-primary-200 bg-primary-50 text-primary-800 dark:border-primary-900/40 dark:bg-primary-900/20 dark:text-primary-200'
+          }`}
+        >
+          <p>
+            {pathCompletionStatus === 'saving'
+              ? 'تم الاستماع إلى 90٪ من الحلقة. جارٍ حفظ الخطوة والعودة للمسار...'
+              : pathCompletionError || 'ستكتمل خطوة المسار تلقائياً بعد الاستماع إلى 90٪ من الحلقة المرتبطة.'}
+          </p>
+          {pathCompletionStatus === 'error' && (
+            <button
+              type="button"
+              onClick={() => {
+                completingPathIntentRef.current = null;
+                setPathCompletionError(null);
+                setPathCompletionStatus('idle');
+              }}
+              className="shrink-0 rounded-lg bg-error-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-error-700"
+            >
+              أعد المحاولة
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Back button */}
       <button
         onClick={() => navigate('/podcasts')}
@@ -512,41 +753,195 @@ export default function PodcastDetailPage() {
         </div>
       </div>
 
-      {/* Episodes list */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white shadow-lg shadow-primary-600/20">
-            <Headphones size={20} />
-          </span>
-          <div>
-            <h2 className="text-lg font-extrabold text-neutral-900 dark:text-white">الحلقات</h2>
-            <p className="mt-0.5 text-xs text-neutral-400">استمع بترتيبك، وكمّل من حيث ما وقفت</p>
+      {latestEpisode && (
+        <section
+          aria-label="أحدث حلقة"
+          className="relative mb-6 overflow-hidden rounded-3xl border border-primary-800/20 bg-gradient-to-br from-neutral-950 via-primary-950 to-primary-900 text-white shadow-xl shadow-primary-950/10"
+        >
+          <div className="pointer-events-none absolute -left-12 -top-16 h-56 w-56 rounded-full bg-accent-400/15 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 right-1/3 h-56 w-56 rounded-full bg-primary-300/10 blur-3xl" />
+          <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
+            <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-white/10 shadow-lg sm:h-28 sm:w-28">
+              {(() => {
+                const cover = podcastCoverUrl(podcast, latestEpisode.image_url || episodeCover);
+                return cover ? (
+                  <OptimizedImage src={cover} alt="" width={224} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-3xl font-extrabold text-white">
+                    {latestEpisode.title.charAt(0)}
+                  </div>
+                );
+              })()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-300/25 bg-accent-300/10 px-3 py-1 text-xs font-bold text-accent-200">
+                <Star size={13} fill="currentColor" />
+                أحدث حلقة
+              </span>
+              <h2 className="mt-3 line-clamp-2 text-lg font-extrabold leading-snug sm:text-xl">
+                {latestEpisode.title}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-primary-100/75">
+                {latestEpisode.duration_seconds > 0 && (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock size={13} />
+                    {formatDuration(latestEpisode.duration_seconds)}
+                  </span>
+                )}
+                <span>{formatRelativeTime(latestEpisode.published_at)}</span>
+              </div>
+            </div>
+            <Button
+              variant="accent"
+              size="lg"
+              disabled={!latestEpisode.audio_url}
+              onClick={() => handlePlayEpisode(latestEpisode)}
+              rightIcon={
+                currentEpisode?.id === latestEpisode.id && isPlaying
+                  ? <Pause size={18} fill="currentColor" />
+                  : <Play size={18} fill="currentColor" />
+              }
+              className="w-full justify-center sm:w-auto"
+            >
+              {currentEpisode?.id === latestEpisode.id && isPlaying ? 'إيقاف مؤقت' : 'استمع الآن'}
+            </Button>
           </div>
-        </div>
-        <div className="flex min-w-0 w-full items-center gap-2 sm:w-auto">
-          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto no-scrollbar">
-            {episodeSortOptions.map((option) => (
+        </section>
+      )}
+
+      {/* Episodes list */}
+      <section aria-labelledby="podcast-episodes-heading" className="mb-4">
+        <div className="mb-4 rounded-2xl border border-neutral-200 bg-white p-3 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white shadow-lg shadow-primary-600/20">
+                <Headphones size={20} />
+              </span>
+              <div>
+                <h2 id="podcast-episodes-heading" className="text-lg font-extrabold text-neutral-900 dark:text-white">الحلقات</h2>
+                <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">ابحث عن حلقة أو رتّب القائمة بالطريقة التي تناسبك</p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-full bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+              {seasonFilter !== 'all'
+                ? `${seasonFilteredEpisodes.length} حلقة`
+                : episodeSearch
+                  ? `${seasonFilteredEpisodes.length} من ${orderedEpisodes.length} حلقة`
+                  : `${orderedEpisodes.length}${usesHostFeed ? ' حلقة من المكتبة' : ' حلقة'}`}
+            </span>
+          </div>
+
+          {hasSeasonGroups && (
+            <div role="group" aria-label="تصفية حسب الموسم" className="mt-4 flex gap-2 overflow-x-auto border-t border-neutral-100 pt-3 no-scrollbar dark:border-neutral-800">
               <button
-                key={option.value}
-                onClick={() => setEpisodeSort(option.value)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
-                  episodeSort === option.value
-                    ? 'bg-primary-600 text-white'
-                    : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-primary-50 dark:hover:bg-primary-900/30'
+                type="button"
+                onClick={() => {
+                  setSeasonFilter('all');
+                  setVisibleEpisodes(EPISODES_PER_PAGE);
+                }}
+                aria-pressed={seasonFilter === 'all'}
+                className={`flex-shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  seasonFilter === 'all'
+                    ? 'bg-primary-700 text-white'
+                    : 'bg-neutral-100 text-neutral-600 hover:bg-primary-50 dark:bg-neutral-800 dark:text-neutral-300'
                 }`}
               >
-                {option.label}
+                كل المواسم
               </button>
-            ))}
+              {seasonNumbers.map((season) => (
+                <button
+                  key={season}
+                  type="button"
+                  onClick={() => {
+                    setSeasonFilter(season);
+                    setVisibleEpisodes(EPISODES_PER_PAGE);
+                  }}
+                  aria-pressed={seasonFilter === season}
+                  className={`flex-shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    seasonFilter === season
+                      ? 'bg-primary-700 text-white'
+                      : 'bg-neutral-100 text-neutral-600 hover:bg-primary-50 dark:bg-neutral-800 dark:text-neutral-300'
+                  }`}
+                >
+                  الموسم {season}
+                </button>
+              ))}
+              {hasUnassignedSeason && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSeasonFilter('unassigned');
+                    setVisibleEpisodes(EPISODES_PER_PAGE);
+                  }}
+                  aria-pressed={seasonFilter === 'unassigned'}
+                  className={`flex-shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    seasonFilter === 'unassigned'
+                      ? 'bg-primary-700 text-white'
+                      : 'bg-neutral-100 text-neutral-600 hover:bg-primary-50 dark:bg-neutral-800 dark:text-neutral-300'
+                  }`}
+                >
+                  حلقات أخرى
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Search size={17} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+              <input
+                type="search"
+                value={episodeSearch}
+                onChange={(event) => {
+                  setEpisodeSearch(event.target.value);
+                  setVisibleEpisodes(EPISODES_PER_PAGE);
+                }}
+                placeholder="ابحث في عناوين الحلقات..."
+                aria-label="ابحث في حلقات البودكاست"
+                className="w-full rounded-xl border border-neutral-200 bg-neutral-50 py-2.5 pl-10 pr-10 text-sm text-neutral-900 outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/15 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white dark:focus:bg-neutral-900"
+              />
+              {episodeSearch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEpisodeSearch('');
+                    setVisibleEpisodes(EPISODES_PER_PAGE);
+                  }}
+                  aria-label="مسح البحث عن الحلقات"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-neutral-400 transition hover:bg-neutral-200 hover:text-neutral-700 dark:hover:bg-neutral-700 dark:hover:text-neutral-200"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+            <div role="group" aria-label="ترتيب الحلقات" className="flex min-w-0 gap-1.5 overflow-x-auto no-scrollbar">
+              {episodeSortOptions.map((option) => (
+                <button
+                  key={option.value}
+                  onClick={() => {
+                    setEpisodeSort(option.value);
+                    setVisibleEpisodes(EPISODES_PER_PAGE);
+                  }}
+                  aria-pressed={episodeSort === option.value}
+                  className={`rounded-lg px-3 py-2 text-xs font-bold whitespace-nowrap transition-all ${
+                    episodeSort === option.value
+                      ? 'bg-primary-600 text-white shadow-sm'
+                      : 'bg-neutral-100 text-neutral-600 hover:bg-primary-50 hover:text-primary-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-primary-900/30'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <span className="shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-bold text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400 whitespace-nowrap">
-            {orderedEpisodes.length} {usesHostFeed ? 'حلقة متاحة' : 'حلقة'}
-          </span>
         </div>
-      </div>
 
       <div className="space-y-2.5">
-        {orderedEpisodes.slice(0, visibleEpisodes).map((ep, idx) => {
+        {visibleEpisodeList.map((ep, idx) => {
+          const season = episodeSeason(ep.title);
+          const previousSeason = idx > 0 ? episodeSeason(visibleEpisodeList[idx - 1].title) : null;
+          const startsSeasonGroup = seasonNumbers.length > 0 && (idx === 0 || season !== previousSeason);
+          const seasonEpisodeCount = seasonEpisodeCounts.get(season) || 0;
           const isCurrent = currentEpisode?.id === ep.id;
           const hist = historyMap.get(ep.id);
           const isCompleted = hist?.completed;
@@ -555,8 +950,17 @@ export default function PodcastDetailPage() {
             : 0;
 
           return (
+            <Fragment key={ep.id}>
+            {startsSeasonGroup && (
+              <div className="flex items-center justify-between gap-3 px-1 pb-1 pt-3 first:pt-0">
+                <h3 className="text-sm font-extrabold text-neutral-800 dark:text-neutral-100">
+                  {season === null ? 'حلقات أخرى' : `الموسم ${season}`}
+                </h3>
+                <span className="text-xs font-semibold text-neutral-400">{seasonEpisodeCount} حلقة</span>
+              </div>
+            )}
             <div
-              key={ep.id}
+              id={`podcast-episode-${ep.id}`}
               className={`group relative card-base overflow-hidden transition-all animate-fade-in-up hover:shadow-card-hover ${
                 isCurrent ? 'ring-2 ring-primary-500' : 'hover:-translate-y-0.5'
               }`}
@@ -564,7 +968,7 @@ export default function PodcastDetailPage() {
             >
               {isCurrent && <span className="absolute right-0 top-0 h-full w-1 bg-primary-500" />}
 
-              <div className="flex items-center gap-3.5 p-3.5 sm:p-4">
+              <div className="flex items-start gap-3 p-3 sm:items-center sm:gap-3.5 sm:p-4">
                 {/* Episode image */}
                 <div className="relative flex-shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-neutral-200 dark:bg-neutral-800">
                   {(() => {
@@ -588,7 +992,7 @@ export default function PodcastDetailPage() {
                     </span>
                   </button>
                   <span className="absolute -left-1 -top-1 flex min-w-[20px] items-center justify-center rounded-full border border-neutral-200 bg-white px-1 text-[10px] font-extrabold text-neutral-500 shadow-sm dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400">
-                    {idx + 1}
+                    {episodeNumber(ep.title) ?? idx + 1}
                   </span>
                 </div>
 
@@ -596,12 +1000,12 @@ export default function PodcastDetailPage() {
                 <div className="min-w-0 flex-1">
                   <div className="mb-0.5 flex items-center gap-2">
                     {isCompleted && <CheckCircle2 size={15} className="flex-shrink-0 text-success-500" />}
-                    <h3 className="truncate text-sm font-extrabold text-neutral-900 dark:text-neutral-100">
+                    <h3 className="line-clamp-2 break-words text-sm font-extrabold leading-snug text-neutral-900 dark:text-neutral-100">
                       {ep.title}
                     </h3>
                   </div>
                   {ep.description && (
-                    <p className="line-clamp-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">
+                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-neutral-500 dark:text-neutral-400">
                       {plainText(ep.description)}
                     </p>
                   )}
@@ -638,13 +1042,13 @@ export default function PodcastDetailPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex flex-shrink-0 items-center gap-1.5">
+                <div className="flex flex-shrink-0 items-center gap-1 sm:gap-1.5">
                   <button
                     onClick={() => toggleEpisodeFavorite(ep.id)}
                     disabled={!user}
                     aria-label={favoriteEpisodeIds.has(ep.id) ? 'إزالة الحلقة من المفضلة' : 'إضافة الحلقة للمفضلة'}
                     title={user ? (favoriteEpisodeIds.has(ep.id) ? 'إزالة من المفضلة' : 'إضافة للمفضلة') : 'سجّل دخول لإضافة للمفضلة'}
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors disabled:opacity-40 ${
+                    className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-40 sm:h-9 sm:w-9 sm:rounded-xl ${
                       favoriteEpisodeIds.has(ep.id)
                         ? 'bg-error-50 text-error-500 dark:bg-error-900/20'
                         : 'text-neutral-400 hover:bg-neutral-100 hover:text-error-500 dark:hover:bg-neutral-800'
@@ -652,8 +1056,42 @@ export default function PodcastDetailPage() {
                   >
                     <Heart size={16} fill={favoriteEpisodeIds.has(ep.id) ? 'currentColor' : 'none'} />
                   </button>
+                  {(() => {
+                    const ytId = youtubeIdForEpisode(ep.id, ep.description);
+                    if (!ytId) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => playVideo({
+                          id: ytId,
+                          title: ep.title,
+                          channelName: podcast?.host?.name_ar || podcast?.host_name || '',
+                          channelSlug: hostSlug,
+                          channelUrl: host?.social_links?.youtube || '',
+                        }, orderedEpisodes
+                          .map((e) => {
+                            const vid = youtubeIdForEpisode(e.id, e.description);
+                            if (!vid) return null;
+                            return {
+                              id: vid,
+                              title: e.title,
+                              channelName: podcast?.host?.name_ar || podcast?.host_name || '',
+                              channelSlug: hostSlug,
+                              channelUrl: host?.social_links?.youtube || '',
+                            };
+                          })
+                          .filter((v): v is NonNullable<typeof v> => v !== null))}
+                        className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors sm:h-9 sm:w-9 sm:rounded-xl ${
+                          currentVideo?.id === ytId ? 'bg-red-50 text-red-600 dark:bg-red-900/20' : 'text-neutral-400 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-800'
+                        }`}
+                        title="تشغيل فيديو الحلقة الحقيقي (يوتيوب)"
+                        aria-label="تشغيل فيديو يوتيوب للحلقة"
+                      >
+                        <Video size={16} />
+                      </button>
+                    );
+                  })()}
                   <DownloadButton episode={ep} podcast={podcast} compact />
-
                   {/* Expand button */}
                   <button
                     onClick={() => {
@@ -662,7 +1100,7 @@ export default function PodcastDetailPage() {
                       setNoteText(epNote?.content || '');
                     }}
                     aria-label={expandedEp === ep.id ? 'إخفاء التفاصيل' : 'عرض التفاصيل'}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 sm:h-9 sm:w-9 sm:rounded-xl"
                   >
                     <ChevronDown size={17} className={`transition-transform ${expandedEp === ep.id ? 'rotate-180' : ''}`} />
                   </button>
@@ -750,20 +1188,39 @@ export default function PodcastDetailPage() {
                 </div>
               )}
             </div>
+            </Fragment>
           );
         })}
       </div>
 
-      {orderedEpisodes.length > visibleEpisodes && (
+      {seasonFilteredEpisodes.length > visibleEpisodes && (
         <button
           onClick={() => setVisibleEpisodes((v) => v + EPISODES_PER_PAGE)}
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-200 bg-primary-50/60 py-3 text-sm font-bold text-primary-700 transition-all hover:border-primary-400 hover:bg-primary-100 dark:border-primary-900 dark:bg-primary-950/20 dark:text-primary-300 dark:hover:bg-primary-900/30"
         >
           <ChevronDown size={16} />
-          عرض المزيد ({orderedEpisodes.length - visibleEpisodes} حلقة متبقية)
+          عرض المزيد ({seasonFilteredEpisodes.length - visibleEpisodes} حلقة متبقية)
         </button>
       )}
 
+      {seasonFilteredEpisodes.length === 0 && episodes.length > 0 && (
+        <div className="rounded-2xl border border-dashed border-neutral-300 bg-white/70 px-4 py-10 text-center dark:border-neutral-700 dark:bg-neutral-900/50">
+          <Search size={24} className="mx-auto mb-2 text-neutral-400" />
+          <p className="font-semibold text-neutral-600 dark:text-neutral-300">
+            {episodeSearch ? 'لا توجد حلقات تطابق بحثك' : 'لا توجد حلقات في هذا القسم'}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setEpisodeSearch('');
+              setSeasonFilter('all');
+            }}
+            className="mt-3 text-sm font-bold text-primary-600 hover:underline dark:text-primary-400"
+          >
+            عرض كل الحلقات
+          </button>
+        </div>
+      )}
       {episodes.length === 0 && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
@@ -772,6 +1229,7 @@ export default function PodcastDetailPage() {
           <p className="text-neutral-500 dark:text-neutral-400 font-semibold">لا توجد حلقات بعد</p>
         </div>
       )}
+      </section>
     </Layout>
   );
 }

@@ -198,6 +198,7 @@ export default function MissionsPage() {
                 proof_url: proofUrl || null,
                 proof_submitted_at: now,
                 review_status: 'pending',
+                review_notes: null,
               }
             : um
         )
@@ -206,6 +207,7 @@ export default function MissionsPage() {
       void result;
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'تعذّر إرسال الإثبات');
+      throw err;
     } finally {
       setSaving(false);
     }
@@ -408,6 +410,7 @@ export default function MissionsPage() {
                   userMission={um}
                   onComplete={handleComplete}
                   onStart={handleStart}
+                  onAccept={(missionId) => void handleAcceptMission(missionId)}
                   saving={saving}
                 />
               ))}

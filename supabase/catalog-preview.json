@@ -5,8 +5,8 @@
     "shows": [
       {
         "title": "الفجر",
-        "type": "cultural",
-        "episodes": 542
+        "type": "news",
+        "episodes": 544
       },
       {
         "title": "فنجان مع عبدالرحمن أبومالح",
@@ -16,7 +16,7 @@
       {
         "title": "مرتدة",
         "type": "religious",
-        "episodes": 259
+        "episodes": 261
       },
       {
         "title": "سقراط مع عمر الجريسي",
@@ -26,7 +26,7 @@
       {
         "title": "سوالف بزنس مع مشهور الدبيان",
         "type": "professional",
-        "episodes": 179
+        "episodes": 180
       },
       {
         "title": "بودكاست مربّع | مع حاتم النجار",
@@ -35,7 +35,7 @@
       },
       {
         "title": "بُكرة مع سلمى وعمرو",
-        "type": "cultural",
+        "type": "sports",
         "episodes": 145
       },
       {
@@ -50,7 +50,7 @@
       },
       {
         "title": "أشياء غيرتنا",
-        "type": "scientific",
+        "type": "history",
         "episodes": 74
       },
       {
@@ -60,8 +60,8 @@
       },
       {
         "title": "درجة أولى",
-        "type": "cultural",
-        "episodes": 49
+        "type": "sports",
+        "episodes": 51
       },
       {
         "title": "أرباح",
@@ -74,28 +74,28 @@
         "episodes": 33
       },
       {
+        "title": "الكاجولز",
+        "type": "cultural",
+        "episodes": 26
+      },
+      {
         "title": "آدم مع محمد الحاجي",
-        "type": "scientific",
+        "type": "psychology",
         "episodes": 24
       },
       {
-        "title": "الكاجولز",
-        "type": "cultural",
+        "title": "النشرة السينمائية",
+        "type": "news",
         "episodes": 24
       },
       {
         "title": "تماس",
-        "type": "cultural",
+        "type": "sports",
         "episodes": 24
       },
       {
         "title": "ذا قال",
         "type": "cultural",
-        "episodes": 23
-      },
-      {
-        "title": "النشرة السينمائية",
-        "type": "professional",
         "episodes": 23
       },
       {
@@ -109,13 +109,13 @@
         "episodes": 19
       },
       {
-        "title": "الصفحة الأخيرة",
-        "type": "cultural",
+        "title": "مع التجار",
+        "type": "religious",
         "episodes": 13
       },
       {
-        "title": "مع التجار",
-        "type": "religious",
+        "title": "الصفحة الأخيرة",
+        "type": "cultural",
         "episodes": 13
       },
       {
@@ -124,19 +124,19 @@
         "episodes": 12
       },
       {
+        "title": "على بياض",
+        "type": "sports",
+        "episodes": 10
+      },
+      {
         "title": "احتيال",
         "type": "cultural",
         "episodes": 9
       },
       {
-        "title": "على بياض",
-        "type": "cultural",
-        "episodes": 8
-      },
-      {
         "title": "بالخبرة مع ياسر القحطاني",
-        "type": "cultural",
-        "episodes": 6
+        "type": "sports",
+        "episodes": 8
       },
       {
         "title": "الأشياء",
@@ -156,7 +156,7 @@
     "shows": [
       {
         "title": "استشارة مع سارة",
-        "type": "cultural",
+        "type": "relationships",
         "episodes": 229
       },
       {
@@ -166,8 +166,8 @@
       },
       {
         "title": "جناية",
-        "type": "cultural",
-        "episodes": 125
+        "type": "psychology",
+        "episodes": 126
       },
       {
         "title": "أسمار",
@@ -181,7 +181,7 @@
       },
       {
         "title": "كنبة السبت",
-        "type": "cultural",
+        "type": "psychology",
         "episodes": 92
       },
       {
@@ -191,8 +191,13 @@
       },
       {
         "title": "بعد التسعين",
-        "type": "cultural",
+        "type": "news",
         "episodes": 69
+      },
+      {
+        "title": "قصة مع خالد",
+        "type": "philosophy",
+        "episodes": 53
       },
       {
         "title": "أزرق",
@@ -201,18 +206,18 @@
       },
       {
         "title": "هدوء",
-        "type": "scientific",
+        "type": "philosophy",
         "episodes": 50
       },
       {
         "title": "مسيان",
         "type": "cultural",
-        "episodes": 45
+        "episodes": 47
       },
       {
         "title": "الغرفة",
         "type": "professional",
-        "episodes": 44
+        "episodes": 45
       },
       {
         "title": "لمحات",
@@ -232,7 +237,7 @@
       {
         "title": "قبس مع خالد اليحيا",
         "type": "cultural",
-        "episodes": 32
+        "episodes": 33
       },
       {
         "title": "وش السالفة",
@@ -260,14 +265,59 @@
         "episodes": 20
       },
       {
-        "title": "Quizeculo كويزيكيلو",
+        "title": "زينة الحياة",
+        "type": "relationships",
+        "episodes": 20
+      },
+      {
+        "title": "وادي عبقر",
+        "type": "religious",
+        "episodes": 20
+      },
+      {
+        "title": "عند اللزوم",
         "type": "scientific",
+        "episodes": 20
+      },
+      {
+        "title": "سوق الزل",
+        "type": "philosophy",
+        "episodes": 18
+      },
+      {
+        "title": "Quizeculo كويزيكيلو",
+        "type": "health",
         "episodes": 17
       },
       {
+        "title": "بصراحة | Besarahah",
+        "type": "professional",
+        "episodes": 17
+      },
+      {
+        "title": "بودكاست جينا",
+        "type": "professional",
+        "episodes": 16
+      },
+      {
         "title": "بيت الوجود",
-        "type": "cultural",
+        "type": "news",
         "episodes": 15
+      },
+      {
+        "title": "هيل",
+        "type": "cultural",
+        "episodes": 14
+      },
+      {
+        "title": "أشياء ما يقولها لك طبيبك",
+        "type": "relationships",
+        "episodes": 13
+      },
+      {
+        "title": "مع عادل",
+        "type": "scientific",
+        "episodes": 13
       },
       {
         "title": "نجاة",
@@ -276,13 +326,28 @@
       },
       {
         "title": "سهالات",
-        "type": "cultural",
+        "type": "comedy",
+        "episodes": 11
+      },
+      {
+        "title": "يوريكا",
+        "type": "scientific",
         "episodes": 11
       },
       {
         "title": "الجود",
         "type": "religious",
         "episodes": 10
+      },
+      {
+        "title": "هامش ربح",
+        "type": "professional",
+        "episodes": 10
+      },
+      {
+        "title": "كيف الصحة",
+        "type": "health",
+        "episodes": 8
       },
       {
         "title": "تكوين",
@@ -292,7 +357,7 @@
       {
         "title": "ممكن نتكلم..",
         "type": "religious",
-        "episodes": 5
+        "episodes": 6
       },
       {
         "title": "البيت",
@@ -300,19 +365,39 @@
         "episodes": 5
       },
       {
-        "title": "منصاف",
+        "title": "آرشز",
         "type": "cultural",
-        "episodes": 3
+        "episodes": 5
+      },
+      {
+        "title": "زورق مع محمد الخميس",
+        "type": "religious",
+        "episodes": 5
       },
       {
         "title": "لو حسبناها",
         "type": "professional",
-        "episodes": 2
+        "episodes": 4
+      },
+      {
+        "title": "منصاف",
+        "type": "philosophy",
+        "episodes": 3
       },
       {
         "title": "بروتين | Protein",
-        "type": "scientific",
+        "type": "psychology",
         "episodes": 2
+      },
+      {
+        "title": "ايش القصة؟",
+        "type": "religious",
+        "episodes": 1
+      },
+      {
+        "title": "بودكاست قطايف",
+        "type": "religious",
+        "episodes": 1
       }
     ]
   },
@@ -323,7 +408,7 @@
       {
         "title": "Eib | عيب",
         "type": "professional",
-        "episodes": 212
+        "episodes": 213
       },
       {
         "title": "لحظة مع ميس",
@@ -332,27 +417,27 @@
       },
       {
         "title": "Almostajad | المُستجَد",
-        "type": "professional",
+        "type": "news",
         "episodes": 152
       },
       {
         "title": "Dom Tak | دُمْ تَكْ",
-        "type": "cultural",
+        "type": "philosophy",
         "episodes": 134
       },
       {
         "title": "1001 Nights | ألف ليلة وليلة",
-        "type": "scientific",
+        "type": "history",
         "episodes": 133
       },
       {
         "title": "مَنبِت | Manbet",
-        "type": "scientific",
+        "type": "history",
         "episodes": 126
       },
       {
         "title": "Juha | جحا",
-        "type": "cultural",
+        "type": "kids",
         "episodes": 115
       },
       {
@@ -367,12 +452,12 @@
       },
       {
         "title": "رحلة المصارعة",
-        "type": "scientific",
+        "type": "sports",
         "episodes": 85
       },
       {
         "title": "The Parliament | البرلمان",
-        "type": "cultural",
+        "type": "news",
         "episodes": 74
       },
       {
@@ -382,16 +467,21 @@
       },
       {
         "title": "قهوة وخبرية مع مايا حجيج",
-        "type": "professional",
+        "type": "news",
         "episodes": 68
       },
       {
         "title": "Tiki-taka | تيكي تاكا",
-        "type": "cultural",
+        "type": "sports",
         "episodes": 67
       },
       {
         "title": "كرسي الإثنين",
+        "type": "cultural",
+        "episodes": 62
+      },
+      {
+        "title": "Basel Meets",
         "type": "cultural",
         "episodes": 62
       },
@@ -402,7 +492,7 @@
       },
       {
         "title": "Sindbad | سندباد",
-        "type": "cultural",
+        "type": "travel",
         "episodes": 49
       },
       {
@@ -417,7 +507,7 @@
       },
       {
         "title": "قصص من فلسطين",
-        "type": "scientific",
+        "type": "history",
         "episodes": 44
       },
       {
@@ -442,7 +532,7 @@
       },
       {
         "title": "أحاديث بتشبهنا",
-        "type": "cultural",
+        "type": "relationships",
         "episodes": 36
       },
       {
@@ -452,7 +542,7 @@
       },
       {
         "title": "Alsilah | الصلة",
-        "type": "cultural",
+        "type": "relationships",
         "episodes": 34
       },
       {
@@ -463,21 +553,21 @@
       {
         "title": "Bar Bahr | بر بحر",
         "type": "professional",
-        "episodes": 32
+        "episodes": 33
       },
       {
         "title": "Mahdoom | مهضوم",
-        "type": "scientific",
+        "type": "kids",
         "episodes": 31
       },
       {
         "title": "ناعم و فلفول",
-        "type": "cultural",
+        "type": "news",
         "episodes": 30
       },
       {
         "title": "حياتنا كورة مع محمد عواد",
-        "type": "cultural",
+        "type": "news",
         "episodes": 28
       },
       {
@@ -507,7 +597,7 @@
       },
       {
         "title": "مد وجزر | Mad wa Jazr",
-        "type": "cultural",
+        "type": "philosophy",
         "episodes": 25
       },
       {
@@ -537,12 +627,12 @@
       },
       {
         "title": "Secret of Art | سر الارت",
-        "type": "cultural",
+        "type": "kids",
         "episodes": 23
       },
       {
         "title": "Eyab | إياب",
-        "type": "cultural",
+        "type": "psychology",
         "episodes": 22
       },
       {
@@ -582,17 +672,12 @@
       },
       {
         "title": "Saad | صاد",
-        "type": "cultural",
+        "type": "technology",
         "episodes": 12
       },
       {
-        "title": "Binbir Gece Masalları",
-        "type": "cultural",
-        "episodes": 11
-      },
-      {
         "title": "محطات",
-        "type": "cultural",
+        "type": "relationships",
         "episodes": 11
       },
       {
@@ -601,18 +686,23 @@
         "episodes": 11
       },
       {
+        "title": "Binbir Gece Masalları",
+        "type": "cultural",
+        "episodes": 11
+      },
+      {
         "title": "Mal Amal: Podcast about Labour Rights",
         "type": "cultural",
         "episodes": 11
       },
       {
-        "title": "Nafas | نَفَس",
-        "type": "cultural",
+        "title": "الرسول",
+        "type": "religious",
         "episodes": 10
       },
       {
-        "title": "الرسول",
-        "type": "religious",
+        "title": "Nafas | نَفَس",
+        "type": "cultural",
         "episodes": 10
       },
       {
@@ -622,7 +712,7 @@
       },
       {
         "title": "Taalimna | تعليمنا",
-        "type": "scientific",
+        "type": "technology",
         "episodes": 10
       },
       {
@@ -636,18 +726,23 @@
         "episodes": 10
       },
       {
+        "title": "نبات | Nabat",
+        "type": "relationships",
+        "episodes": 10
+      },
+      {
         "title": "Indymedia | إندِميديا",
-        "type": "cultural",
+        "type": "news",
         "episodes": 9
       },
       {
         "title": "Mija | بنتي",
-        "type": "cultural",
+        "type": "scientific",
         "episodes": 9
       },
       {
         "title": "واحد صفر",
-        "type": "scientific",
+        "type": "sports",
         "episodes": 9
       },
       {
@@ -656,13 +751,13 @@
         "episodes": 9
       },
       {
-        "title": "Ya Rayeh | يا رايح",
-        "type": "cultural",
+        "title": "عالم القصص",
+        "type": "professional",
         "episodes": 8
       },
       {
-        "title": "عالم القصص",
-        "type": "professional",
+        "title": "Ya Rayeh | يا رايح",
+        "type": "cultural",
         "episodes": 8
       },
       {
@@ -671,23 +766,23 @@
         "episodes": 8
       },
       {
-        "title": "Tawel Omrak | طوّل عمرك",
-        "type": "scientific",
-        "episodes": 7
-      },
-      {
         "title": "Our Darkest Day",
         "type": "cultural",
         "episodes": 7
       },
       {
+        "title": "Tawel Omrak | طوّل عمرك",
+        "type": "psychology",
+        "episodes": 7
+      },
+      {
         "title": "A Conversation With | حوار مع",
-        "type": "cultural",
+        "type": "news",
         "episodes": 7
       },
       {
         "title": "٧ بهارات",
-        "type": "scientific",
+        "type": "relationships",
         "episodes": 7
       },
       {
@@ -702,12 +797,12 @@
       },
       {
         "title": "من حولنا أصوات",
-        "type": "cultural",
+        "type": "kids",
         "episodes": 5
       },
       {
         "title": "ما وراء",
-        "type": "scientific",
+        "type": "relationships",
         "episodes": 5
       },
       {
@@ -717,7 +812,7 @@
       },
       {
         "title": "Visualizing Conflict | تصوير النزاعات",
-        "type": "cultural",
+        "type": "news",
         "episodes": 3
       },
       {
@@ -727,7 +822,7 @@
       },
       {
         "title": "قصص لعبناها",
-        "type": "cultural",
+        "type": "scientific",
         "episodes": 3
       },
       {
@@ -743,23 +838,23 @@
     "shows": [
       {
         "title": "El Daheeh - الدحيح",
-        "type": "scientific",
+        "type": "technology",
         "episodes": 375
       },
       {
         "title": "Fe El Hadara - في الحضارة",
-        "type": "scientific",
+        "type": "relationships",
         "episodes": 151
       },
       {
         "title": "Banknote Talks",
         "type": "professional",
-        "episodes": 59
+        "episodes": 61
       },
       {
         "title": "The Story Behind",
         "type": "scientific",
-        "episodes": 8
+        "episodes": 9
       }
     ]
   },
@@ -770,7 +865,7 @@
       {
         "title": "الشيخ أمجد سمير",
         "type": "religious",
-        "episodes": 79
+        "episodes": 81
       }
     ]
   },
@@ -781,7 +876,7 @@
       {
         "title": "Pieces To Wellness",
         "type": "professional",
-        "episodes": 149
+        "episodes": 150
       },
       {
         "title": "Kefaya Ba2a | كفاية بقى",
@@ -790,12 +885,12 @@
       },
       {
         "title": "اشتري مني",
-        "type": "professional",
+        "type": "travel",
         "episodes": 145
       },
       {
         "title": "!!هو في إيه يا جماعة؟",
-        "type": "scientific",
+        "type": "history",
         "episodes": 71
       },
       {
@@ -811,16 +906,16 @@
       {
         "title": "Dina G.",
         "type": "religious",
-        "episodes": 52
-      },
-      {
-        "title": "كلام بالعقل مع د.باسم سليمان",
-        "type": "scientific",
-        "episodes": 42
+        "episodes": 53
       },
       {
         "title": "Omam - أُمم مع ميرنا الزيني",
         "type": "religious",
+        "episodes": 44
+      },
+      {
+        "title": "كلام بالعقل مع د.باسم سليمان",
+        "type": "psychology",
         "episodes": 42
       },
       {
@@ -835,7 +930,7 @@
       },
       {
         "title": "ة مربوطة",
-        "type": "professional",
+        "type": "comedy",
         "episodes": 25
       },
       {
@@ -845,7 +940,7 @@
       },
       {
         "title": "ع المخدة مع مروان يونس",
-        "type": "professional",
+        "type": "health",
         "episodes": 19
       },
       {
@@ -886,7 +981,12 @@
       {
         "title": "كلام المال",
         "type": "religious",
-        "episodes": 5
+        "episodes": 7
+      },
+      {
+        "title": "Fardn Ya3ny - فرضًا يعني",
+        "type": "religious",
+        "episodes": 6
       },
       {
         "title": "TPP Specials",
@@ -904,13 +1004,13 @@
         "episodes": 4
       },
       {
-        "title": "Fardn Ya3ny - فرضًا يعني",
-        "type": "religious",
-        "episodes": 4
-      },
-      {
         "title": "Masar - مسار",
         "type": "professional",
+        "episodes": 3
+      },
+      {
+        "title": "قولت أقولك",
+        "type": "kids",
         "episodes": 3
       },
       {
@@ -942,7 +1042,7 @@
       {
         "title": "فاهم",
         "type": "religious",
-        "episodes": 91
+        "episodes": 92
       }
     ]
   },
@@ -964,7 +1064,7 @@
       {
         "title": "بودكاست عقلية",
         "type": "professional",
-        "episodes": 32
+        "episodes": 34
       }
     ]
   },
@@ -975,12 +1075,12 @@
       {
         "title": "بترولي",
         "type": "religious",
-        "episodes": 431
+        "episodes": 439
       },
       {
         "title": "قضية",
         "type": "professional",
-        "episodes": 69
+        "episodes": 71
       },
       {
         "title": "مناوب",
@@ -990,26 +1090,26 @@
       {
         "title": "أروقة",
         "type": "professional",
-        "episodes": 57
+        "episodes": 58
       },
       {
         "title": "غلاف",
         "type": "professional",
-        "episodes": 56
+        "episodes": 57
       },
       {
-        "title": "بكرة مع علي العزازي",
+        "title": "بكرة",
         "type": "professional",
-        "episodes": 47
+        "episodes": 48
       },
       {
         "title": "شغلة",
         "type": "professional",
-        "episodes": 44
+        "episodes": 46
       },
       {
         "title": "حقيبة",
-        "type": "cultural",
+        "type": "scientific",
         "episodes": 26
       },
       {
@@ -1028,14 +1128,14 @@
         "episodes": 20
       },
       {
-        "title": "سيرة",
-        "type": "religious",
+        "title": "مناقشة",
+        "type": "scientific",
         "episodes": 19
       },
       {
-        "title": "مناقشة",
-        "type": "scientific",
-        "episodes": 18
+        "title": "سيرة",
+        "type": "religious",
+        "episodes": 19
       },
       {
         "title": "المستشار",
@@ -1051,6 +1151,16 @@
         "title": "استفهام",
         "type": "cultural",
         "episodes": 13
+      },
+      {
+        "title": "قاتم",
+        "type": "cultural",
+        "episodes": 12
+      },
+      {
+        "title": "بودكاست بيادر",
+        "type": "cultural",
+        "episodes": 12
       },
       {
         "title": "سيناريو",
@@ -1073,6 +1183,11 @@
         "episodes": 5
       },
       {
+        "title": "بودكاست مرقمن",
+        "type": "cultural",
+        "episodes": 3
+      },
+      {
         "title": "ديناميكا",
         "type": "religious",
         "episodes": 3
@@ -1086,12 +1201,12 @@
       {
         "title": "بودكاست يصير خير",
         "type": "religious",
-        "episodes": 84
+        "episodes": 86
       },
       {
         "title": "بودكاست عوافي",
         "type": "religious",
-        "episodes": 38
+        "episodes": 40
       }
     ]
   },
@@ -1169,6 +1284,3294 @@
         "title": "أسماء الله الحسنى",
         "type": "religious",
         "episodes": 20
+      }
+    ]
+  },
+  {
+    "name_ar": "شادي شريف",
+    "slug": "shady-sherif",
+    "shows": [
+      {
+        "title": "G.Talks - The Podcast for Dreamers",
+        "type": "professional",
+        "episodes": 158
+      }
+    ]
+  },
+  {
+    "name_ar": "بودكاست ريكورد",
+    "slug": "podcast-record",
+    "shows": [
+      {
+        "title": "موسوعة الكتب الصوتية",
+        "type": "religious",
+        "episodes": 2000
+      },
+      {
+        "title": "روائع المسلسلات الإذاعية",
+        "type": "cultural",
+        "episodes": 951
+      },
+      {
+        "title": "مُلخص كتاب",
+        "type": "professional",
+        "episodes": 600
+      },
+      {
+        "title": "أغرب القضايا",
+        "type": "history",
+        "episodes": 182
+      },
+      {
+        "title": "سلسلة رجل المستحيل",
+        "type": "religious",
+        "episodes": 160
+      },
+      {
+        "title": "من أنا؟",
+        "type": "religious",
+        "episodes": 160
+      },
+      {
+        "title": "رياض الصالحين",
+        "type": "philosophy",
+        "episodes": 156
+      },
+      {
+        "title": "القرآن الكريم بصوت الشيخ أنس العمادي",
+        "type": "religious",
+        "episodes": 114
+      },
+      {
+        "title": "الأعمال الكاملة لـ د. مصطفى محمود",
+        "type": "religious",
+        "episodes": 109
+      },
+      {
+        "title": "صور من حياة الصحابة",
+        "type": "religious",
+        "episodes": 108
+      },
+      {
+        "title": "الأعمال الكاملة لـ د. أحمد خالد توفيق",
+        "type": "professional",
+        "episodes": 93
+      },
+      {
+        "title": "مغامرات شيرلوك هولمز",
+        "type": "relationships",
+        "episodes": 87
+      },
+      {
+        "title": "موسوعة الأدب العالمي",
+        "type": "cultural",
+        "episodes": 87
+      },
+      {
+        "title": "الأعمال الكاملة لـ أجاثا كريستي",
+        "type": "professional",
+        "episodes": 82
+      },
+      {
+        "title": "سلسلة ما وراء الطبيعة",
+        "type": "professional",
+        "episodes": 81
+      },
+      {
+        "title": "موسوعة الكتب الدينية",
+        "type": "religious",
+        "episodes": 74
+      },
+      {
+        "title": "حياة السلف",
+        "type": "religious",
+        "episodes": 69
+      },
+      {
+        "title": "سلسلة فانتازيا",
+        "type": "professional",
+        "episodes": 66
+      },
+      {
+        "title": "ساعة لقلبك",
+        "type": "professional",
+        "episodes": 66
+      },
+      {
+        "title": "كنوز السيرة للشيخ عثمان الخميس",
+        "type": "religious",
+        "episodes": 58
+      },
+      {
+        "title": "سلسلة سافاري",
+        "type": "psychology",
+        "episodes": 53
+      },
+      {
+        "title": "الأعمال الكاملة لـ عبدالرحمن الأبنودي",
+        "type": "professional",
+        "episodes": 48
+      },
+      {
+        "title": "الأربعون النووية",
+        "type": "religious",
+        "episodes": 42
+      },
+      {
+        "title": "ألف ليلة وليلة",
+        "type": "professional",
+        "episodes": 41
+      },
+      {
+        "title": "الأعمال الكاملة لـ نجيب محفوظ",
+        "type": "professional",
+        "episodes": 39
+      },
+      {
+        "title": "مختصر صحيح البخاري",
+        "type": "religious",
+        "episodes": 39
+      },
+      {
+        "title": "الشمائل المحمدية",
+        "type": "religious",
+        "episodes": 35
+      },
+      {
+        "title": "مسك الخطاب",
+        "type": "religious",
+        "episodes": 32
+      },
+      {
+        "title": "عمر",
+        "type": "religious",
+        "episodes": 31
+      },
+      {
+        "title": "الأعمال الكاملة لـ فيودور دوستويفسكي",
+        "type": "professional",
+        "episodes": 30
+      },
+      {
+        "title": "العشرة المبشرون بالجنة",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "وصف الجنة",
+        "type": "religious",
+        "episodes": 29
+      },
+      {
+        "title": "قصص الأنبياء",
+        "type": "religious",
+        "episodes": 20
+      },
+      {
+        "title": "الأعمال الكاملة لـ عباس محمود العقاد",
+        "type": "professional",
+        "episodes": 19
+      },
+      {
+        "title": "الأعمال الكاملة لـ وليام شكسبير",
+        "type": "professional",
+        "episodes": 12
+      },
+      {
+        "title": "بودكاست وسم",
+        "type": "scientific",
+        "episodes": 11
+      },
+      {
+        "title": "صور من حياة الصحابيات",
+        "type": "religious",
+        "episodes": 8
+      },
+      {
+        "title": "نهايات غامضة",
+        "type": "cultural",
+        "episodes": 6
+      }
+    ]
+  },
+  {
+    "name_ar": "أنس بخاش",
+    "slug": "anas-bukhash",
+    "shows": [
+      {
+        "title": "#ABtalks",
+        "type": "professional",
+        "episodes": 373
+      }
+    ]
+  },
+  {
+    "name_ar": "فيصل العقل",
+    "slug": "faisal-al-aql",
+    "shows": [
+      {
+        "title": "بدون ورق",
+        "type": "cultural",
+        "episodes": 200
+      },
+      {
+        "title": "بكل صراحة مع د.مريم العوضي",
+        "type": "psychology",
+        "episodes": 40
+      }
+    ]
+  },
+  {
+    "name_ar": "قصص رون",
+    "slug": "rones-stories",
+    "shows": [
+      {
+        "title": "قصص رون",
+        "type": "cultural",
+        "episodes": 916
+      }
+    ]
+  },
+  {
+    "name_ar": "طارق السويدان",
+    "slug": "tareq-alsuwaidan",
+    "shows": [
+      {
+        "title": "د. طارق السويدان | علمني التاريخ ـ علمتني الحياة",
+        "type": "religious",
+        "episodes": 76
+      },
+      {
+        "title": "د. طارق السويدان | الوسطية ـ رياح التغيير",
+        "type": "religious",
+        "episodes": 60
+      },
+      {
+        "title": "د. طارق السويدان | سحر القرآن ـ الإعجاز القرآني",
+        "type": "religious",
+        "episodes": 54
+      },
+      {
+        "title": "د. طارق السويدان | السيرة النبوية ـ قصص الأنبياء",
+        "type": "religious",
+        "episodes": 42
+      },
+      {
+        "title": "د. طارق السويدان | برامج تطوير الذات",
+        "type": "professional",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "أحمد رشاد",
+    "slug": "ahmed-rashad",
+    "shows": [
+      {
+        "title": "بزنس بالعربي (Business بالعربى )",
+        "type": "professional",
+        "episodes": 345
+      },
+      {
+        "title": "ا ب بودكاست",
+        "type": "scientific",
+        "episodes": 7
+      },
+      {
+        "title": "الخراب يبدأ",
+        "type": "religious",
+        "episodes": 2
+      },
+      {
+        "title": "Gender Bender",
+        "type": "professional",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "منتدى الشرق",
+    "slug": "al-sharq",
+    "shows": [
+      {
+        "title": "بودكاست الشرق",
+        "type": "news",
+        "episodes": 100
+      }
+    ]
+  },
+  {
+    "name_ar": "أبجورة",
+    "slug": "abjoora",
+    "shows": [
+      {
+        "title": "بودكاست أبجورة",
+        "type": "cultural",
+        "episodes": 101
+      }
+    ]
+  },
+  {
+    "name_ar": "الخزانة الإسلامية",
+    "slug": "alkhizana",
+    "shows": [
+      {
+        "title": "خِزانة الأستاذ محمد إلهامي",
+        "type": "religious",
+        "episodes": 181
+      },
+      {
+        "title": "مدارات الأمة",
+        "type": "religious",
+        "episodes": 92
+      },
+      {
+        "title": "خِزانة الشيخ محمد المقرمي رحمه الله",
+        "type": "religious",
+        "episodes": 88
+      },
+      {
+        "title": "خِزانة د. هيثم طلعت",
+        "type": "religious",
+        "episodes": 32
+      },
+      {
+        "title": "خِزانة د. نايف بن نهار",
+        "type": "religious",
+        "episodes": 25
+      }
+    ]
+  },
+  {
+    "name_ar": "مجتمع",
+    "slug": "mujtama",
+    "shows": [
+      {
+        "title": "مقالات مجتمع",
+        "type": "history",
+        "episodes": 215
+      },
+      {
+        "title": "مجتمع مع د. باسم الجمل",
+        "type": "philosophy",
+        "episodes": 110
+      },
+      {
+        "title": "مفاهيم | د. يوسف أبوعواد",
+        "type": "religious",
+        "episodes": 47
+      },
+      {
+        "title": "في الاستشراق مع ياسين عدنان",
+        "type": "religious",
+        "episodes": 47
+      },
+      {
+        "title": "مفاهيم مع الكاتب سامر إسلامبولي",
+        "type": "religious",
+        "episodes": 20
+      },
+      {
+        "title": "كتاب مع حسين سعدون",
+        "type": "religious",
+        "episodes": 19
+      },
+      {
+        "title": "قضايا مع د. عامر الحافي",
+        "type": "religious",
+        "episodes": 8
+      }
+    ]
+  },
+  {
+    "name_ar": "دوباميكافين",
+    "slug": "dopamicaffeine",
+    "shows": [
+      {
+        "title": "DUPAMICAFFEINE | دوباميكافين",
+        "type": "motivational",
+        "episodes": 12
+      }
+    ]
+  },
+  {
+    "name_ar": "محمد الزايد",
+    "slug": "mohammad-alzayed",
+    "shows": [
+      {
+        "title": "محفوف",
+        "type": "cultural",
+        "episodes": 166
+      }
+    ]
+  },
+  {
+    "name_ar": "أثير",
+    "slug": "atheer",
+    "shows": [
+      {
+        "title": "بعد أمس",
+        "type": "cultural",
+        "episodes": 1169
+      },
+      {
+        "title": "Business Wars | حروب الأعمال",
+        "type": "professional",
+        "episodes": 91
+      },
+      {
+        "title": "لحظة | Lahtha",
+        "type": "history",
+        "episodes": 70
+      },
+      {
+        "title": "رموز | Rumooz",
+        "type": "news",
+        "episodes": 70
+      },
+      {
+        "title": "حكايات الحرب",
+        "type": "kids",
+        "episodes": 42
+      },
+      {
+        "title": "من الآخر | Min El Akher Podcast",
+        "type": "cultural",
+        "episodes": 31
+      }
+    ]
+  },
+  {
+    "name_ar": "ساندوتش ورقي",
+    "slug": "papersamwich",
+    "shows": [
+      {
+        "title": "PaperSamwich ساندوتش ورقي",
+        "type": "cultural",
+        "episodes": 399
+      },
+      {
+        "title": "Zamakani زمكاني",
+        "type": "relationships",
+        "episodes": 3
+      }
+    ]
+  },
+  {
+    "name_ar": "سكاي نيوز عربية",
+    "slug": "sky-news-arabia",
+    "shows": [
+      {
+        "title": "حياتنا",
+        "type": "professional",
+        "episodes": 1000
+      },
+      {
+        "title": "سؤال حر",
+        "type": "cultural",
+        "episodes": 1000
+      },
+      {
+        "title": "أثير الكرة",
+        "type": "news",
+        "episodes": 845
+      },
+      {
+        "title": "نفسيتي",
+        "type": "psychology",
+        "episodes": 264
+      },
+      {
+        "title": "بداية الحكاية",
+        "type": "kids",
+        "episodes": 248
+      },
+      {
+        "title": "المحفظة",
+        "type": "professional",
+        "episodes": 206
+      },
+      {
+        "title": "شريط سينما",
+        "type": "news",
+        "episodes": 198
+      },
+      {
+        "title": "وسوم",
+        "type": "cultural",
+        "episodes": 167
+      },
+      {
+        "title": "الحياة رواية",
+        "type": "psychology",
+        "episodes": 150
+      },
+      {
+        "title": "مقامات",
+        "type": "professional",
+        "episodes": 133
+      },
+      {
+        "title": "محركات",
+        "type": "cultural",
+        "episodes": 125
+      },
+      {
+        "title": "لغة الرجال",
+        "type": "professional",
+        "episodes": 105
+      },
+      {
+        "title": "منصة تتويج",
+        "type": "sports",
+        "episodes": 93
+      },
+      {
+        "title": "صفحات",
+        "type": "history",
+        "episodes": 88
+      },
+      {
+        "title": "كلمة سر",
+        "type": "professional",
+        "episodes": 81
+      },
+      {
+        "title": "أساطير",
+        "type": "kids",
+        "episodes": 62
+      },
+      {
+        "title": "حياة جديدة",
+        "type": "motivational",
+        "episodes": 36
+      },
+      {
+        "title": "محطات",
+        "type": "motivational",
+        "episodes": 29
+      },
+      {
+        "title": "بورتريه",
+        "type": "news",
+        "episodes": 29
+      },
+      {
+        "title": "مشوار",
+        "type": "health",
+        "episodes": 28
+      },
+      {
+        "title": "شباب كاست",
+        "type": "philosophy",
+        "episodes": 20
+      },
+      {
+        "title": "في تلك الأيام",
+        "type": "history",
+        "episodes": 11
+      }
+    ]
+  },
+  {
+    "name_ar": "غمزة",
+    "slug": "ghmza",
+    "shows": [
+      {
+        "title": "بودكاست أريـــكة",
+        "type": "psychology",
+        "episodes": 148
+      }
+    ]
+  },
+  {
+    "name_ar": "أوير ميديا",
+    "slug": "aware-media",
+    "shows": [
+      {
+        "title": "بودكاست روايتهم",
+        "type": "cultural",
+        "episodes": 70
+      }
+    ]
+  },
+  {
+    "name_ar": "سوسن فهد",
+    "slug": "sausan-fahad",
+    "shows": [
+      {
+        "title": "كلام وعي",
+        "type": "professional",
+        "episodes": 40
+      }
+    ]
+  },
+  {
+    "name_ar": "بوديو",
+    "slug": "podeo",
+    "shows": [
+      {
+        "title": "Creative Scene | كرييتف سين",
+        "type": "religious",
+        "episodes": 102
+      },
+      {
+        "title": "يومياتي مع بتي رياشي",
+        "type": "cultural",
+        "episodes": 99
+      },
+      {
+        "title": "المواطن المتفائل",
+        "type": "religious",
+        "episodes": 82
+      },
+      {
+        "title": "الصحة النفسية افهم نفسك",
+        "type": "psychology",
+        "episodes": 76
+      },
+      {
+        "title": "لنعيد توازن حياتنا معاً Aiisha",
+        "type": "religious",
+        "episodes": 64
+      },
+      {
+        "title": "حروب العالم",
+        "type": "news",
+        "episodes": 60
+      },
+      {
+        "title": "مثير للقلق",
+        "type": "religious",
+        "episodes": 60
+      },
+      {
+        "title": "The Suxess Podcast",
+        "type": "religious",
+        "episodes": 56
+      },
+      {
+        "title": "فكّر فيا",
+        "type": "professional",
+        "episodes": 50
+      },
+      {
+        "title": "Shway Mn Kel Shi | شوي من كل شي",
+        "type": "religious",
+        "episodes": 50
+      },
+      {
+        "title": "بلا إعداد",
+        "type": "professional",
+        "episodes": 46
+      },
+      {
+        "title": "Arar w Adar | قرار و قدر",
+        "type": "psychology",
+        "episodes": 40
+      },
+      {
+        "title": "Free Talk",
+        "type": "religious",
+        "episodes": 36
+      },
+      {
+        "title": "بين الشك واليقين",
+        "type": "sports",
+        "episodes": 30
+      },
+      {
+        "title": "غنّي",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "شخصيات من التاريخ",
+        "type": "kids",
+        "episodes": 30
+      },
+      {
+        "title": "قصص الأطفال",
+        "type": "kids",
+        "episodes": 30
+      },
+      {
+        "title": "قصة وعبرة",
+        "type": "sports",
+        "episodes": 30
+      },
+      {
+        "title": "كان يا مكان",
+        "type": "kids",
+        "episodes": 30
+      },
+      {
+        "title": "Crime | جرائم",
+        "type": "history",
+        "episodes": 30
+      },
+      {
+        "title": "أنبياء",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "حالة نفسية",
+        "type": "psychology",
+        "episodes": 30
+      },
+      {
+        "title": "ومن الحب",
+        "type": "relationships",
+        "episodes": 30
+      },
+      {
+        "title": "حكاية وغاية",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "في ذاكرة الإسلام",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "في أعماق البحار",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "غضب الطبيعة",
+        "type": "health",
+        "episodes": 30
+      },
+      {
+        "title": "في اللغة العربية",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "ملائكة الشياطين",
+        "type": "relationships",
+        "episodes": 30
+      },
+      {
+        "title": "المسيرة",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "اسمعني وصدّقني",
+        "type": "relationships",
+        "episodes": 30
+      },
+      {
+        "title": "ابن بلوطة",
+        "type": "cultural",
+        "episodes": 30
+      },
+      {
+        "title": "نصائح صحية",
+        "type": "health",
+        "episodes": 30
+      },
+      {
+        "title": "خيانة مرّة",
+        "type": "cultural",
+        "episodes": 30
+      },
+      {
+        "title": "ما لا تعرفه",
+        "type": "relationships",
+        "episodes": 30
+      },
+      {
+        "title": "صدّق أو لا تصدّق",
+        "type": "scientific",
+        "episodes": 30
+      },
+      {
+        "title": "الطبّ البديل فوائد الأعشاب",
+        "type": "health",
+        "episodes": 30
+      },
+      {
+        "title": "خرافات",
+        "type": "kids",
+        "episodes": 30
+      },
+      {
+        "title": "إغتيالات",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "الليلة السوداء",
+        "type": "sports",
+        "episodes": 30
+      },
+      {
+        "title": "٣٠ ليلة وليلة",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "يومٌ هزّ العالم",
+        "type": "history",
+        "episodes": 30
+      },
+      {
+        "title": "قصص الميلاد",
+        "type": "cultural",
+        "episodes": 30
+      },
+      {
+        "title": "معجزات القرآن",
+        "type": "religious",
+        "episodes": 29
+      },
+      {
+        "title": "شياطين الرحمة",
+        "type": "health",
+        "episodes": 29
+      },
+      {
+        "title": "من العالم",
+        "type": "cultural",
+        "episodes": 29
+      },
+      {
+        "title": "The happy me \"project\"",
+        "type": "religious",
+        "episodes": 28
+      },
+      {
+        "title": "الأطفال الأكثر شراً",
+        "type": "kids",
+        "episodes": 26
+      },
+      {
+        "title": "Unorthodox",
+        "type": "philosophy",
+        "episodes": 25
+      },
+      {
+        "title": "The Mother Being Podcast",
+        "type": "health",
+        "episodes": 24
+      },
+      {
+        "title": "ملائكة الله",
+        "type": "religious",
+        "episodes": 24
+      },
+      {
+        "title": "جنون العظمة",
+        "type": "history",
+        "episodes": 24
+      },
+      {
+        "title": "حقيقة بكم دقيقة",
+        "type": "news",
+        "episodes": 24
+      },
+      {
+        "title": "الدقيقة 90",
+        "type": "religious",
+        "episodes": 24
+      },
+      {
+        "title": "في الإسلام مع فضيلة الشيخ فايز سيف",
+        "type": "religious",
+        "episodes": 21
+      },
+      {
+        "title": "أطيب و أوفر",
+        "type": "professional",
+        "episodes": 21
+      },
+      {
+        "title": "مملكة البحرين",
+        "type": "religious",
+        "episodes": 21
+      },
+      {
+        "title": "الصندوق الأسود | Black Box",
+        "type": "professional",
+        "episodes": 20
+      },
+      {
+        "title": "Your Happie Pills",
+        "type": "psychology",
+        "episodes": 19
+      },
+      {
+        "title": "Conspiracy | مؤامرة",
+        "type": "scientific",
+        "episodes": 19
+      },
+      {
+        "title": "أشراط الساعة قرب يوم القيامة",
+        "type": "religious",
+        "episodes": 17
+      },
+      {
+        "title": "الممنوع",
+        "type": "relationships",
+        "episodes": 15
+      },
+      {
+        "title": "الصعود إلى الهاوية",
+        "type": "history",
+        "episodes": 15
+      },
+      {
+        "title": "ممكوس",
+        "type": "cultural",
+        "episodes": 15
+      },
+      {
+        "title": "نظرة إلى الداخل",
+        "type": "psychology",
+        "episodes": 14
+      },
+      {
+        "title": "نون - الموسم الأول",
+        "type": "news",
+        "episodes": 14
+      },
+      {
+        "title": "المرأة القوية",
+        "type": "professional",
+        "episodes": 13
+      },
+      {
+        "title": "Makhlouta | مخلوطة",
+        "type": "religious",
+        "episodes": 13
+      },
+      {
+        "title": "Couple Therapy",
+        "type": "psychology",
+        "episodes": 12
+      },
+      {
+        "title": "Baynetna | بيناتنا",
+        "type": "psychology",
+        "episodes": 12
+      },
+      {
+        "title": "بودكاست غزل",
+        "type": "religious",
+        "episodes": 12
+      },
+      {
+        "title": "٢٠٢٣",
+        "type": "motivational",
+        "episodes": 12
+      },
+      {
+        "title": "ممنوعات مع جوزف حواط",
+        "type": "cultural",
+        "episodes": 12
+      },
+      {
+        "title": "Zyara| زيارة",
+        "type": "professional",
+        "episodes": 11
+      },
+      {
+        "title": "Mother to Another | من إم لإم",
+        "type": "relationships",
+        "episodes": 11
+      },
+      {
+        "title": "حكاية وقضية",
+        "type": "kids",
+        "episodes": 10
+      },
+      {
+        "title": "أنت preneur",
+        "type": "professional",
+        "episodes": 10
+      },
+      {
+        "title": "سرطان الأطفال مع دكتور بيتر نون",
+        "type": "kids",
+        "episodes": 10
+      },
+      {
+        "title": "هجوم تكتيكي | البدايات",
+        "type": "professional",
+        "episodes": 10
+      },
+      {
+        "title": "هجوم تكتيكي | قضايا",
+        "type": "professional",
+        "episodes": 10
+      },
+      {
+        "title": "هجوم تكتيكي | التحضيرات",
+        "type": "professional",
+        "episodes": 10
+      },
+      {
+        "title": "Be your own therapist",
+        "type": "religious",
+        "episodes": 10
+      },
+      {
+        "title": "Mesh Ana | مش أنا",
+        "type": "cultural",
+        "episodes": 10
+      },
+      {
+        "title": "7ot el Rakwé | حط الركوة",
+        "type": "comedy",
+        "episodes": 10
+      },
+      {
+        "title": "قصة حياة الامام علي",
+        "type": "religious",
+        "episodes": 9
+      },
+      {
+        "title": "فلسطين",
+        "type": "history",
+        "episodes": 9
+      },
+      {
+        "title": "كلمتين عن الجريمة في لبنان",
+        "type": "religious",
+        "episodes": 9
+      },
+      {
+        "title": "Mademoizelle | مادموازيل",
+        "type": "technology",
+        "episodes": 9
+      },
+      {
+        "title": "الإمارات العربية",
+        "type": "philosophy",
+        "episodes": 9
+      },
+      {
+        "title": "ما حدا مرتاح",
+        "type": "sports",
+        "episodes": 9
+      },
+      {
+        "title": "Child Code | قبل ما يكبر",
+        "type": "psychology",
+        "episodes": 8
+      },
+      {
+        "title": "خوف",
+        "type": "religious",
+        "episodes": 8
+      },
+      {
+        "title": "أسماء من ذهب",
+        "type": "sports",
+        "episodes": 8
+      },
+      {
+        "title": "مغربيات",
+        "type": "history",
+        "episodes": 8
+      },
+      {
+        "title": "Asrar El Nafs | أسرار النفس",
+        "type": "religious",
+        "episodes": 7
+      },
+      {
+        "title": "حرب نووية",
+        "type": "news",
+        "episodes": 7
+      },
+      {
+        "title": "The Ringlet",
+        "type": "religious",
+        "episodes": 7
+      },
+      {
+        "title": "في الزاوية ٢١ | Fil Zawya 21",
+        "type": "sports",
+        "episodes": 7
+      },
+      {
+        "title": "قصة حياة غسان سركيس",
+        "type": "sports",
+        "episodes": 7
+      },
+      {
+        "title": "قصة حياة ايلي مشنتف",
+        "type": "sports",
+        "episodes": 7
+      },
+      {
+        "title": "حكايات للأطفال",
+        "type": "religious",
+        "episodes": 6
+      },
+      {
+        "title": "أجسام غريبة",
+        "type": "religious",
+        "episodes": 6
+      },
+      {
+        "title": "لسان الحال",
+        "type": "religious",
+        "episodes": 5
+      },
+      {
+        "title": "الملكة اليزابيت ١٩٢٦-٢٠٢٢ | Queen Elizabeth 1926-2022",
+        "type": "professional",
+        "episodes": 3
+      },
+      {
+        "title": "The Family Doctor | طبيبة الأسرة",
+        "type": "relationships",
+        "episodes": 3
+      },
+      {
+        "title": "Unplugged with Tima",
+        "type": "religious",
+        "episodes": 3
+      },
+      {
+        "title": "الحدث",
+        "type": "religious",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "عبدالرحمن حجازي",
+    "slug": "abdelrahman-hegazy",
+    "shows": [
+      {
+        "title": "بودكاست دليلك للايلتس IELTS",
+        "type": "professional",
+        "episodes": 500
+      },
+      {
+        "title": "دليلك للانجليزي",
+        "type": "scientific",
+        "episodes": 60
+      }
+    ]
+  },
+  {
+    "name_ar": "كيرننغ كالتشرز",
+    "slug": "kerning",
+    "shows": [
+      {
+        "title": "Kerning Cultures",
+        "type": "cultural",
+        "episodes": 144
+      },
+      {
+        "title": "أخبار التك | Akhbar el Tech",
+        "type": "news",
+        "episodes": 100
+      },
+      {
+        "title": "بحب | Bhob",
+        "type": "relationships",
+        "episodes": 80
+      },
+      {
+        "title": "سكون | Sukoun",
+        "type": "religious",
+        "episodes": 75
+      },
+      {
+        "title": "جسدي | Jasadi",
+        "type": "cultural",
+        "episodes": 65
+      },
+      {
+        "title": "Faslah | فاصلة",
+        "type": "cultural",
+        "episodes": 27
+      },
+      {
+        "title": "al empire",
+        "type": "cultural",
+        "episodes": 24
+      },
+      {
+        "title": "حكايات رمضان | Hkayat Ramadan",
+        "type": "religious",
+        "episodes": 17
+      },
+      {
+        "title": "على الأصول | Aal Osoul",
+        "type": "religious",
+        "episodes": 15
+      },
+      {
+        "title": "كُزبرة | Kuzbara",
+        "type": "religious",
+        "episodes": 12
+      },
+      {
+        "title": "مننا منكم | Minnana Minnakum",
+        "type": "professional",
+        "episodes": 11
+      },
+      {
+        "title": "مضلة صقر | Saqr's Eclipse",
+        "type": "religious",
+        "episodes": 10
+      }
+    ]
+  },
+  {
+    "name_ar": "عربي كاست",
+    "slug": "arabcast",
+    "shows": [
+      {
+        "title": "قصص",
+        "type": "professional",
+        "episodes": 111
+      },
+      {
+        "title": "بودكاست نفس",
+        "type": "religious",
+        "episodes": 58
+      },
+      {
+        "title": "بودكاست آن",
+        "type": "philosophy",
+        "episodes": 56
+      },
+      {
+        "title": "ق.ن",
+        "type": "cultural",
+        "episodes": 44
+      },
+      {
+        "title": "كلام مبروك مع د. مبروك عطية",
+        "type": "religious",
+        "episodes": 15
+      },
+      {
+        "title": "مع الفقي",
+        "type": "news",
+        "episodes": 14
+      },
+      {
+        "title": "بين اثنين",
+        "type": "relationships",
+        "episodes": 13
+      },
+      {
+        "title": "أول مليون",
+        "type": "professional",
+        "episodes": 13
+      },
+      {
+        "title": "ثلاث أرباع",
+        "type": "cultural",
+        "episodes": 9
+      },
+      {
+        "title": "كشف حساب",
+        "type": "professional",
+        "episodes": 8
+      },
+      {
+        "title": "دردشة | د فوزية الدريع وخالد الخالدي",
+        "type": "psychology",
+        "episodes": 6
+      }
+    ]
+  },
+  {
+    "name_ar": "مذكرة تنفس",
+    "slug": "tanafos",
+    "shows": [
+      {
+        "title": "بودكاست تنفّس",
+        "type": "sports",
+        "episodes": 13
+      }
+    ]
+  },
+  {
+    "name_ar": "دانه حمدي",
+    "slug": "dana-hamdi",
+    "shows": [
+      {
+        "title": "مشاعر بودكاست",
+        "type": "psychology",
+        "episodes": 18
+      },
+      {
+        "title": "صحة نفسية مع دانه حمدي",
+        "type": "psychology",
+        "episodes": 17
+      }
+    ]
+  },
+  {
+    "name_ar": "سامر مصطفى",
+    "slug": "samer-mostafa",
+    "shows": [
+      {
+        "title": "Podcast | تقنية بس",
+        "type": "technology",
+        "episodes": 27
+      },
+      {
+        "title": "OverDrive | تقنية",
+        "type": "technology",
+        "episodes": 12
+      }
+    ]
+  },
+  {
+    "name_ar": "تفكيك",
+    "slug": "tafkiq",
+    "shows": [
+      {
+        "title": "أخوي فلسفة",
+        "type": "philosophy",
+        "episodes": 4
+      },
+      {
+        "title": "مـــواقـــف",
+        "type": "religious",
+        "episodes": 3
+      }
+    ]
+  },
+  {
+    "name_ar": "شبكة أجيال",
+    "slug": "ajyal",
+    "shows": [
+      {
+        "title": "الأخبار العربية والدولية - أجيال",
+        "type": "news",
+        "episodes": 100
+      },
+      {
+        "title": "مصطلح في الاقتصاد - أجيال",
+        "type": "professional",
+        "episodes": 100
+      },
+      {
+        "title": "الصحة - أجيال",
+        "type": "news",
+        "episodes": 100
+      },
+      {
+        "title": "تقارير إخبارية - أجيال",
+        "type": "technology",
+        "episodes": 100
+      },
+      {
+        "title": "أهم الأخبار في أوروبا - أجيال",
+        "type": "news",
+        "episodes": 100
+      },
+      {
+        "title": "أخبار أمريكا - أجيال",
+        "type": "news",
+        "episodes": 100
+      },
+      {
+        "title": "هل تعلم؟ - أجيال",
+        "type": "health",
+        "episodes": 99
+      },
+      {
+        "title": "الداخل الفلسطيني - أجيال",
+        "type": "news",
+        "episodes": 99
+      },
+      {
+        "title": "الصحافة العبرية - أجيال",
+        "type": "news",
+        "episodes": 99
+      },
+      {
+        "title": "الأخبار البيئية - أجيال",
+        "type": "news",
+        "episodes": 99
+      },
+      {
+        "title": "حملة الدمج الجميل -لاطفال طيف التوحد - أجيال",
+        "type": "professional",
+        "episodes": 97
+      },
+      {
+        "title": "نشرة أخبار الأسرى - أجيال",
+        "type": "religious",
+        "episodes": 97
+      },
+      {
+        "title": "مختارات زراعية - أجيال",
+        "type": "religious",
+        "episodes": 97
+      },
+      {
+        "title": "فانظر إلى طعامك - أجيال",
+        "type": "technology",
+        "episodes": 95
+      },
+      {
+        "title": "أخبار أجيال - أجيال",
+        "type": "news",
+        "episodes": 94
+      },
+      {
+        "title": "تكنولوجيا - أجيال",
+        "type": "news",
+        "episodes": 93
+      },
+      {
+        "title": "يوم جديد - أجيال",
+        "type": "professional",
+        "episodes": 87
+      },
+      {
+        "title": "مع الكوتش - أجيال",
+        "type": "sports",
+        "episodes": 85
+      },
+      {
+        "title": "AJYAL - GPT - أجيال",
+        "type": "technology",
+        "episodes": 76
+      },
+      {
+        "title": "تاريخ الاقتصاد - أجيال",
+        "type": "professional",
+        "episodes": 72
+      },
+      {
+        "title": "حماية تك - أجيال",
+        "type": "professional",
+        "episodes": 67
+      },
+      {
+        "title": "أجيال تريند - أجيال",
+        "type": "news",
+        "episodes": 65
+      },
+      {
+        "title": "المختبر - أجيال",
+        "type": "health",
+        "episodes": 61
+      },
+      {
+        "title": "أصل الكلام - أجيال",
+        "type": "technology",
+        "episodes": 60
+      },
+      {
+        "title": "أنا البحر - أجيال",
+        "type": "history",
+        "episodes": 60
+      },
+      {
+        "title": "مفاتيح التأمين - أجيال",
+        "type": "professional",
+        "episodes": 59
+      },
+      {
+        "title": "UNICEF- يونسف - أجيال",
+        "type": "religious",
+        "episodes": 51
+      },
+      {
+        "title": "أجيال والمجتمع - أجيال",
+        "type": "psychology",
+        "episodes": 49
+      },
+      {
+        "title": "طفلي وأنا - أجيال",
+        "type": "kids",
+        "episodes": 49
+      },
+      {
+        "title": "أخبار الرياضة - أجيال",
+        "type": "news",
+        "episodes": 48
+      },
+      {
+        "title": "نتعرف على بيئتنا - أجيال",
+        "type": "technology",
+        "episodes": 43
+      },
+      {
+        "title": "طبيب ومختبر - أجيال",
+        "type": "health",
+        "episodes": 35
+      },
+      {
+        "title": "اللغة العالية - أجيال",
+        "type": "technology",
+        "episodes": 34
+      },
+      {
+        "title": "توازن -صحة وغذاء - أجيال",
+        "type": "health",
+        "episodes": 31
+      },
+      {
+        "title": "أخبار الاقتصاد - أجيال",
+        "type": "news",
+        "episodes": 31
+      },
+      {
+        "title": "في الجنة نلتقي - أجيال",
+        "type": "technology",
+        "episodes": 30
+      },
+      {
+        "title": "نفحات إيمانية - أجيال",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "قصص تُداوي - أجيال",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "لقمة رمضانية - أجيال",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "كن مزارعا - أجيال",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "بركة الميزانية - أجيال",
+        "type": "professional",
+        "episodes": 30
+      },
+      {
+        "title": "نصيحة مع ميديكير - أجيال",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "رمضان كريم - أجيال",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "فركة عجل - أجيال",
+        "type": "professional",
+        "episodes": 30
+      },
+      {
+        "title": "صحي وبسيط - أجيال",
+        "type": "health",
+        "episodes": 30
+      },
+      {
+        "title": "من القلب - أجيال",
+        "type": "technology",
+        "episodes": 29
+      },
+      {
+        "title": "فطورك علينا - أجيال",
+        "type": "religious",
+        "episodes": 29
+      },
+      {
+        "title": "مع السلامة - أجيال",
+        "type": "technology",
+        "episodes": 29
+      },
+      {
+        "title": "رمضان بإدراك - أجيال",
+        "type": "religious",
+        "episodes": 29
+      },
+      {
+        "title": "رمضان فرصة للشفاء - أجيال",
+        "type": "religious",
+        "episodes": 29
+      },
+      {
+        "title": "الاقتصاد في رمضان - أجيال",
+        "type": "religious",
+        "episodes": 29
+      },
+      {
+        "title": "الحركة بركة - أجيال",
+        "type": "health",
+        "episodes": 29
+      },
+      {
+        "title": "أخطاء زراعية شائعة - أجيال",
+        "type": "technology",
+        "episodes": 28
+      },
+      {
+        "title": "موسم الاقتصاد - أجيال",
+        "type": "professional",
+        "episodes": 28
+      },
+      {
+        "title": "تاج الصحة - أجيال",
+        "type": "health",
+        "episodes": 27
+      },
+      {
+        "title": "الإغاثة في وقت الطوارئ - أجيال",
+        "type": "psychology",
+        "episodes": 27
+      },
+      {
+        "title": "المكان والإنسان - أجيال",
+        "type": "technology",
+        "episodes": 23
+      },
+      {
+        "title": "مصطلحات أجيال - أجيال",
+        "type": "news",
+        "episodes": 22
+      },
+      {
+        "title": "كواليس الاقتصاد - أجيال",
+        "type": "religious",
+        "episodes": 18
+      },
+      {
+        "title": "هنا غزة - أجيال",
+        "type": "technology",
+        "episodes": 15
+      },
+      {
+        "title": "Humanity & Inclusion - أجيال",
+        "type": "technology",
+        "episodes": 15
+      },
+      {
+        "title": "تعليمنا مستقبلنا - أجيال",
+        "type": "professional",
+        "episodes": 15
+      },
+      {
+        "title": "حق لا مَكرَمة - أجيال",
+        "type": "technology",
+        "episodes": 14
+      },
+      {
+        "title": "برنامج حياة المشترك -HAYA - أجيال",
+        "type": "news",
+        "episodes": 11
+      },
+      {
+        "title": "التوعية من مخاطر المخلفات الحربية (درء المخاطر) - أجيال",
+        "type": "technology",
+        "episodes": 10
+      },
+      {
+        "title": "قدس كاست - أجيال",
+        "type": "religious",
+        "episodes": 9
+      },
+      {
+        "title": "بأصواتنا نروي التاريخ - نهى سلوم - أجيال",
+        "type": "history",
+        "episodes": 9
+      },
+      {
+        "title": "أثر - أجيال",
+        "type": "psychology",
+        "episodes": 8
+      },
+      {
+        "title": "أنت استثنائي - أجيال",
+        "type": "professional",
+        "episodes": 8
+      },
+      {
+        "title": "خيوط الجريمة - أجيال",
+        "type": "professional",
+        "episodes": 8
+      },
+      {
+        "title": "معلومة غريبة - أجيال",
+        "type": "scientific",
+        "episodes": 8
+      },
+      {
+        "title": "نفس - أجيال",
+        "type": "relationships",
+        "episodes": 7
+      },
+      {
+        "title": "من قلب الهلال الاحمر - أجيال",
+        "type": "technology",
+        "episodes": 6
+      },
+      {
+        "title": "شارك بودكاست - أجيال",
+        "type": "cultural",
+        "episodes": 6
+      },
+      {
+        "title": "حكايتي وما أحلاها - أجيال",
+        "type": "kids",
+        "episodes": 6
+      },
+      {
+        "title": "ألعاب زمان - أجيال",
+        "type": "religious",
+        "episodes": 5
+      },
+      {
+        "title": "مغالطات - أجيال",
+        "type": "technology",
+        "episodes": 5
+      },
+      {
+        "title": "هدوء - أجيال",
+        "type": "scientific",
+        "episodes": 4
+      },
+      {
+        "title": "حياة آمنة - أجيال",
+        "type": "technology",
+        "episodes": 4
+      },
+      {
+        "title": "فتاوى رمضانية - أجيال",
+        "type": "religious",
+        "episodes": 4
+      },
+      {
+        "title": "نحن والحياة - أجيال",
+        "type": "technology",
+        "episodes": 4
+      },
+      {
+        "title": "UN WOMEN - أجيال",
+        "type": "religious",
+        "episodes": 4
+      },
+      {
+        "title": "جذور بودكاست - أجيال",
+        "type": "technology",
+        "episodes": 4
+      },
+      {
+        "title": "كن - أجيال",
+        "type": "news",
+        "episodes": 4
+      },
+      {
+        "title": "تخاطر وأشواق - أجيال",
+        "type": "relationships",
+        "episodes": 3
+      },
+      {
+        "title": "خلف الكواليس - أجيال",
+        "type": "news",
+        "episodes": 3
+      },
+      {
+        "title": "PAMA - أجيال",
+        "type": "health",
+        "episodes": 3
+      },
+      {
+        "title": "يلا سوا - أجيال",
+        "type": "cultural",
+        "episodes": 3
+      },
+      {
+        "title": "كلمتين وبس - أجيال",
+        "type": "cultural",
+        "episodes": 3
+      },
+      {
+        "title": "بيت القصيد - أجيال",
+        "type": "technology",
+        "episodes": 2
+      },
+      {
+        "title": "حكي عتبات - أجيال",
+        "type": "religious",
+        "episodes": 2
+      },
+      {
+        "title": "عشرون - أجيال",
+        "type": "technology",
+        "episodes": 2
+      },
+      {
+        "title": "محمود درويش - أجيال",
+        "type": "technology",
+        "episodes": 1
+      },
+      {
+        "title": "بعثرة قلم - أجيال",
+        "type": "psychology",
+        "episodes": 1
+      },
+      {
+        "title": "حديث المساء - أجيال",
+        "type": "religious",
+        "episodes": 1
+      },
+      {
+        "title": "كلمات مبعثرة - أجيال",
+        "type": "technology",
+        "episodes": 1
+      },
+      {
+        "title": "UNMAS - أجيال",
+        "type": "professional",
+        "episodes": 1
+      },
+      {
+        "title": "حوار مع النفس - أجيال",
+        "type": "technology",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "أغسطس ميديا",
+    "slug": "augustus",
+    "shows": [
+      {
+        "title": "The Lovin Dubai Show",
+        "type": "relationships",
+        "episodes": 1694
+      },
+      {
+        "title": "The Smashi Business Show",
+        "type": "relationships",
+        "episodes": 1062
+      },
+      {
+        "title": "ذا سماشي بزنس شو",
+        "type": "news",
+        "episodes": 1050
+      },
+      {
+        "title": "The Lovin Cairo Show - ذا لوفن كايرو شو",
+        "type": "cultural",
+        "episodes": 773
+      },
+      {
+        "title": "Lovin Meets",
+        "type": "relationships",
+        "episodes": 575
+      },
+      {
+        "title": "The Lovin Riyadh Show",
+        "type": "relationships",
+        "episodes": 456
+      },
+      {
+        "title": "The Lovin Abu Dhabi Show",
+        "type": "relationships",
+        "episodes": 452
+      },
+      {
+        "title": "The Lovin Doha Show",
+        "type": "relationships",
+        "episodes": 441
+      },
+      {
+        "title": "ذا لوفن بيروت شو",
+        "type": "news",
+        "episodes": 431
+      },
+      {
+        "title": "ذا لوفن السعودية شو",
+        "type": "cultural",
+        "episodes": 416
+      },
+      {
+        "title": "The Lovin Bahrain Show",
+        "type": "relationships",
+        "episodes": 404
+      },
+      {
+        "title": "The Lovin Amman Show",
+        "type": "sports",
+        "episodes": 349
+      },
+      {
+        "title": "ذا سماشي انترتينمنت شو",
+        "type": "news",
+        "episodes": 348
+      },
+      {
+        "title": "ذي لوفن الدوحة شو",
+        "type": "news",
+        "episodes": 277
+      },
+      {
+        "title": "The Lovin Muscat Show",
+        "type": "relationships",
+        "episodes": 267
+      },
+      {
+        "title": "The Smashi Sports Show",
+        "type": "relationships",
+        "episodes": 263
+      },
+      {
+        "title": "ذي لوفن دبي شو",
+        "type": "cultural",
+        "episodes": 251
+      },
+      {
+        "title": "The Lovin Cairo Show",
+        "type": "relationships",
+        "episodes": 251
+      },
+      {
+        "title": "The Lovin Palestine Show",
+        "type": "relationships",
+        "episodes": 247
+      },
+      {
+        "title": "The Lovin Karachi Show",
+        "type": "relationships",
+        "episodes": 247
+      },
+      {
+        "title": "The Lovin Beirut Show",
+        "type": "relationships",
+        "episodes": 224
+      },
+      {
+        "title": "دی لوون کراچی شو",
+        "type": "relationships",
+        "episodes": 217
+      },
+      {
+        "title": "ذي لوفن البحرين شو",
+        "type": "news",
+        "episodes": 192
+      },
+      {
+        "title": "ذي لوفن عمان شو",
+        "type": "news",
+        "episodes": 165
+      },
+      {
+        "title": "Smashi Entertainment Show",
+        "type": "relationships",
+        "episodes": 162
+      },
+      {
+        "title": "ذي لوفن فلسطين شو",
+        "type": "news",
+        "episodes": 158
+      },
+      {
+        "title": "ذي لوفن مسقط شو",
+        "type": "news",
+        "episodes": 140
+      },
+      {
+        "title": "The Lovin Damascus Show",
+        "type": "relationships",
+        "episodes": 120
+      },
+      {
+        "title": "ذا لوڤن دمشق شو",
+        "type": "news",
+        "episodes": 119
+      },
+      {
+        "title": "The Lovin' Rak Show",
+        "type": "relationships",
+        "episodes": 119
+      },
+      {
+        "title": "ذي لوفن راك شو",
+        "type": "news",
+        "episodes": 112
+      },
+      {
+        "title": "ذي لوفن أبوظبي شو",
+        "type": "religious",
+        "episodes": 109
+      },
+      {
+        "title": "The Lovin Kuwait Show",
+        "type": "relationships",
+        "episodes": 87
+      },
+      {
+        "title": "ذا سماشي سبورتس شو",
+        "type": "news",
+        "episodes": 79
+      },
+      {
+        "title": "The Lovin Baghdad Show",
+        "type": "relationships",
+        "episodes": 59
+      },
+      {
+        "title": "The Lovin Casablanca Show",
+        "type": "relationships",
+        "episodes": 50
+      },
+      {
+        "title": "ذا لوڤين كازابلانكا شو",
+        "type": "news",
+        "episodes": 49
+      },
+      {
+        "title": "ذا سماشي جيمنج شو",
+        "type": "news",
+        "episodes": 42
+      },
+      {
+        "title": "The Lovin Sharjah show",
+        "type": "relationships",
+        "episodes": 34
+      },
+      {
+        "title": "تريندات رمضانية",
+        "type": "religious",
+        "episodes": 26
+      },
+      {
+        "title": "The Lovin Isloo Show",
+        "type": "relationships",
+        "episodes": 26
+      },
+      {
+        "title": "ذي لوفن بغداد شو",
+        "type": "news",
+        "episodes": 21
+      },
+      {
+        "title": "ذي لوفن كويت شو",
+        "type": "news",
+        "episodes": 15
+      },
+      {
+        "title": "Unspoken | أنسبوكن",
+        "type": "relationships",
+        "episodes": 13
+      },
+      {
+        "title": "MS Talks 2.0",
+        "type": "relationships",
+        "episodes": 11
+      },
+      {
+        "title": "ذي لوفن اسلو شو",
+        "type": "religious",
+        "episodes": 2
+      },
+      {
+        "title": "The Smashi Wellness Show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "The Lovin Damam show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "The Lovin Khartoum Show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "ذا سماشي هوم شو",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "The Smashi Food Show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "The Lovin Neom show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "The Smashi Drives Show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "ذا سماشي درايڤز شو",
+        "type": "religious",
+        "episodes": 1
+      },
+      {
+        "title": "The Lovin Lahore show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "ذا سماشي فوود شو",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "دا لوون لاہور شو",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "The Smashi Home Show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "ذي لوڤن نيوم شو",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "The Smashi Green Show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "عرض سماشي كريبتو",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "ذا سماشي جرين شو",
+        "type": "motivational",
+        "episodes": 1
+      },
+      {
+        "title": "The Smashi Travel Show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "ذا سماشي ستايل شو",
+        "type": "news",
+        "episodes": 1
+      },
+      {
+        "title": "The Smashi Style Show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "The Lovin Jeddah Show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "ذي لوڤن دمام شو",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "ذا سماشي ويلنس شو",
+        "type": "health",
+        "episodes": 1
+      },
+      {
+        "title": "ذي لوفن الخرطوم شو",
+        "type": "news",
+        "episodes": 1
+      },
+      {
+        "title": "The Smashi Gaming Show",
+        "type": "relationships",
+        "episodes": 1
+      },
+      {
+        "title": "سماشي ترافل - قريباً",
+        "type": "relationships",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "مكس إف إم",
+    "slug": "mix-fm",
+    "shows": [
+      {
+        "title": "بودكاست ترانزيت",
+        "type": "religious",
+        "episodes": 1709
+      },
+      {
+        "title": "بودكاست عيشها صح",
+        "type": "health",
+        "episodes": 1673
+      },
+      {
+        "title": "بودكاست الجولة",
+        "type": "health",
+        "episodes": 1631
+      },
+      {
+        "title": "بودكاست MIX PM",
+        "type": "health",
+        "episodes": 1245
+      },
+      {
+        "title": "بودكاست عائلة واحدة",
+        "type": "health",
+        "episodes": 393
+      },
+      {
+        "title": "يا ذا الليل - إذاعة مكس إ ف إم شبابية سعودية",
+        "type": "health",
+        "episodes": 385
+      },
+      {
+        "title": "بودكاست مكس بزنس",
+        "type": "professional",
+        "episodes": 277
+      },
+      {
+        "title": "بودكاست السراج المنير",
+        "type": "religious",
+        "episodes": 264
+      },
+      {
+        "title": "أنا أقدر ?Can I - إذاعة مكس إ ف إم شبابية سعودية",
+        "type": "professional",
+        "episodes": 208
+      },
+      {
+        "title": "TOP 10",
+        "type": "health",
+        "episodes": 201
+      },
+      {
+        "title": "نجوم الليل - إذاعة مكس إ ف إم شبابية سعودية",
+        "type": "news",
+        "episodes": 167
+      },
+      {
+        "title": "مكس تريكس - إذاعة مكس إ ف إم شبابية سعودية",
+        "type": "scientific",
+        "episodes": 156
+      },
+      {
+        "title": "بودكاست اعرف حقوقك",
+        "type": "health",
+        "episodes": 121
+      },
+      {
+        "title": "هاي واي",
+        "type": "health",
+        "episodes": 115
+      },
+      {
+        "title": "فوانيس",
+        "type": "health",
+        "episodes": 93
+      },
+      {
+        "title": "على الطريق",
+        "type": "health",
+        "episodes": 84
+      },
+      {
+        "title": "بالمقلوب",
+        "type": "health",
+        "episodes": 84
+      },
+      {
+        "title": "صح صح",
+        "type": "health",
+        "episodes": 82
+      },
+      {
+        "title": "ريموت",
+        "type": "health",
+        "episodes": 59
+      },
+      {
+        "title": "مكس كارز - إذاعة مكس إ ف إم شبابية سعودية",
+        "type": "religious",
+        "episodes": 52
+      },
+      {
+        "title": "نوستالجيا - إذاعة مكس إ ف إم شبابية سعودية",
+        "type": "health",
+        "episodes": 38
+      },
+      {
+        "title": "ليش هيب هوب",
+        "type": "philosophy",
+        "episodes": 31
+      },
+      {
+        "title": "من قلب الحدث - إذاعة مكس إ ف إم شبابية سعودية",
+        "type": "health",
+        "episodes": 27
+      },
+      {
+        "title": "بودكاست The Indie Show",
+        "type": "health",
+        "episodes": 24
+      }
+    ]
+  },
+  {
+    "name_ar": "غيث عتري",
+    "slug": "ghaith-atari",
+    "shows": [
+      {
+        "title": "Tareekh w Hadara | تاريخ و حضارة",
+        "type": "history",
+        "episodes": 47
+      }
+    ]
+  },
+  {
+    "name_ar": "يوسف عبدالله",
+    "slug": "yousef-abdullah",
+    "shows": [
+      {
+        "title": "مساحات نوافذ تقنية",
+        "type": "technology",
+        "episodes": 45
+      }
+    ]
+  },
+  {
+    "name_ar": "إبراهيم الفقي",
+    "slug": "ibrahim-alfaqi",
+    "shows": [
+      {
+        "title": "الطريق إلى النجاح - د. إبراهيم الفقي",
+        "type": "professional",
+        "episodes": 133
+      },
+      {
+        "title": "الطريق إلى النجاح - د. إبراهيم الفقي",
+        "type": "religious",
+        "episodes": 104
+      },
+      {
+        "title": "رسائل إبراهيم الفقي",
+        "type": "professional",
+        "episodes": 4
+      }
+    ]
+  },
+  {
+    "name_ar": "راديو النجاح",
+    "slug": "annaja7",
+    "shows": [
+      {
+        "title": "البث العام لراديو النجاح",
+        "type": "religious",
+        "episodes": 500
+      },
+      {
+        "title": "صوت مودة",
+        "type": "religious",
+        "episodes": 48
+      },
+      {
+        "title": "مقدمة ابن خلدون",
+        "type": "religious",
+        "episodes": 35
+      },
+      {
+        "title": "البعد المختلف",
+        "type": "religious",
+        "episodes": 35
+      },
+      {
+        "title": "قل ولا تقل",
+        "type": "religious",
+        "episodes": 33
+      },
+      {
+        "title": "دليل التحقيقات الصحفية من أجل حقوق الإنسان",
+        "type": "news",
+        "episodes": 28
+      },
+      {
+        "title": "حوار مفتوح",
+        "type": "news",
+        "episodes": 27
+      },
+      {
+        "title": "رأيت رام الله",
+        "type": "religious",
+        "episodes": 21
+      },
+      {
+        "title": "على رأي المثل",
+        "type": "history",
+        "episodes": 21
+      },
+      {
+        "title": "أمثال ستي وستك",
+        "type": "religious",
+        "episodes": 21
+      },
+      {
+        "title": "جرجورة وفطينة",
+        "type": "religious",
+        "episodes": 20
+      },
+      {
+        "title": "مع الله",
+        "type": "religious",
+        "episodes": 19
+      },
+      {
+        "title": "الهوية بودكاست",
+        "type": "religious",
+        "episodes": 17
+      },
+      {
+        "title": "التغريبة الفلسطينية",
+        "type": "religious",
+        "episodes": 15
+      },
+      {
+        "title": "مودة",
+        "type": "religious",
+        "episodes": 14
+      },
+      {
+        "title": "رشة ثقافة",
+        "type": "professional",
+        "episodes": 13
+      },
+      {
+        "title": "تقول الأسطورة",
+        "type": "religious",
+        "episodes": 13
+      },
+      {
+        "title": "لأنك الله",
+        "type": "religious",
+        "episodes": 11
+      },
+      {
+        "title": "حكايات ماما روزا",
+        "type": "professional",
+        "episodes": 11
+      },
+      {
+        "title": "مشكاة",
+        "type": "relationships",
+        "episodes": 11
+      },
+      {
+        "title": "دوليات",
+        "type": "religious",
+        "episodes": 11
+      },
+      {
+        "title": "لعلهم يعقلون",
+        "type": "religious",
+        "episodes": 10
+      },
+      {
+        "title": "رزنامة",
+        "type": "religious",
+        "episodes": 10
+      },
+      {
+        "title": "أيلول بلا مطر",
+        "type": "professional",
+        "episodes": 10
+      },
+      {
+        "title": "ألف ليلية وليلة",
+        "type": "professional",
+        "episodes": 8
+      },
+      {
+        "title": "مسار",
+        "type": "technology",
+        "episodes": 8
+      },
+      {
+        "title": "خفايا الفن",
+        "type": "history",
+        "episodes": 7
+      },
+      {
+        "title": "عالم وردي",
+        "type": "professional",
+        "episodes": 6
+      },
+      {
+        "title": "صحيات رنين",
+        "type": "professional",
+        "episodes": 6
+      },
+      {
+        "title": "ماذا لو؟",
+        "type": "professional",
+        "episodes": 6
+      },
+      {
+        "title": "الحكم العطائية",
+        "type": "religious",
+        "episodes": 5
+      },
+      {
+        "title": "دروب قرطبة",
+        "type": "religious",
+        "episodes": 5
+      },
+      {
+        "title": "خذ حقك",
+        "type": "scientific",
+        "episodes": 5
+      },
+      {
+        "title": "هولندا بالعربي",
+        "type": "professional",
+        "episodes": 5
+      },
+      {
+        "title": "من البداية",
+        "type": "religious",
+        "episodes": 5
+      },
+      {
+        "title": "حب في غفوته الأخيرة",
+        "type": "professional",
+        "episodes": 4
+      },
+      {
+        "title": "مدن وغريب واحد",
+        "type": "professional",
+        "episodes": 4
+      },
+      {
+        "title": "من وحي الذاكرة",
+        "type": "religious",
+        "episodes": 2
+      }
+    ]
+  },
+  {
+    "name_ar": "أسامة جاد",
+    "slug": "osama-gad",
+    "shows": [
+      {
+        "title": "من زكاها - تطوير الذات",
+        "type": "religious",
+        "episodes": 126
+      },
+      {
+        "title": "خلاصة بزنس | مال - ربح - استثمار",
+        "type": "religious",
+        "episodes": 22
+      },
+      {
+        "title": "Droos Marketing",
+        "type": "motivational",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "رغد البهية",
+    "slug": "raghd-albahiyya",
+    "shows": [
+      {
+        "title": "المدربة رغد البهيّة",
+        "type": "professional",
+        "episodes": 4
+      }
+    ]
+  },
+  {
+    "name_ar": "هيمنة النجاح",
+    "slug": "hegazy",
+    "shows": [
+      {
+        "title": "بودكاست صوتك الداخلي 🔈",
+        "type": "psychology",
+        "episodes": 7
+      }
+    ]
+  },
+  {
+    "name_ar": "خالد عبد المنعم",
+    "slug": "rihlat-ryada",
+    "shows": [
+      {
+        "title": "رحلة الريادة (طريق النجاح)",
+        "type": "professional",
+        "episodes": 2
+      }
+    ]
+  },
+  {
+    "name_ar": "يوسف نور",
+    "slug": "yousef-nour",
+    "shows": [
+      {
+        "title": "النجاح في الدقيقة ال 99",
+        "type": "professional",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "دروب النجاح",
+    "slug": "doroob-alnajah",
+    "shows": [
+      {
+        "title": "صناع المستقبل",
+        "type": "professional",
+        "episodes": 35
+      }
+    ]
+  },
+  {
+    "name_ar": "عبد المولى",
+    "slug": "amal-alnajah",
+    "shows": [
+      {
+        "title": "بودكاست النجاح",
+        "type": "professional",
+        "episodes": 1
+      },
+      {
+        "title": "Transforme ta vie",
+        "type": "motivational",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "سمير حواط",
+    "slug": "samir-haouate",
+    "shows": [
+      {
+        "title": "الخوف من النجاح",
+        "type": "professional",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "محمد العواملة",
+    "slug": "mohammad-alawamleh",
+    "shows": [
+      {
+        "title": "بودكاست إبدأ",
+        "type": "professional",
+        "episodes": 10
+      }
+    ]
+  },
+  {
+    "name_ar": "بودكاست وعي",
+    "slug": "podcast-wahe4",
+    "shows": [
+      {
+        "title": "بودكاست وعي| podcast@wahe4",
+        "type": "psychology",
+        "episodes": 29
+      }
+    ]
+  },
+  {
+    "name_ar": "نواف عبدالعزيز",
+    "slug": "nawaf-alabdulaziz",
+    "shows": [
+      {
+        "title": "تجارب حياتية|تطوير الذات",
+        "type": "professional",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "مصطفى محمود",
+    "slug": "mostafa-mahmoud",
+    "shows": [
+      {
+        "title": "الأعمال الكاملة لـ د. مصطفى محمود",
+        "type": "religious",
+        "episodes": 109
+      },
+      {
+        "title": "العلم والإيمان - د. مصطفى محمود",
+        "type": "religious",
+        "episodes": 58
+      },
+      {
+        "title": "كتاب محمد صلى الله عليه وسلم",
+        "type": "religious",
+        "episodes": 5
+      }
+    ]
+  },
+  {
+    "name_ar": "ياسر الحزيمي",
+    "slug": "yasser-hizimi",
+    "shows": [
+      {
+        "title": "مشورة",
+        "type": "religious",
+        "episodes": 49
+      },
+      {
+        "title": "🎙 بودكاست بريدي",
+        "type": "motivational",
+        "episodes": 20
+      },
+      {
+        "title": "🎙بودكاست وفي أنفسكم",
+        "type": "psychology",
+        "episodes": 12
+      },
+      {
+        "title": "🎙 بودكاست تدوينة",
+        "type": "health",
+        "episodes": 7
+      },
+      {
+        "title": "دورات ومحاضرات ياسر الحزيمي",
+        "type": "religious",
+        "episodes": 6
+      },
+      {
+        "title": "سلسلة صوتية \"الشخصية القوية\" مع ياسر الحزيمي",
+        "type": "religious",
+        "episodes": 6
+      },
+      {
+        "title": "دورة الشخصية القوية",
+        "type": "psychology",
+        "episodes": 4
+      },
+      {
+        "title": "(سلسلة البحث عن الذات) 🎙بودكاست خطوة",
+        "type": "psychology",
+        "episodes": 4
+      },
+      {
+        "title": "(سلسلة هندسة القيم) 🎙بودكاست خطوة",
+        "type": "religious",
+        "episodes": 4
+      },
+      {
+        "title": "(سلسلة ملكوت) 🎙بودكاست خطوة",
+        "type": "religious",
+        "episodes": 4
+      },
+      {
+        "title": "(سلسلة فقه الاجتماع الإنساني) 🎙بودكاست خطوة",
+        "type": "religious",
+        "episodes": 4
+      },
+      {
+        "title": "🎙 بودكاست توّاق",
+        "type": "motivational",
+        "episodes": 2
+      }
+    ]
+  },
+  {
+    "name_ar": "حازم شومان",
+    "slug": "hazem-shouman",
+    "shows": [
+      {
+        "title": "Dr. Hazem Shouman - القناة الرسمية د . حازم شومان",
+        "type": "religious",
+        "episodes": 500
+      }
+    ]
+  },
+  {
+    "name_ar": "محمد الغليظ",
+    "slug": "mohammed-al-ghalith",
+    "shows": [
+      {
+        "title": "فضفضة الأحد | الشيخ - محمد الغليظ",
+        "type": "religious",
+        "episodes": 132
+      },
+      {
+        "title": "طريق السعادة من سورة الفاتحة | الشيخ - محمد الغليظ",
+        "type": "religious",
+        "episodes": 10
+      }
+    ]
+  },
+  {
+    "name_ar": "إيهاب ماجد",
+    "slug": "ehab-magid",
+    "shows": [
+      {
+        "title": "حاجة نفسية",
+        "type": "psychology",
+        "episodes": 9
+      }
+    ]
+  },
+  {
+    "name_ar": "أحمد الشقيري",
+    "slug": "ahmed-al-shugairi",
+    "shows": [
+      {
+        "title": "فوائد تي في : آخر محاضرات خواطر شاب",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "فوائد تي في : آخر محاضرات خواطر (2)",
+        "type": "religious",
+        "episodes": 30
+      },
+      {
+        "title": "فوائد تي في : آخر محاضرات خواطر (3)",
+        "type": "religious",
+        "episodes": 30
+      }
+    ]
+  },
+  {
+    "name_ar": "عبدالله العلاوي",
+    "slug": "abdullah-al-alawi",
+    "shows": [
+      {
+        "title": "نجاة",
+        "type": "religious",
+        "episodes": 12
+      }
+    ]
+  },
+  {
+    "name_ar": "أحمد العزب",
+    "slug": "sheikh-ahmed-al-azab",
+    "shows": [
+      {
+        "title": "الشيخ احمد العزب علامات الساعه و خطب ومحاضرات",
+        "type": "religious",
+        "episodes": 192
+      },
+      {
+        "title": "أحمد العزب Ahmed ElAzab",
+        "type": "religious",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "علي محمد علي",
+    "slug": "ali-mohammed-ali",
+    "shows": [
+      {
+        "title": "إطناب",
+        "type": "motivational",
+        "episodes": 25
+      }
+    ]
+  },
+  {
+    "name_ar": "ناصر العقيل",
+    "slug": "nasser-al-oqaili",
+    "shows": [
+      {
+        "title": "DUPAMICAFFEINE | دوباميكافين",
+        "type": "motivational",
+        "episodes": 12
+      }
+    ]
+  },
+  {
+    "name_ar": "هديل مرعي ومها جعفر",
+    "slug": "hadeel-maha",
+    "shows": [
+      {
+        "title": "Podcast W Nos | بودكاست و نص",
+        "type": "comedy",
+        "episodes": 87
+      }
+    ]
+  },
+  {
+    "name_ar": "محمد قيس | المشهد",
+    "slug": "mohammed-qais",
+    "shows": [
+      {
+        "title": "ملعبنا | Malaabna",
+        "type": "cultural",
+        "episodes": 99
+      },
+      {
+        "title": "عندي سؤال | Aandi Soual",
+        "type": "cultural",
+        "episodes": 95
+      },
+      {
+        "title": "منّا وفينا | Menna w Fina",
+        "type": "cultural",
+        "episodes": 88
+      },
+      {
+        "title": "Rap Up I راب أب",
+        "type": "cultural",
+        "episodes": 73
+      },
+      {
+        "title": "مغرب ستارز | Maghreb Stars",
+        "type": "cultural",
+        "episodes": 52
+      },
+      {
+        "title": "بالتوفيق | Bel Toufic",
+        "type": "cultural",
+        "episodes": 44
+      },
+      {
+        "title": "Khair I خير",
+        "type": "cultural",
+        "episodes": 30
+      },
+      {
+        "title": "سكون | Sukoon",
+        "type": "cultural",
+        "episodes": 28
+      },
+      {
+        "title": "Ana Gheir I أنا غير",
+        "type": "cultural",
+        "episodes": 24
+      },
+      {
+        "title": "أول مليون - Awal Malyoun",
+        "type": "cultural",
+        "episodes": 16
+      },
+      {
+        "title": "The Viral Room",
+        "type": "cultural",
+        "episodes": 14
+      },
+      {
+        "title": "Mental Talk | مينتال توك",
+        "type": "cultural",
+        "episodes": 13
+      },
+      {
+        "title": "Dardchat I دردشات",
+        "type": "cultural",
+        "episodes": 9
+      }
+    ]
+  },
+  {
+    "name_ar": "باسل الزارو وكريم ريحان",
+    "slug": "el-podcasters",
+    "shows": [
+      {
+        "title": "El-Podcasters",
+        "type": "comedy",
+        "episodes": 203
+      }
+    ]
+  },
+  {
+    "name_ar": "عبدالرحمن مجدي",
+    "slug": "abdulrahman-magdy",
+    "shows": [
+      {
+        "title": "جول كاست - Goal Cast",
+        "type": "sports",
+        "episodes": 119
+      }
+    ]
+  },
+  {
+    "name_ar": "شوط",
+    "slug": "shoot",
+    "shows": [
+      {
+        "title": "شوط",
+        "type": "sports",
+        "episodes": 84
+      },
+      {
+        "title": "صالون الجمهور",
+        "type": "sports",
+        "episodes": 6
+      }
+    ]
+  },
+  {
+    "name_ar": "نوف عزيز",
+    "slug": "nouf-aziz",
+    "shows": [
+      {
+        "title": "شخصية عادية جداً",
+        "type": "cultural",
+        "episodes": 142
+      }
+    ]
+  },
+  {
+    "name_ar": "أبو طلال الحمراني",
+    "slug": "abu-talal-alhamrani",
+    "shows": [
+      {
+        "title": "سوالف طريق - ابو طلال الحمراني",
+        "type": "history",
+        "episodes": 1916
+      }
+    ]
+  },
+  {
+    "name_ar": "محمد عبدالعاطي",
+    "slug": "mohamed-abdelaty",
+    "shows": [
+      {
+        "title": "مع كامل احترامي - Ma3 Kamel A7terami",
+        "type": "comedy",
+        "episodes": 42
+      }
+    ]
+  },
+  {
+    "name_ar": "زياد علاء الدين",
+    "slug": "ziad-aladdin",
+    "shows": [
+      {
+        "title": "GLASSROOM جلاس روم",
+        "type": "cultural",
+        "episodes": 57
+      }
+    ]
+  },
+  {
+    "name_ar": "مها حسبو",
+    "slug": "maha-hasabo",
+    "shows": [
+      {
+        "title": "الحكاية أبسط من كده",
+        "type": "relationships",
+        "episodes": 11
+      }
+    ]
+  },
+  {
+    "name_ar": "ماهر المعيقلي",
+    "slug": "maher-al-muaiqly",
+    "shows": [
+      {
+        "title": "The Holy Quran, Sheikh Maher Al-Muaiqly | القران الكريم ماهر المعيقلي",
+        "type": "religious",
+        "episodes": 114
+      }
+    ]
+  },
+  {
+    "name_ar": "سعود الشريم",
+    "slug": "saud-al-shuraim",
+    "shows": [
+      {
+        "title": "Saud Al-Shuraim - سعود الشريم",
+        "type": "religious",
+        "episodes": 64
+      }
+    ]
+  },
+  {
+    "name_ar": "طارق ثروت",
+    "slug": "tarek-tharwat",
+    "shows": [
+      {
+        "title": "Tarek Tharwat | The Smart Dentist طبيب الاسنان الذكي مع الدكتور طارق ثروت",
+        "type": "health",
+        "episodes": 11
+      }
+    ]
+  },
+  {
+    "name_ar": "بودكاست وسام",
+    "slug": "podcast-wesam",
+    "shows": [
+      {
+        "title": "بودكاست وسام",
+        "type": "cultural",
+        "episodes": 2
+      }
+    ]
+  },
+  {
+    "name_ar": "ثيرابيا",
+    "slug": "therapia",
+    "shows": [
+      {
+        "title": "ما وراء السلوك",
+        "type": "psychology",
+        "episodes": 2
+      }
+    ]
+  },
+  {
+    "name_ar": "إدمان إيجابي",
+    "slug": "positive-addiction",
+    "shows": [
+      {
+        "title": "إدمان إيجابي | Positive Addiction",
+        "type": "psychology",
+        "episodes": 1
+      }
+    ]
+  },
+  {
+    "name_ar": "سارة سيف | فن الإبداع والتواصل",
+    "slug": "empwr-communication",
+    "shows": [
+      {
+        "title": "The Art of Communication & Creativity with Sarah Seif فن الإبداع و التواصل مع منظمة سارة سيف",
+        "type": "professional",
+        "episodes": 8
+      }
+    ]
+  },
+  {
+    "name_ar": "رُقى البلوشي | فن العلاقات",
+    "slug": "fan-al-alaqat",
+    "shows": [
+      {
+        "title": "فن العلاقات",
+        "type": "relationships",
+        "episodes": 10
+      }
+    ]
+  },
+  {
+    "name_ar": "فرانكلين كوفي الشرق الأوسط | عن القيادة",
+    "slug": "franklincovey-leadership",
+    "shows": [
+      {
+        "title": "بودكاست عن القيادة",
+        "type": "leadership",
+        "episodes": 10
+      }
+    ]
+  },
+  {
+    "name_ar": "ارتجال بودكاست",
+    "slug": "irtgal-podcast",
+    "shows": [
+      {
+        "title": "ارتجال بودكاست",
+        "type": "cultural",
+        "episodes": 5
+      }
+    ]
+  },
+  {
+    "name_ar": "بودكاست جرعة",
+    "slug": "jur3a-podcast",
+    "shows": [
+      {
+        "title": "Jur3a Podcast | بودكاست جرعة",
+        "type": "psychology",
+        "episodes": 5
+      }
+    ]
+  },
+  {
+    "name_ar": "بودكاست سادة",
+    "slug": "podcast-sadah",
+    "shows": [
+      {
+        "title": "بودكاست سادة Podcast Sadah",
+        "type": "motivational",
+        "episodes": 16
+      }
+    ]
+  },
+  {
+    "name_ar": "بودكاست مهارات",
+    "slug": "maharat-podcast",
+    "shows": [
+      {
+        "title": "Maharat Podcast - بودكاست مهارات",
+        "type": "professional",
+        "episodes": 20
+      }
+    ]
+  },
+  {
+    "name_ar": "برادايم شفت",
+    "slug": "paradigm-shift-hamad",
+    "shows": [
+      {
+        "title": "برادايم شفت",
+        "type": "motivational",
+        "episodes": 55
+      }
+    ]
+  },
+  {
+    "name_ar": "خلك انت",
+    "slug": "khallak-enta",
+    "shows": [
+      {
+        "title": "خلك انت:رسالتي لكل شخص يحس انه مو كفاية",
+        "type": "psychology",
+        "episodes": 18
+      }
+    ]
+  },
+  {
+    "name_ar": "كلام سايبر | سجى الجلعود ونوره المبيريك",
+    "slug": "kalam-cyber",
+    "shows": [
+      {
+        "title": "كلام سايبر",
+        "type": "technology",
+        "episodes": 18
+      }
+    ]
+  },
+  {
+    "name_ar": "سكيوريتي بالعربي | أسامة كمال",
+    "slug": "security-in-arabic",
+    "shows": [
+      {
+        "title": "سكيوريتي بالعربي",
+        "type": "technology",
+        "episodes": 31
+      }
+    ]
+  },
+  {
+    "name_ar": "بودكاست صخر",
+    "slug": "sakhr-podcast",
+    "shows": [
+      {
+        "title": "بودكاست صخر",
+        "type": "technology",
+        "episodes": 5
       }
     ]
   }

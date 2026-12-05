@@ -79,7 +79,7 @@ export default function ProfilePage() {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         {[
-          { icon: Zap, label: 'نقاط الخبرة', value: xp.toLocaleString('ar-EG') },
+          { icon: Zap, label: 'إجمالي نقاط الخبرة', value: xp.toLocaleString('ar-EG') },
           { icon: Calendar, label: 'أيام نشطة', value: activeDays.toString() },
           { icon: Award, label: 'أوسمة', value: unlockedCount.toString() },
           { icon: Trophy, label: 'مهام مكتملة', value: missionsCompleted.toString() },

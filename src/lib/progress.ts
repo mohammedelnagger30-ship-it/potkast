@@ -175,15 +175,19 @@ export async function fetchCatalogTotals(): Promise<{ byHost: Record<string, num
   let offset = 0;
 
   while (true) {
+    // Read the stored counter instead of asking PostgREST to aggregate every
+    // episode per podcast. With tens of thousands of episodes that aggregate
+    // exceeds the API statement timeout; the counter is kept in sync by the
+    // catalog importer and is verified against the episodes table.
     const { data, error } = await supabase
       .from('podcasts')
-      .select('id, host_id, episodes(count)')
+      .select('host_id, episodes_count')
       .range(offset, offset + 999);
 
     if (error) throw error;
-    const rows = (data || []) as unknown as { id: string; host_id: string | null; episodes?: { count: number }[] }[];
+    const rows = (data || []) as { host_id: string | null; episodes_count: number | null }[];
     for (const row of rows) {
-      const count = row.episodes?.[0]?.count || 0;
+      const count = Number(row.episodes_count) || 0;
       global += count;
       if (row.host_id) byHost[row.host_id] = (byHost[row.host_id] || 0) + count;
     }

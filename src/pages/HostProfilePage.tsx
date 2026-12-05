@@ -17,7 +17,6 @@ import {
   Send,
   UserPlus,
   UserCheck,
-  X,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
 import { Button, Badge, Percent, ProgressBar } from '@/components/ui';
@@ -27,6 +26,7 @@ import { OptimizedImage } from '@/components/OptimizedImage';
 import { hostCoverUrl, hostPhotoUrl } from '@/lib/hostPhotos';
 import { canonicalHostSlug } from '@/lib/hostAliases';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
+import { baselSurahFallbackArtUrl, surahArtUrl } from '@/lib/quranArtwork';
 import { byLatest, byPlays, bySeries } from '@/lib/episodeOrder';
 import {
   AHMED_ARABI_COURSES,
@@ -63,10 +63,7 @@ import {
 import {
   EBRAHIM_HEGAZY_VIDEOS,
   EBRAHIM_HEGAZY_YOUTUBE_CHANNEL,
-  youtubeEmbedUrl,
   youtubeThumbnail,
-  youtubeWatchUrl,
-  type HegazyVideo,
 } from '@/lib/ebrahimHegazyVideos';
 import {
   HESHAM_ESMAT_HOST,
@@ -77,10 +74,11 @@ import {
   HESHAM_ESMAT_VIDEOS,
   HESHAM_ESMAT_VIDEO_CATEGORIES,
   HESHAM_ESMAT_YOUTUBE_CHANNEL,
-  type HeshamVideo,
 } from '@/lib/heshamEsmatVideos';
+import { hostVideosFor } from '@/lib/hostVideos';
 import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
+import { useVideoPlayer } from '@/context/VideoPlayerContext';
 import { useProgress } from '@/context/ProgressContext';
 import { supabase } from '@/lib/supabase';
 import {
@@ -98,7 +96,12 @@ type FlatTab = 'latest' | 'top' | 'series';
 type EpisodeWithPod = Episode & { podcast?: Podcast; courseTitle?: string };
 type PodcastWithCount = Podcast & { episodes_count?: number };
 type PresenterCourse = AhmedCourse | BaselCourse | HegazyProgram;
-type VideoItem = HegazyVideo | HeshamVideo;
+type VideoItem = {
+  id: string;
+  title: string;
+  duration?: string;
+  category?: string;
+};
 
 interface ListState {
   items: EpisodeWithPod[];
@@ -171,6 +174,13 @@ export default function HostProfilePage() {
   // Only Ahmed and Basel have verified Quran recitations in Sada.
   const hostIsQuran = hostIsAhmed || hostIsBasel;
   const hostIsCurated = hostIsQuran || hostIsHegazy || hostIsHesham;
+  const hostVideoCollection = hostVideosFor(host?.slug);
+  const hostVideoCount = hostIsHesham
+    ? HESHAM_ESMAT_VIDEOS.length
+    : hostIsHegazy
+      ? EBRAHIM_HEGAZY_VIDEOS.length
+      : hostVideoCollection?.videos.length ?? 0;
+  const hostHasPlaylistVideos = hostIsHegazy || !!hostVideoCollection;
   const presenterCourses: PresenterCourse[] = hostIsHegazy
     ? EBRAHIM_HEGAZY_PROGRAMS
     : hostIsBasel
@@ -623,7 +633,7 @@ export default function HostProfilePage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 pb-1">
+            <div className="flex flex-wrap items-center gap-2 pb-1">
               <button
                 onClick={toggleFollow}
                 disabled={!user || followBusy}
@@ -646,11 +656,28 @@ export default function HostProfilePage() {
                   : <Play size={17} fill="currentColor" />}
                 تشغيل الكل
               </button>
+              {(hostIsHesham || hostIsHegazy || hostVideoCollection) && (
+                <a
+                  href="#videos"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-all active:scale-95"
+                >
+                  <Youtube size={17} />
+                  الفيديوهات
+                </a>
+              )}
             </div>
           </div>
 
           {/* Stats row */}
-          <div className={`grid gap-2 mt-5 ${hostIsQuran ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : hostIsHesham ? 'grid-cols-2 sm:grid-cols-4' : hostIsCurated ? 'grid-cols-3' : 'grid-cols-4'}`}>
+          <div className={`grid gap-2 mt-5 ${
+            hostIsHesham
+              ? 'grid-cols-2 sm:grid-cols-4'
+              : hostIsQuran || hostHasPlaylistVideos
+                ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+                : hostIsCurated
+                  ? 'grid-cols-3'
+                  : 'grid-cols-4'
+          }`}>
             {[
               {
                 icon: Users,
@@ -665,6 +692,9 @@ export default function HostProfilePage() {
                 : [
                     { icon: Mic, value: (hostIsCurated ? courses.length : podcasts.length).toString(), label: hostIsCurated ? courseWords.many : 'بودكاست' },
                     { icon: Headphones, value: totalEpisodes.toString(), label: 'حلقة' },
+                    ...(hostHasPlaylistVideos
+                      ? [{ icon: Youtube, value: formatCount(hostVideoCount), label: 'فيديو' }]
+                      : []),
                   ]),
               ...(hostIsQuran
                 ? [{ icon: BookOpen, value: formatCount(quranEpisodes.length), label: 'تلاوة' }]
@@ -717,6 +747,40 @@ export default function HostProfilePage() {
           )}
         </div>
       </div>
+
+      <nav
+        aria-label="التنقل في ملف المقدم"
+        className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-neutral-200 bg-white/80 p-2 shadow-sm no-scrollbar dark:border-neutral-800 dark:bg-neutral-900/80"
+      >
+        <a
+          href="#summaries"
+          className="flex-shrink-0 rounded-xl bg-primary-50 px-4 py-2 text-sm font-bold text-primary-700 transition hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-300 dark:hover:bg-primary-900/50"
+        >
+          الموجزات
+        </a>
+        <a
+          href="#full-content"
+          className="flex-shrink-0 rounded-xl px-4 py-2 text-sm font-bold text-neutral-600 transition hover:bg-neutral-100 hover:text-primary-700 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-primary-300"
+        >
+          البرامج والحلقات
+        </a>
+        {(hostIsHesham || hostIsHegazy || hostVideoCollection) && (
+          <a
+            href="#videos"
+            className="flex-shrink-0 rounded-xl px-4 py-2 text-sm font-bold text-neutral-600 transition hover:bg-neutral-100 hover:text-primary-700 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-primary-300"
+          >
+            الفيديوهات
+          </a>
+        )}
+        {hostIsQuran && (
+          <a
+            href="#quran"
+            className="flex-shrink-0 rounded-xl px-4 py-2 text-sm font-bold text-neutral-600 transition hover:bg-neutral-100 hover:text-primary-700 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-primary-300"
+          >
+            التلاوات
+          </a>
+        )}
+      </nav>
 
       {/* About */}
       {host.bio_ar && (
@@ -812,19 +876,34 @@ export default function HostProfilePage() {
       {hostIsHegazy && (
         <YouTubeVideosSection
           channelUrl={EBRAHIM_HEGAZY_YOUTUBE_CHANNEL}
+          channelName={host?.name_ar || 'إبراهيم حجازي'}
+          channelSlug={host?.slug || EBRAHIM_HEGAZY_SLUG}
           videos={EBRAHIM_HEGAZY_VIDEOS}
           title="فيديوهات قناته على يوتيوب"
-          description={`${EBRAHIM_HEGAZY_VIDEOS.length} فيديو من قناته الرسمية @Zigoo0 — تُشغّل من يوتيوب داخل صدى، وليست حلقات صوت.`}
+          description={`${EBRAHIM_HEGAZY_VIDEOS.length} فيديو من قناته الرسمية @Zigoo0 — شاهد الفيديو أو بدّل إلى «صوت فقط» من المشغل، وليست حلقات صوت.`}
         />
       )}
 
       {hostIsHesham && (
         <YouTubeVideosSection
           channelUrl={HESHAM_ESMAT_YOUTUBE_CHANNEL}
+          channelName={host?.name_ar || 'هشام عصمت'}
+          channelSlug={host?.slug || HESHAM_ESMAT_SLUG}
           videos={HESHAM_ESMAT_VIDEOS}
           title="محاضراته ولقاءاته على يوتيوب"
-          description={`${HESHAM_ESMAT_VIDEOS.length} فيديو موثّق بصوته من قناته @DrHeshamEsmat — محاضرات وسلاسل ولقاءات، تُشغّل من يوتيوب داخل صدى وليست حلقات صوت.`}
+          description={`${HESHAM_ESMAT_VIDEOS.length} فيديو موثّق بصوته من قناته @DrHeshamEsmat — محاضرات وسلاسل ولقاءات. شاهد الفيديو أو بدّل إلى «صوت فقط» من المشغل، وليست حلقات صوت.`}
           categories={HESHAM_ESMAT_VIDEO_CATEGORIES}
+        />
+      )}
+
+      {hostVideoCollection && (
+        <YouTubeVideosSection
+          channelUrl={hostVideoCollection.channelUrl}
+          channelName={hostVideoCollection.channelName}
+          channelSlug={host?.slug || ''}
+          videos={hostVideoCollection.videos}
+          title="فيديوهات على يوتيوب"
+          description={`${hostVideoCollection.videos.length} فيديو منشور على قناة ${hostVideoCollection.channelName} (@${hostVideoCollection.channelHandle}) — شاهد الفيديو أو بدّل إلى «صوت فقط» من المشغل، وليست حلقات صوت.`}
         />
       )}
 
@@ -839,6 +918,7 @@ export default function HostProfilePage() {
           extraSourceUrl={quranExtraSourceUrl}
           extraSourceLabel={quranExtraSourceLabel}
           editionLabel={quranEditionLabel}
+          isBasel={hostIsBasel}
           currentEpisodeId={currentEpisode?.id}
           isPlaying={isPlaying}
           onPlayAll={handlePlayQuran}
@@ -1004,23 +1084,29 @@ function EmptyState({ text }: { text: string }) {
 /**
  * Verified presenter videos. These are YouTube videos, never audio episodes:
  * playback uses YouTube's official embed player and nothing here enters the
- * episode counters or listening history.
+ * episode counters or listening history. Choosing a card opens the global
+ * player, where the same item can be watched or listened to with the video
+ * hidden ("صوت فقط").
  */
 function YouTubeVideosSection({
   channelUrl,
+  channelName,
+  channelSlug,
   videos,
   title,
   description,
   categories,
 }: {
   channelUrl: string;
+  channelName: string;
+  channelSlug: string;
   videos: VideoItem[];
   title: string;
   description: string;
   categories?: { key: string; label: string }[];
 }) {
-  const [active, setActive] = useState<VideoItem | null>(null);
   const [activeCategory, setActiveCategory] = useState('all');
+  const { playVideo } = useVideoPlayer();
   const visibleVideos = useMemo(
     () =>
       !categories || activeCategory === 'all'
@@ -1029,14 +1115,17 @@ function YouTubeVideosSection({
     [videos, categories, activeCategory]
   );
 
-  useEffect(() => {
-    if (!active) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setActive(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [active]);
+  const play = (video: VideoItem) => {
+    const queue = visibleVideos.map((item) => ({
+      id: item.id,
+      title: item.title,
+      channelName,
+      channelSlug,
+      channelUrl,
+    }));
+    const selected = queue.find((item) => item.id === video.id);
+    if (selected) playVideo(selected, queue);
+  };
 
   return (
     <section id="videos" className="mb-8 animate-fade-in-up">
@@ -1095,15 +1184,16 @@ function YouTubeVideosSection({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {visibleVideos.map((video) => {
-          const categoryLabel = 'category' in video
-            ? HESHAM_ESMAT_VIDEO_CATEGORIES.find((c) => c.key === video.category)?.label
+          const categoryLabel = categories && 'category' in video
+            ? categories.find((c) => c.key === video.category)?.label
             : undefined;
           return (
             <button
               key={video.id}
               type="button"
-              onClick={() => setActive(video)}
-              className="card-base overflow-hidden text-right hover:shadow-lg transition-all active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-primary-500"
+              onClick={() => play(video)}
+              aria-label={`تشغيل ${video.title}`}
+              className="card-base group overflow-hidden text-right hover:shadow-lg transition-all active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-primary-500"
             >
               <div className="relative aspect-video bg-neutral-200 dark:bg-neutral-800">
                 <OptimizedImage
@@ -1113,8 +1203,8 @@ function YouTubeVideosSection({
                   aspect="wide"
                   className="w-full h-full object-cover"
                 />
-                <span className="absolute inset-0 flex items-center justify-center bg-black/20">
-                  <span className="w-11 h-11 rounded-full bg-black/70 text-white flex items-center justify-center">
+                <span className="absolute inset-0 flex items-center justify-center bg-black/20 transition-colors group-hover:bg-black/35">
+                  <span className="w-11 h-11 rounded-full bg-black/70 text-white flex items-center justify-center transition-transform group-hover:scale-110">
                     <Play size={20} fill="currentColor" />
                   </span>
                 </span>
@@ -1123,69 +1213,35 @@ function YouTubeVideosSection({
                     {video.duration}
                   </span>
                 )}
+                <span className="absolute top-1.5 right-1.5 flex items-center gap-1 rounded-md bg-red-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  <Youtube size={11} />
+                  يوتيوب
+                </span>
               </div>
               <div className="p-3">
                 <h3 className="text-xs font-bold text-neutral-800 dark:text-neutral-200 leading-relaxed line-clamp-2">
                   {video.title}
                 </h3>
-                {categoryLabel && (
-                  <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">{categoryLabel}</p>
-                )}
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  {categoryLabel ? (
+                    <p className="text-[10px] text-neutral-500 dark:text-neutral-400">{categoryLabel}</p>
+                  ) : (
+                    <span />
+                  )}
+                  <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400">
+                    شاهد أو اسمع
+                  </span>
+                </div>
               </div>
             </button>
           );
         })}
       </div>
 
-      {active && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6"
-          onClick={() => setActive(null)}
-          role="presentation"
-        >
-          <div
-            className="w-full max-w-4xl bg-neutral-900 rounded-2xl overflow-hidden shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label={active.title}
-          >
-            <div className="flex items-start justify-between gap-3 p-3 sm:p-4">
-              <h3 className="font-extrabold text-white text-sm sm:text-base leading-relaxed line-clamp-2">
-                {active.title}
-              </h3>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <a
-                  href={youtubeWatchUrl(active.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white/10 text-white hover:bg-white/20 transition-all"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  يوتيوب
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setActive(null)}
-                  className="w-8 h-8 rounded-lg bg-white/10 text-white hover:bg-white/20 flex items-center justify-center transition-all"
-                  aria-label="إغلاق"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-            <div className="aspect-video w-full bg-black">
-              <iframe
-                src={youtubeEmbedUrl(active.id)}
-                title={active.title}
-                className="w-full h-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <p className="mt-4 text-[11px] leading-relaxed text-neutral-400 dark:text-neutral-500">
+        اضغط أي فيديو لتشغيله داخل صدى. من المشغل يمكنك التبديل بين «فيديو» و«صوت فقط»،
+        واستكمال الاستماع أثناء تصفّح التطبيق.
+      </p>
     </section>
   );
 }
@@ -1200,13 +1256,14 @@ function QuranRecitationsSection({
   extraSourceUrl,
   extraSourceLabel,
   editionLabel,
+  isBasel,
   currentEpisodeId,
   isPlaying,
   onPlayAll,
   onPlay,
 }: {
   episodes: Episode[];
-  recitations: Array<{ id: string; surahNumber: number }>;
+  recitations: Array<{ id: string; surahNumber: number; imageUrl?: string }>;
   reciterName: string;
   note: string;
   sourceUrl: string;
@@ -1214,13 +1271,14 @@ function QuranRecitationsSection({
   extraSourceUrl?: string;
   extraSourceLabel?: string;
   editionLabel: string;
+  isBasel: boolean;
   currentEpisodeId?: string;
   isPlaying: boolean;
   onPlayAll: () => void;
   onPlay: (episode: Episode) => void;
 }) {
-  const surahNumbers = useMemo(
-    () => new Map(recitations.map((item) => [item.id, item.surahNumber])),
+  const surahMeta = useMemo(
+    () => new Map(recitations.map((item) => [item.id, item])),
     [recitations]
   );
   const wholeQueuePlaying = episodes.some((episode) => episode.id === currentEpisodeId) && isPlaying;
@@ -1275,7 +1333,9 @@ function QuranRecitationsSection({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 mt-4">
           {episodes.map((episode) => {
             const current = currentEpisodeId === episode.id;
-            const number = surahNumbers.get(episode.id);
+            const meta = surahMeta.get(episode.id);
+            const number = meta?.surahNumber;
+            const art = meta?.imageUrl || episode.image_url;
             return (
               <div
                 key={episode.id}
@@ -1288,6 +1348,19 @@ function QuranRecitationsSection({
                 <span className="w-8 flex-shrink-0 text-center text-xs font-extrabold text-neutral-400">
                   {number !== undefined ? <bdi>{formatCount(number)}</bdi> : '—'}
                 </span>
+                {art && (
+                  <button onClick={() => onPlay(episode)} className="flex-shrink-0" aria-label={`تشغيل ${episode.title}`}>
+                    <OptimizedImage
+                      src={art}
+                      fallbackSrc={number !== undefined
+                        ? isBasel ? baselSurahFallbackArtUrl(number) : surahArtUrl(number)
+                        : undefined}
+                      alt=""
+                      width={96}
+                      className="w-12 h-12 rounded-lg object-cover ring-1 ring-black/5 dark:ring-white/10"
+                    />
+                  </button>
+                )}
                 <button
                   onClick={() => onPlay(episode)}
                   className={`flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90 ${

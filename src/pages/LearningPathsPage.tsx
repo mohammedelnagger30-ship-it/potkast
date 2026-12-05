@@ -6,7 +6,7 @@ import {
   PenLine, Lock, BookOpen, Clock, Sparkles, Filter, AlertCircle,
   ExternalLink, ShieldCheck,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { pathDifficultyLabels, type LearningPath, type LearningPathStep, type UserPathEnrollment } from '@/types/features';
@@ -74,6 +74,19 @@ interface PathWithProgress {
   categoryName?: string;
 }
 
+function getPathResumeState(value: unknown): { pathId: string; stepId: string | null } | null {
+  if (!value || typeof value !== 'object') return null;
+  const resume = (value as { learningPathResume?: unknown }).learningPathResume;
+  if (!resume || typeof resume !== 'object') return null;
+
+  const state = resume as { pathId?: unknown; stepId?: unknown };
+  if (typeof state.pathId !== 'string') return null;
+  return {
+    pathId: state.pathId,
+    stepId: typeof state.stepId === 'string' ? state.stepId : null,
+  };
+}
+
 function getErrorMessage(err: unknown) {
   if (!err) return 'حدث خطأ غير متوقع';
   if (typeof err === 'string') return err;
@@ -84,16 +97,34 @@ function getErrorMessage(err: unknown) {
   return 'تعذر تحميل مسارات التعلّم';
 }
 
+function getInternalPodcastPath(sourceUrl: string) {
+  const appOrigins = [window.location.origin, 'https://potkast-iota.vercel.app'];
+  const origin = appOrigins.find((candidate) => sourceUrl.startsWith(`${candidate}/`));
+  const path = sourceUrl.startsWith('/')
+    ? sourceUrl
+    : origin
+      ? sourceUrl.slice(origin.length)
+      : null;
+  const pathname = path?.split(/[?#]/, 1)[0];
+  const podcastId = pathname?.match(/^\/podcasts\/([^/]+)\/?$/)?.[1];
+
+  return podcastId ? `/podcasts/${encodeURIComponent(podcastId)}` : null;
+}
+
 export default function LearningPathsPage() {
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [paths, setPaths] = useState<PathWithProgress[]>([]);
   const [episodesById, setEpisodesById] = useState<Record<string, LinkedEpisode>>({});
   const [missionsById, setMissionsById] = useState<Record<string, LinkedMission>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [expandedPath, setExpandedPath] = useState<string | null>(null);
+  const [focusStepId, setFocusStepId] = useState<string | null>(null);
   const [difficultyFilter, setDifficultyFilter] = useState<string>('all');
   const [actionPathId, setActionPathId] = useState<string | null>(null);
+  const pathResume = useMemo(() => getPathResumeState(location.state), [location.state]);
 
   const loadPaths = useCallback(async () => {
     if (!user) return;
@@ -101,7 +132,7 @@ export default function LearningPathsPage() {
     setLoadError(null);
     try {
       const [pathsRes, stepsRes, enrollRes, progressRes, catsRes] = await Promise.all([
-        supabase.from('learning_paths').select('*').order('created_at', { ascending: true }),
+        supabase.from('learning_paths').select('*').order('created_at', { ascending: false }),
         supabase.from('learning_path_steps').select('*').order('step_order', { ascending: true }),
         supabase.from('user_path_enrollments').select('*').eq('user_id', user.id),
         supabase.from('user_path_step_progress').select('step_id').eq('user_id', user.id),
@@ -176,6 +207,25 @@ export default function LearningPathsPage() {
   }, [user]);
 
   useEffect(() => { void loadPaths(); }, [loadPaths]);
+
+  useEffect(() => {
+    if (loading || !pathResume) return;
+    setExpandedPath(pathResume.pathId);
+    setFocusStepId(pathResume.stepId);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [loading, location.pathname, navigate, pathResume]);
+
+  useEffect(() => {
+    if (!focusStepId || !expandedPath) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`learning-path-step-${focusStepId}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+      setFocusStepId(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [expandedPath, focusStepId]);
 
   const enroll = async (pathId: string) => {
     if (!user) return;
@@ -379,11 +429,15 @@ export default function LearningPathsPage() {
                         const type = step.step_type as StepType;
                         const Icon = stepTypeIcon[type] || Target;
                         const isComplete = completedStepIds.has(step.id);
+                        const requiresListening = type === 'podcast' && Boolean(step.linked_episode_id);
                         const prevStep = steps[idx - 1];
                         const prevComplete = !prevStep || completedStepIds.has(prevStep.id);
                         const locked = !prevComplete && !isComplete;
                         const linked = step.linked_episode_id ? episodesById[step.linked_episode_id] : undefined;
                         const podcast = linked?.podcast;
+                        const internalPodcastPath = step.source_url
+                          ? getInternalPodcastPath(step.source_url)
+                          : null;
                         const stageNumber = step.stage || 1;
                         const stage = stageMeta[stageNumber] || { ordinal: String(stageNumber), name: 'تقدّم', hint: '' };
                         const startsStage = idx === 0 || (steps[idx - 1].stage || 1) !== stageNumber;
@@ -401,6 +455,7 @@ export default function LearningPathsPage() {
                             )}
 
                             <div
+                              id={`learning-path-step-${step.id}`}
                               className={`flex gap-3 rounded-2xl border p-4 transition ${
                                 isComplete
                                   ? 'border-success-200 bg-success-50/70 dark:border-success-900/40 dark:bg-success-900/10'
@@ -409,15 +464,25 @@ export default function LearningPathsPage() {
                                   : 'border-primary-100 bg-white dark:border-primary-900/30 dark:bg-neutral-900/30'
                               }`}
                             >
-                              <button
-                                onClick={() => !locked && toggleStepComplete(step.id, isComplete)}
-                                disabled={locked}
-                                className="mt-0.5 shrink-0 rounded-full"
-                                aria-label={isComplete ? 'إلغاء الإكمال' : locked ? 'أكمل الخطوة السابقة لفتح هذه الخطوة' : 'تحديد كمكتمل'}
-                                title={locked ? 'أكمل الخطوة السابقة أولاً' : undefined}
-                              >
-                                {isComplete ? <CheckCircle2 size={24} className="text-success-600" /> : locked ? <Lock size={22} className="text-neutral-400" /> : <Circle size={24} className="text-neutral-300 dark:text-neutral-600" />}
-                              </button>
+                              {requiresListening ? (
+                                <span
+                                  className="mt-0.5 shrink-0"
+                                  aria-label={isComplete ? 'اكتملت الخطوة بعد الاستماع' : 'تكتمل الخطوة تلقائياً بعد الاستماع إلى 90٪ من الحلقة'}
+                                  title={locked ? 'أكمل الخطوة السابقة أولاً' : isComplete ? 'اكتملت بعد الاستماع' : 'تكتمل تلقائياً بعد الاستماع إلى 90٪ من الحلقة'}
+                                >
+                                  {isComplete ? <CheckCircle2 size={24} className="text-success-600" /> : locked ? <Lock size={22} className="text-neutral-400" /> : <Circle size={24} className="text-neutral-300 dark:text-neutral-600" />}
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => !locked && toggleStepComplete(step.id, isComplete)}
+                                  disabled={locked}
+                                  className="mt-0.5 shrink-0 rounded-full"
+                                  aria-label={isComplete ? 'إلغاء الإكمال' : locked ? 'أكمل الخطوة السابقة لفتح هذه الخطوة' : 'تحديد كمكتمل'}
+                                  title={locked ? 'أكمل الخطوة السابقة أولاً' : undefined}
+                                >
+                                  {isComplete ? <CheckCircle2 size={24} className="text-success-600" /> : locked ? <Lock size={22} className="text-neutral-400" /> : <Circle size={24} className="text-neutral-300 dark:text-neutral-600" />}
+                                </button>
+                              )}
 
                               <div className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isComplete ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300' : 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'}`}>
                                 <Icon size={18} />
@@ -455,9 +520,17 @@ export default function LearningPathsPage() {
                                     ) : (
                                       <Link
                                         to={`/podcasts/${linked.podcast_id}`}
+                                        state={{
+                                          learningPathPlayback: {
+                                            pathId: path.id,
+                                            stepId: step.id,
+                                            episodeId: linked.id,
+                                            nextStepId: steps[idx + 1]?.id || null,
+                                          },
+                                        }}
                                         className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg bg-primary-600 px-3 py-2 text-xs font-bold text-white hover:bg-primary-700"
                                       >
-                                        افتح البودكاست
+                                        استمع للحلقة
                                         <ArrowLeft size={14} />
                                       </Link>
                                     )}
@@ -500,15 +573,25 @@ export default function LearningPathsPage() {
                                     </summary>
                                     {step.evidence_text && <p className="mt-2 leading-6">{step.evidence_text}</p>}
                                     {step.source_url && (
-                                      <a
-                                        href={step.source_url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="mt-1 inline-flex items-center gap-1 font-bold text-sky-700 underline dark:text-sky-300"
-                                      >
-                                        افتح المصدر
-                                        <ExternalLink size={12} />
-                                      </a>
+                                      internalPodcastPath ? (
+                                        <Link
+                                          to={internalPodcastPath}
+                                          className="mt-1 inline-flex items-center gap-1 font-bold text-sky-700 underline dark:text-sky-300"
+                                        >
+                                          افتح البودكاست
+                                          <ArrowLeft size={12} />
+                                        </Link>
+                                      ) : (
+                                        <a
+                                          href={step.source_url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="mt-1 inline-flex items-center gap-1 font-bold text-sky-700 underline dark:text-sky-300"
+                                        >
+                                          افتح المصدر
+                                          <ExternalLink size={12} />
+                                        </a>
+                                      )
                                     )}
                                   </details>
                                 )}

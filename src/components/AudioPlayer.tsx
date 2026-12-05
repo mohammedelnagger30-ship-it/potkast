@@ -45,7 +45,6 @@ export function AudioPlayer() {
     playPrev,
     stop,
   } = useAudioPlayer();
-
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const shell = useAppShell();
 

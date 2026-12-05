@@ -5,7 +5,7 @@
 --   ABSOLUTE playback position on every 5-second autosave. That inflated the
 --   admin cell to "3 days" for a user who actually listened about an hour.
 --   The authoritative value is the append-only `listening_sessions` ledger
---   introduced in 20261127140000_fix_listening_accounting.sql.
+--   introduced in 20261127140100_fix_listening_accounting.sql.
 --
 -- What this migration does:
 --   1. Blocks direct client writes to total_listening_seconds (old APK can no
@@ -26,10 +26,8 @@ grant update (user_id, total_xp, level, current_streak, longest_streak,
               last_active_date, missions_completed, updated_at)
   on public.user_stats to authenticated;
 
--- The SECURITY DEFINER function is owned by the table owner, so it keeps full
--- access even after the column-level revoke above.
-revoke all on function public.record_listening_progress(uuid, integer, integer, boolean) from public, anon;
-grant execute on function public.record_listening_progress(uuid, integer, integer, boolean) to authenticated, service_role;
+-- The canonical RPC migration owns its EXECUTE grants. Do not bind this
+-- repair migration to the historical four-argument function signature.
 
 -- ---------------------------------------------------------------------------
 -- 2) Repair user_stats from the authoritative ledger

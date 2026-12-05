@@ -47,7 +47,7 @@ SELECT
   'خبير الأمن السيبراني — Zigoo0',
   'خبير أمن معلومات مصري (Zigoo0)، مؤسس مشارك ومدير تقني في DarkEntry، وعالم ثغرات يعمل في مجال حماية المعلومات منذ ٢٠١٣. لقاءاته هنا من برامج أخرى ظهر فيها كضيف، وليست حلقات يقدّمها.',
   'مصر',
-  'efbf528a-6b44-4878-a023-f0e1e40300c0',
+  '9f28d38d-5095-49d7-96c2-9d03c3914888',
   true,
   34800,
   '{"youtube":"https://www.youtube.com/@Zigoo0","twitter":"https://x.com/Zigoo0","linkedin":"https://www.linkedin.com/in/ebrahimhegazy/","website":"https://darkentry.net/"}'::jsonb,

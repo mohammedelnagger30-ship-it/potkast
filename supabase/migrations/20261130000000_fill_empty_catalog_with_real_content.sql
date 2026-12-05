@@ -12,10 +12,12 @@
 --   4. removes shells that have neither real episodes nor a canonical presenter.
 --
 -- Safe to re-run: the UPDATE is idempotent and the DELETE finds no rows twice.
+-- Keep the temp table for the session: Supabase SQL Editor may commit between
+-- statements, which would drop an ON COMMIT DROP table before it is reused.
 
 drop table if exists pg_temp.sada_empty_canonical;
 
-create temp table sada_empty_canonical on commit drop as
+create temp table sada_empty_canonical as
 with ec as (
   select podcast_id, count(*)::int as n
   from public.episodes

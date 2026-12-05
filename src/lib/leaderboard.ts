@@ -50,7 +50,14 @@ export async function loadLeaderboard(
   force = false,
 ): Promise<LeaderboardPayload> {
   const cached = cache.get(timeframe);
-  if (!force && cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.payload;
+  if (
+    timeframe === 'alltime'
+    && !force
+    && cached
+    && Date.now() - cached.at < CACHE_TTL_MS
+  ) {
+    return cached.payload;
+  }
 
   const { data, error } = await supabase.rpc('get_leaderboard', { p_timeframe: timeframe });
   if (error) throw error;
@@ -65,6 +72,6 @@ export async function loadLeaderboard(
     me: raw.me ? normalise(raw.me as Record<string, unknown>) : null,
   };
 
-  cache.set(timeframe, { at: Date.now(), payload });
+  if (timeframe === 'alltime') cache.set(timeframe, { at: Date.now(), payload });
   return payload;
 }

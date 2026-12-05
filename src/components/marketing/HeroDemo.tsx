@@ -69,24 +69,25 @@ export function HeroDemo() {
   return (
     <div className="relative">
       <div className="pointer-events-none absolute -inset-4 rounded-[2.5rem] bg-gradient-to-bl from-primary-500/20 via-transparent to-accent-400/20 blur-2xl" />
-      <div className="relative overflow-hidden rounded-3xl border border-neutral-200 bg-white p-5 shadow-card-hover dark:border-neutral-800 dark:bg-neutral-900 sm:p-7">
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-neutral-200/80 bg-white/95 p-5 shadow-[0_24px_70px_-24px_rgba(15,118,110,0.28)] ring-1 ring-black/[0.03] backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95 dark:ring-white/[0.04] sm:p-7">
         <div className="mb-5 flex items-center justify-between gap-3">
           <p className="inline-flex items-center gap-2 rounded-full bg-primary-50 px-3 py-1.5 text-sm font-bold text-primary-700 dark:bg-primary-900/25 dark:text-primary-300">
             <Sparkles size={15} aria-hidden="true" />
-            عرض توضيحي للمنتج
+            جرّب الفكرة
           </p>
-          <p className="text-sm font-semibold text-neutral-600 dark:text-neutral-400">ليس حلقة حقيقية</p>
+          <p className="text-xs font-semibold text-neutral-600 dark:text-neutral-400 sm:text-sm">محاكاة تفاعلية · بلا صوت</p>
         </div>
 
         {/* Player surface */}
-        <div className="rounded-2xl bg-neutral-900 p-5 text-white dark:bg-neutral-950 sm:p-6">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-neutral-900 via-neutral-900 to-primary-950 p-5 text-white shadow-inner dark:from-neutral-950 dark:via-neutral-950 dark:to-primary-950 sm:p-6">
+          <div className="pointer-events-none absolute -end-10 -top-16 h-48 w-48 rounded-full bg-primary-500/15 blur-3xl" />
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary-700/40">
+            <div className="relative flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary-700/40 ring-1 ring-white/10">
               <img src="/brand/sada-icon.svg" alt="" width={56} height={56} className="h-14 w-14" />
             </div>
-            <div className="min-w-0">
-              <p className="truncate font-display text-lg font-extrabold">حلقة مثال</p>
-              <p className="mt-1 truncate text-sm text-neutral-300">شريط التقدم عند عتبة الاكتمال</p>
+            <div className="relative min-w-0">
+              <p className="truncate font-display text-lg font-extrabold">من الاستماع إلى التطبيق</p>
+              <p className="mt-1 truncate text-sm text-neutral-300">شاهد كيف يتحوّل التقدّم إلى خطوة عملية</p>
             </div>
           </div>
 
@@ -130,11 +131,11 @@ export function HeroDemo() {
               type="button"
               onClick={() => setPlaying((value) => !value)}
               disabled={done || reducedMotion}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-extrabold text-neutral-900 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
-              aria-label={playing ? 'إيقاف العرض التوضيحي' : 'تشغيل العرض التوضيحي'}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-extrabold text-neutral-900 transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label={playing ? 'إيقاف المحاكاة مؤقتاً' : 'بدء المحاكاة'}
             >
               {playing ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
-              {playing ? 'إيقاف مؤقت' : 'شغّل المثال'}
+              {playing ? 'إيقاف مؤقت' : 'ابدأ المحاكاة'}
             </button>
             {done && (
               <button
@@ -164,7 +165,7 @@ export function HeroDemo() {
             </div>
           ) : (
             <p className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 text-base leading-relaxed text-neutral-700 dark:border-neutral-800 dark:bg-neutral-800/50 dark:text-neutral-300">
-              شغّل المثال لترى ما يحدث عند الوصول إلى <Percent value={THRESHOLD} /> من الحلقة.
+              ابدأ المحاكاة لترى كيف تتحوّل عتبة الاستماع إلى مهمة عملية عند <Percent value={THRESHOLD} />.
             </p>
           )}
         </div>

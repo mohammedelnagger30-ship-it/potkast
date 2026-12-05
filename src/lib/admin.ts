@@ -273,8 +273,6 @@ export const adminActions = {
     if (!result?.success) throw new Error(result?.error || 'تعذّر حذف المستخدم');
     return result;
   },
-  setAdminEmail: (email: string, active: boolean) =>
-    callRpc<{ success: boolean }>('admin_set_admin_email', { p_email: email, p_active: active }),
 };
 
 // Access results are cached per user so Header, Sidebar and the route guard

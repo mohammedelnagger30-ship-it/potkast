@@ -23,6 +23,12 @@ function friendlyError(message: string) {
   if (message.toLowerCase().includes('invalid login credentials')) {
     return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
   }
+  if (message.toLowerCase().includes('email not confirmed')) {
+    return 'يجب تأكيد بريدك الإلكتروني قبل تسجيل الدخول. افتح رسالة التأكيد ثم حاول مجددًا.';
+  }
+  if (/failed to fetch|network|timeout|load failed/i.test(message)) {
+    return 'تعذّر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مرة أخرى.';
+  }
   return message;
 }
 
@@ -51,35 +57,37 @@ export default function AuthPage() {
     setNotice(null);
     setSubmitting(true);
 
-    if (mode === 'signup') {
-      if (!name.trim()) {
-        setError('الرجاء إدخال الاسم');
-        setSubmitting(false);
-        return;
-      }
-      trackEvent('signup_start');
-      const { error: signUpError, needsConfirmation } = await signUp(email, password, name.trim());
-      if (signUpError) {
-        setError(friendlyError(signUpError));
-        if (isAlreadyRegistered(signUpError)) setMode('login');
-      } else if (needsConfirmation) {
-        setNotice(`تم إنشاء حسابك (${email}) بنجاح. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل الدخول.`);
-        setMode('login');
+    try {
+      if (mode === 'signup') {
+        if (!name.trim()) {
+          setError('الرجاء إدخال الاسم');
+          return;
+        }
+        trackEvent('signup_start');
+        const { error: signUpError, needsConfirmation } = await signUp(email, password, name.trim());
+        if (signUpError) {
+          setError(friendlyError(signUpError));
+          if (isAlreadyRegistered(signUpError)) setMode('login');
+        } else if (needsConfirmation) {
+          setNotice(`تم إنشاء حسابك (${email}) بنجاح. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم سجّل الدخول.`);
+          setMode('login');
+        } else {
+          // Email confirmation is off: Supabase already signed the user in.
+          // Go straight into the app (OnboardingGuard handles first-time setup).
+          navigate('/', { replace: true });
+        }
       } else {
-        // Email confirmation is off: Supabase already signed the user in.
-        // Go straight into the app (OnboardingGuard handles first-time setup).
-        navigate('/', { replace: true });
-        return;
+        const { error: signInError } = await signIn(email, password);
+        if (signInError) {
+          setError(friendlyError(signInError));
+        } else {
+          navigate('/', { replace: true });
+        }
       }
-      setSubmitting(false);
-    } else {
-      const { error: signInError } = await signIn(email, password);
-      if (signInError) {
-        setError(friendlyError(signInError));
-      } else {
-        navigate('/', { replace: true });
-        return;
-      }
+    } catch (submitError) {
+      const message = submitError instanceof Error ? submitError.message : '';
+      setError(friendlyError(message || 'تعذّر تسجيل الدخول. تحقق من بياناتك واتصال الإنترنت ثم حاول مجددًا.'));
+    } finally {
       setSubmitting(false);
     }
   };

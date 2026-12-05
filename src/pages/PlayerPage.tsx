@@ -26,6 +26,7 @@ import { supabase } from '@/lib/supabase';
 import { formatTime, formatDuration, type Episode } from '@/types/podcast';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 import { formatCount } from '@/lib/formatNumber';
+import { baselSurahFallbackArtUrl } from '@/lib/quranArtwork';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 2];
@@ -117,6 +118,12 @@ export default function PlayerPage() {
   const total = duration > 0 ? duration : currentEpisode.duration_seconds || 0;
   const coverSource = currentPodcast || currentEpisode.podcast;
   const coverUrl = coverSource ? podcastCoverUrl(coverSource, currentEpisode.image_url) : '';
+  const isBaselRecitation = currentEpisode.id.startsWith('quran:basel-mounes:');
+  const surahNumber = isBaselRecitation ? Number(currentEpisode.id.split(':').pop()) : Number.NaN;
+  const artworkFallback = isBaselRecitation && Number.isInteger(surahNumber)
+    ? baselSurahFallbackArtUrl(surahNumber)
+    : undefined;
+  const isLandscapeArtwork = surahNumber === 9 || coverUrl.startsWith('https://i.ytimg.com/');
   const remaining = Math.max(0, total - currentTime);
 
   return (
@@ -163,7 +170,10 @@ export default function PlayerPage() {
                   width={480}
                   priority
                   sizes="(max-width: 640px) 80vw, 288px"
-                  className="relative aspect-square w-full rounded-[2rem] object-cover shadow-2xl ring-1 ring-black/5"
+                  fallbackSrc={artworkFallback}
+                  className={`relative w-full rounded-[2rem] object-cover shadow-2xl ring-1 ring-black/5 ${
+                    isLandscapeArtwork ? 'aspect-[4/3]' : 'aspect-square'
+                  }`}
                 />
               ) : (
                 <div className="relative flex aspect-square w-full items-center justify-center rounded-[2rem] bg-gradient-to-br from-primary-500 to-accent-500 text-white shadow-2xl">
@@ -407,6 +417,8 @@ function UpNext({
   repeatMode: RepeatMode;
   onPlay: (episode: Episode) => void;
 }) {
+  const [resolvedDurations, setResolvedDurations] = useState<Record<string, number | null>>({});
+
   const upcoming = useMemo(() => {
     const indexes: number[] = [];
     for (let step = 1; step <= 8 && indexes.length < queue.length; step += 1) {
@@ -419,7 +431,60 @@ function UpNext({
       indexes.push(idx);
     }
     return indexes;
-  }, [queue.length, queueIndex, repeatMode]);
+  }, [queue, queueIndex, repeatMode]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const cleanupRequests: Array<() => void> = [];
+
+    upcoming.forEach((index) => {
+      const episode = queue[index];
+      if (!episode || episode.duration_seconds > 0 || !episode.audio_url) return;
+
+      const audio = new Audio();
+      audio.preload = 'metadata';
+      let settled = false;
+
+      function onMetadata() {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          finish(audio.duration);
+        }
+      }
+      function onError() {
+        finish(null);
+      }
+      function cleanup() {
+        window.clearTimeout(timeoutId);
+        audio.removeEventListener('loadedmetadata', onMetadata);
+        audio.removeEventListener('durationchange', onMetadata);
+        audio.removeEventListener('error', onError);
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      }
+      function finish(duration: number | null) {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (!cancelled) {
+          setResolvedDurations((current) => ({ ...current, [episode.id]: duration }));
+        }
+      }
+
+      audio.addEventListener('loadedmetadata', onMetadata);
+      audio.addEventListener('durationchange', onMetadata);
+      audio.addEventListener('error', onError);
+      const timeoutId = window.setTimeout(() => finish(null), 12000);
+      cleanupRequests.push(cleanup);
+      audio.src = episode.audio_url;
+      audio.load();
+    });
+
+    return () => {
+      cancelled = true;
+      cleanupRequests.forEach((cleanup) => cleanup());
+    };
+  }, [queue, upcoming]);
 
   return (
     <section id="up-next" aria-label="التالي في القائمة" className="mt-8 scroll-mt-6">
@@ -451,6 +516,7 @@ function UpNext({
 
         {upcoming.map((idx, position) => {
           const episode = queue[idx];
+          const resolvedDuration = resolvedDurations[episode.id];
           return (
             <button
               key={`${episode.id}-${idx}`}
@@ -465,7 +531,13 @@ function UpNext({
                   {episode.title}
                 </span>
                 <span className="block text-[11px] text-neutral-400">
-                  {formatDuration(episode.duration_seconds)}
+                  {episode.duration_seconds > 0
+                    ? formatDuration(episode.duration_seconds)
+                    : !episode.audio_url || resolvedDuration === null
+                      ? 'المدة غير متاحة'
+                      : typeof resolvedDuration === 'number'
+                        ? formatDuration(resolvedDuration)
+                        : 'جارٍ تحديد المدة…'}
                 </span>
               </span>
               {position === 0 && (

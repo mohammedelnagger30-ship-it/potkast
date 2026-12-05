@@ -3,6 +3,7 @@ import { PushNotifications } from '@capacitor/push-notifications';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
 import { localDateKey } from '@/lib/appDate';
+import { interestToCategoryMap } from '@/types/podcast';
 import type { User } from '@supabase/supabase-js';
 
 export interface Tip {
@@ -108,19 +109,7 @@ export async function getDailyTip(user: User, interests: string[]): Promise<Tip 
 }
 
 function interestToCategoryName(interest: string): string | null {
-  const map: Record<string, string> = {
-    spiritual: 'روحاني / ديني',
-    science: 'العلوم',
-    culture: 'ثقافة وأدب',
-    health: 'الصحة واللياقة',
-    career: 'المسيرة المهنية',
-    finance: 'المال والاستثمار',
-    relationships: 'العلاقات والأسرة',
-    mental: 'الصحة النفسية',
-    leadership: 'القيادة',
-    technology: 'التقنية',
-  };
-  return map[interest] || null;
+  return interestToCategoryMap[interest] || null;
 }
 
 export async function getNotificationSettings(userId: string): Promise<NotificationSettings | null> {

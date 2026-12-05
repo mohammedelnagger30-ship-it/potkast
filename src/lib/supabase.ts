@@ -5,9 +5,9 @@ import { createClient } from '@supabase/supabase-js';
 // a CI build without Vite env vars can still boot instead of throwing
 // "supabaseUrl is required" at module load and freezing the splash screen.
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-  || 'https://qmbblyzathrfvyqtisur.supabase.co';
+  || 'https://exoopcahdfyawdeawpbq.supabase.co';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
-  || 'sb_publishable_kjKBayc9CPDKiZmkG_jSSw_63vi_chU';
+  || 'sb_publishable_0EzcXk4tawQ55P2ICNcq_w_A9bhHLfl';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {

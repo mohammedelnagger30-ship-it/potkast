@@ -205,6 +205,7 @@ CREATE TABLE IF NOT EXISTS episodes (
   title text NOT NULL,
   description text DEFAULT '',
   audio_url text DEFAULT '',
+  image_url text DEFAULT '',
   duration_seconds int DEFAULT 0,
   published_at timestamptz DEFAULT now()
 );
@@ -1661,7 +1662,7 @@ This just adds a comment for documentation.
 -- No data to seed; achievements are code-defined and tracked dynamically.
 SELECT 1;
 
--- ---------- 20261120092421_20261120000000_create_hosts_system.sql.sql ----------
+-- ---------- 20261120092421_create_hosts_system.sql ----------
 /*
 # Create Hosts system
 
@@ -1840,7 +1841,7 @@ END $$;
 UPDATE podcasts SET plays_count = floor(random() * 40000 + 2000)::int, rating_avg = round((random() * 1.5 + 3.5)::numeric, 2) WHERE plays_count = 0;
 UPDATE episodes SET plays_count = floor(random() * 9000 + 300)::int WHERE plays_count = 0;
 
--- ---------- 20261120092456_20261120000001_enrich_hosts_seed.sql.sql ----------
+-- ---------- 20261120092456_enrich_hosts_seed.sql ----------
 /*
 # Enrich seeded hosts with professional profile data
 
@@ -1902,7 +1903,7 @@ UPDATE hosts SET slug = 'turki-aldossary', title_ar = 'مدرب', specialty_ar =
 
 UPDATE hosts SET slug = 'asmaa-alzahrani', title_ar = 'أستاذة', specialty_ar = 'التحفيز وتطوير الذات', bio_ar = 'أ. أسماء الزهراني متحدثة تحفيزية ومدرّبة في تطوير الذات، تلهم من يريد إعادة اختراع نفسه في أي مرحلة من العمر.', country = 'المغرب', is_verified = false, followers_count = 22600, social_links = '{"instagram":"https://instagram.com/asmaa.speaks","twitter":"https://twitter.com/asmaa_zahrani"}'::jsonb WHERE name_ar = 'أ. أسماء الزهراني';
 
--- ---------- 20261120092523_20261120000002_seed_extra_host_podcasts.sql.sql ----------
+-- ---------- 20261120092523_seed_extra_host_podcasts.sql ----------
 /*
 # Add second podcasts for top hosts
 
@@ -1985,7 +1986,7 @@ BEGIN
   END IF;
 END $$;
 
--- ---------- 20261120094415_20261120100000_seed_celebrity_hosts.sql.sql ----------
+-- ---------- 20261120094415_seed_celebrity_hosts.sql ----------
 /*
 # Add 28 celebrity/famous hosts with full podcast catalogs
 

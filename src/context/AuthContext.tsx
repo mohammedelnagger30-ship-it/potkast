@@ -296,13 +296,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: error.message };
-    if (data.session) {
-      saveSessionBackup(data.session);
-      setLoading(true);
-      if (data.user) await withTimeout(fetchProfile(data.user.id), 3500, null);
-      setSession(data.session);
-      setLoading(false);
-    }
+    if (!data.session) return { error: 'تعذّر إنشاء جلسة تسجيل الدخول. حاول مرة أخرى.' };
+
+    saveSessionBackup(data.session);
+    setLoading(true);
+    if (data.user) await withTimeout(fetchProfile(data.user.id), 3500, null);
+    setSession(data.session);
+    setLoading(false);
     return { error: null };
   };
 

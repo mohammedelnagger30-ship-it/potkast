@@ -50,7 +50,6 @@ import { formatListeningTime, formatListeningTimePrecise, getLevelInfo, xpProgre
 import { formatCount, formatPercent } from '@/lib/formatNumber';
 import {
   adminActions,
-  clearAdminAccessCache,
   getAdminDashboard,
   type AdminDashboard,
   type AdminUser,
@@ -164,7 +163,6 @@ export default function AdminPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [broadcast, setBroadcast] = useState({ title: '', body: '', link: '' });
-  const [newAdmin, setNewAdmin] = useState('');
   const [xpDraft, setXpDraft] = useState('');
   const [notifyDraft, setNotifyDraft] = useState({ title: '', body: '' });
   const [listeningDetail, setListeningDetail] = useState<{
@@ -893,55 +891,26 @@ export default function AdminPage() {
           </Card>
 
           <Card>
-            <CardHeader title="إيميلات الأدمن" subtitle="هؤلاء فقط يقدروا يفتحوا صفحة الأدمن" />
-            <div className="space-y-2 mb-4">
-              {data.admins.map((a) => (
-                <div key={a.email} className="flex flex-wrap items-center gap-3 rounded-xl border border-neutral-100 dark:border-neutral-800 p-3">
-                  <ShieldCheck size={18} className={a.active ? 'text-primary-600' : 'text-neutral-400'} />
-                  <div className="flex-1 min-w-0">
-                    <p className="truncate text-sm font-bold text-neutral-900 dark:text-white" dir="ltr">{a.email}</p>
-                    <p className="text-[11px] text-neutral-400">{a.label} · أضيف {dateOnly(a.createdAt)}</p>
-                  </div>
-                  <Badge variant={a.active ? 'success' : 'neutral'} size="sm">{a.active ? 'نشط' : 'موقوف'}</Badge>
-                  <Button
-                    size="sm"
-                    variant={a.active ? 'secondary' : 'outline'}
-                    onClick={() => void runAction(`admin-${a.email}`, async () => {
-                      await adminActions.setAdminEmail(a.email, !a.active);
-                      clearAdminAccessCache();
-                    })}
-                    disabled={!!busy}
-                  >
-                    {a.active ? 'إيقاف' : 'تفعيل'}
-                  </Button>
-                </div>
-              ))}
+            <CardHeader title="حساب الأدمن" subtitle="صلاحية الإدارة مخصصة لحساب واحد فقط" />
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-neutral-100 dark:border-neutral-800 p-3">
+              <ShieldCheck size={18} className="text-primary-600" />
+              <div className="flex-1 min-w-0">
+                <p className="truncate text-sm font-bold text-neutral-900 dark:text-white" dir="ltr">
+                  mohammedibrahim12@gmail.com
+                </p>
+                <p className="text-[11px] text-neutral-400">مدير الموقع · الحساب الوحيد المصرح له</p>
+              </div>
+              <Badge variant="success" size="sm">نشط</Badge>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <input
-                value={newAdmin}
-                onChange={(e) => setNewAdmin(e.target.value)}
-                placeholder="إيميل أدمن جديد"
-                type="email"
-                className="flex-1 min-w-[220px] rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-4 py-2.5 text-sm outline-none focus:border-primary-500"
-              />
-              <Button
-                leftIcon={<UserPlus size={16} />}
-                disabled={!!busy || !newAdmin.trim()}
-                onClick={() => void runAction('add-admin', async () => {
-                  await adminActions.setAdminEmail(newAdmin.trim(), true);
-                  setNewAdmin('');
-                })}
-              >
-                إضافة أدمن
-              </Button>
-            </div>
+            <p className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">
+              لا يمكن إضافة حساب أدمن آخر أو تعطيل هذا الحساب من لوحة التحكم.
+            </p>
           </Card>
 
           <Card>
             <CardHeader title="ملاحظات أمنية" subtitle="مهمة عشان حسابك يفضل آمن" />
             <div className="space-y-2 text-sm text-neutral-600 dark:text-neutral-300">
-              <p className="flex items-start gap-2"><CheckCircle2 size={17} className="text-success-500 mt-0.5 flex-shrink-0" /> الصلاحية مرتبطة بالإيميل الموجود في حساب Supabase، مش بأي بيانات قابلة للتعديل من التطبيق.</p>
+              <p className="flex items-start gap-2"><CheckCircle2 size={17} className="text-success-500 mt-0.5 flex-shrink-0" /> صلاحية الأدمن محصورة في قاعدة البيانات بهذا الإيميل، وليست قابلة للتغيير من التطبيق.</p>
               <p className="flex items-start gap-2"><CheckCircle2 size={17} className="text-success-500 mt-0.5 flex-shrink-0" /> كل إجراءات الأدمن بتتحقق من الصلاحية على السيرفر قبل التنفيذ.</p>
               <p className="flex items-start gap-2"><CheckCircle2 size={17} className="text-success-500 mt-0.5 flex-shrink-0" /> غير كلمة مرور الأدمن من Supabase Auth، ويفضّل تفعيل Email Confirmation.</p>
               <p className="flex items-start gap-2"><ShieldCheck size={17} className="text-primary-500 mt-0.5 flex-shrink-0" /> الحساب الحالي: <span dir="ltr" className="font-semibold break-all">{user?.email}</span></p>

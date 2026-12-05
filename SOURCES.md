@@ -29,6 +29,7 @@
 | [Schema.org — SoftwareApplication](https://schema.org/SoftwareApplication) و[FAQPage](https://schema.org/FAQPage) | أنواع البيانات المنظمة المستخدمة. |
 | [web.dev — Lighthouse](https://web.dev/articles/lighthouse) | أهداف الأداء/الوصولية/SEO. |
 | [Google Fonts — Cairo](https://fonts.google.com/specimen/Cairo) و[Tajawal](https://fonts.google.com/specimen/Tajawal) | اختيار خطين عربيين مرخّصين للاستخدام العام. |
+| [قناة باسل مؤنس الرسمية على YouTube](https://www.youtube.com/@BaselMoanes) | صور مصغرات فيديوهات التلاوات المطابقة لعناوين السور، بربط موثق في `src/lib/quranArtwork.ts`. غلاف سورة التوبة من الصورة التي قدّمها المستخدم؛ السور بلا فيديو مطابق تحتفظ بالغلاف المحلي. |
 
 لم يُقتبس أي رقم «دراسة» أو سلوك مستخدمين من هذه المصادر؛ وُصفت فقط بالقواعد التي تفرضها المعايير.
 
