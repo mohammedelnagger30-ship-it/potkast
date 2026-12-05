@@ -4,7 +4,7 @@
  * Run before and after `npm run build && npx cap copy android`.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -76,9 +76,32 @@ function assetRefs(html) {
   return refs;
 }
 
+function verifySupabaseHost(assetDirectory, label, expectedHost) {
+  const directory = join(root, assetDirectory);
+  if (!existsSync(directory)) {
+    fail(`Missing ${assetDirectory}`);
+    return;
+  }
+
+  const hosts = new Set();
+  for (const file of readdirSync(directory).filter((name) => /\.m?js$/i.test(name))) {
+    const text = readFileSync(join(directory, file), 'utf8');
+    for (const match of text.matchAll(/https:\/\/([a-z0-9-]+\.supabase\.co)/gi)) {
+      hosts.add(match[1].toLowerCase());
+    }
+  }
+
+  if (expectedHost && hosts.size === 1 && hosts.has(expectedHost.toLowerCase())) {
+    pass(`${label} uses the configured Supabase project: ${expectedHost}`);
+  } else {
+    fail(`${label} Supabase host mismatch: expected ${expectedHost || 'a configured host'}, found ${[...hosts].join(', ') || 'none'}`);
+  }
+}
+
 const pkgText = read('package.json');
 const appUpdateText = read('src/lib/appUpdate.ts');
 const gradleText = read('android/app/build.gradle');
+const supabaseText = read('src/lib/supabase.ts');
 const distHtml = read('dist/index.html');
 const nativeHtml = read('android/app/src/main/assets/public/index.html');
 
@@ -91,6 +114,14 @@ const gradleVersion = gradleText
   : null;
 const versionCodeRaw = gradleText ? matchOne(gradleText, /versionCode\s+(\d+)/, 'build.gradle versionCode') : null;
 const versionCode = versionCodeRaw ? Number.parseInt(versionCodeRaw, 10) : NaN;
+const supabaseHost = supabaseText
+  ? matchOne(supabaseText, /const supabaseUrl[\s\S]*?\|\|\s*['"]https:\/\/([^/'"]+)['"]/, 'Supabase URL fallback')
+  : null;
+
+if (supabaseHost) {
+  verifySupabaseHost('dist/assets', 'Web bundle', supabaseHost);
+  verifySupabaseHost('android/app/src/main/assets/public/assets', 'Android bundle', supabaseHost);
+}
 
 if (packageVersion && bundledVersion && gradleVersion) {
   if (packageVersion === bundledVersion && bundledVersion === gradleVersion) {

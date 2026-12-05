@@ -29,10 +29,9 @@ jobs:
       # dist/ and the copied Android assets are build outputs, not committed.
       # Sync also regenerates the ignored capacitor-cordova-android-plugins
       # directory that capacitor.build.gradle needs on a clean checkout.
+      # Use the checked-in public client config. The old release secrets pointed
+      # at a retired Supabase project whose hostname no longer resolves.
       - run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
       - run: npx cap sync android
 
