@@ -44,7 +44,7 @@ export interface NotificationSettings {
 
 const DAILY_TIP_CACHE_KEY = 'sada:daily-tip';
 const VAPID_PUBLIC_KEY =
-  'BGal4dQ87wB16f4-F7jpJGlCfkzpIeKfT5HIaIK3WIdsIeY0dbS0S-SjKtZWJoSubkcOj6QZd220iL04Htndn_Q';
+  'BIij6eq0bU5E9F5lYd7p7p0GPTdxMoJ2kQmaHhTlooV7j3AoK9DfEaRUr039F2hBD83jhLi31laZRgCdrjWbMe4';
 const FCM_CHANNEL_ID = 'sada-notifications';
 const RESUME_THROTTLE_MS = 60_000;
 
@@ -53,6 +53,31 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
   const raw = atob(base64);
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+
+async function getCurrentWebPushSubscription(
+  registration: ServiceWorkerRegistration,
+): Promise<PushSubscription> {
+  let subscription = await registration.pushManager.getSubscription();
+  if (subscription) {
+    const applicationServerKey = subscription.options.applicationServerKey;
+    const expectedKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+    const actualKey = applicationServerKey ? new Uint8Array(applicationServerKey) : null;
+    const matches = actualKey
+      && actualKey.length === expectedKey.length
+      && actualKey.every((byte, index) => byte === expectedKey[index]);
+    if (!matches) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+  }
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+    });
+  }
+  return subscription;
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
@@ -361,13 +386,7 @@ export async function resumePushForUser(userId: string): Promise<void> {
 
     const registration = await registerServiceWorker();
     if (!registration) return;
-    let subscription = await registration.pushManager.getSubscription();
-    if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-      });
-    }
+    const subscription = await getCurrentWebPushSubscription(registration);
     if (JSON.stringify(subscription.toJSON()) !== JSON.stringify(settings.push_subscription)) {
       await saveWebSubscription(userId, subscription.toJSON());
     }
@@ -467,13 +486,7 @@ async function subscribeWebPush(userId: string): Promise<boolean> {
   if (!registration) return false;
 
   try {
-    let subscription = await registration.pushManager.getSubscription();
-    if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-      });
-    }
+    const subscription = await getCurrentWebPushSubscription(registration);
     const saved = await saveWebSubscription(userId, subscription.toJSON());
     if (saved) lastResumeAt.set(userId, Date.now());
     return saved;

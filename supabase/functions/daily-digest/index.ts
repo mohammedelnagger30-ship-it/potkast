@@ -4,7 +4,7 @@ import webpush from "npm:web-push@3.6.7";
 // Public VAPID key. The private key is a Supabase Edge Function secret
 // (VAPID_PRIVATE_KEY, base64url scalar) — never ship it to the client.
 const VAPID_PUBLIC_KEY =
-  "BGal4dQ87wB16f4-F7jpJGlCfkzpIeKfT5HIaIK3WIdsIeY0dbS0S-SjKtZWJoSubkcOj6QZd220iL04Htndn_Q";
+  "BIij6eq0bU5E9F5lYd7p7p0GPTdxMoJ2kQmaHhTlooV7j3AoK9DfEaRUr039F2hBD83jhLi31laZRgCdrjWbMe4";
 const VAPID_SUBJECT = "mailto:admin@sada.app";
 const FCM_CHANNEL = "sada-notifications";
 const MAX_PUSH_ATTEMPTS = 5;
