@@ -100,7 +100,16 @@ function deduplicateIdenticalShows(podcasts: Podcast[]): Podcast[] {
     byCover.set(cover, group);
   });
 
-  return [...byCover.values()].map(pickBestDuplicate).concat(noCover);
+  // Shared artwork alone is not proof of a duplicate: different shows from the
+  // same presenter often reuse one cover. Drop only empty shells that share a
+  // cover with a real show; keep every show that actually has episodes.
+  return [...byCover.values()]
+    .flatMap((group) => {
+      if (group.length < 2) return group;
+      const live = group.filter((podcast) => (podcast.episodes_count || 0) > 0);
+      return live.length > 0 ? live : [pickBestDuplicate(group)];
+    })
+    .concat(noCover);
 }
 
 

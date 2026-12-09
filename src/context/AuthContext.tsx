@@ -121,7 +121,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(readProfileCache);
   const [loading, setLoading] = useState(true);
   const manualSignOutRef = useRef(false);
+  const sessionRef = useRef<Session | null>(null);
   const profileFetchRef = useRef<{ id: string; at: number } | null>(null);
+
+  const publishSession = (nextSession: Session | null) => {
+    sessionRef.current = nextSession;
+    setSession(nextSession);
+  };
 
   const invalidateSession = async () => {
     try {
@@ -131,25 +137,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     saveSessionBackup(null);
     saveProfileCache(null);
-    setSession(null);
+    publishSession(null);
     setProfile(null);
   };
 
   const restoreSession = async (backup: Session) => {
-    const { error } = await supabase.auth.setSession(backup);
+    const { data: setData, error } = await supabase.auth.setSession({
+      access_token: backup.access_token,
+      refresh_token: backup.refresh_token,
+    });
     if (error) throw error;
 
-    const userError = await validateUser(backup.user);
+    let active = setData.session ?? backup;
+    const userError = await validateUser(active.user);
     if (isInvalidAuthError(userError)) throw userError;
 
-    let active = backup;
-    if (!backup.expires_at || backup.expires_at * 1000 < Date.now() + 60000) {
+    if (!active.expires_at || active.expires_at * 1000 < Date.now() + 60000) {
       const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
       if (refreshError || !refreshed.session) throw refreshError || new Error('refresh failed');
       active = refreshed.session;
     }
     saveSessionBackup(active);
-    setSession(active);
+    publishSession(active);
     await fetchProfile(active.user.id);
     return active;
   };
@@ -187,8 +196,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
-      const activeSession = data.session;
+      let activeSession = data.session;
       if (activeSession) {
+        if (!activeSession.expires_at || activeSession.expires_at * 1000 < Date.now() + 60000) {
+          const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+          if (refreshError) {
+            if (isInvalidAuthError(refreshError)) {
+              await invalidateSession();
+              setLoading(false);
+              return;
+            }
+          } else if (refreshed.session) {
+            activeSession = refreshed.session;
+          }
+        }
+
         const userError = await validateUser(activeSession.user);
         if (isInvalidAuthError(userError)) {
           await invalidateSession();
@@ -199,7 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const cached = readProfileCache();
         const hasUsableCache = cached?.id === activeSession.user.id;
         saveSessionBackup(activeSession);
-        setSession(activeSession);
+        publishSession(activeSession);
 
         // A cached profile lets the first screen paint immediately. The fresh
         // profile still syncs in the background so nothing stays stale.
@@ -218,8 +240,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(true);
         try {
           await withTimeout(restoreSession(backup), 6000, undefined);
-        } catch {
-          saveSessionBackup(null);
+        } catch (error) {
+          if (isInvalidAuthError(error as AuthErrorLike)) {
+            await invalidateSession();
+          } else {
+            // Keep the backup for a later retry. Never surface a network outage
+            // as a definite account sign-out or erase a valid session.
+            saveSessionBackup(backup);
+          }
         }
       } else {
         saveProfileCache(null);
@@ -238,7 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT' && !manualSignOutRef.current && !wasManualSignOut()) {
         const backup = readSessionBackup();
         if (!backup) {
-          setSession(null);
+          publishSession(null);
           setProfile(null);
           saveProfileCache(null);
           setLoading(false);
@@ -248,8 +276,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setLoading(true);
           try {
             await withTimeout(restoreSession(backup), 6000, undefined);
-          } catch {
-            await invalidateSession();
+          } catch (error) {
+            if (isInvalidAuthError(error as AuthErrorLike)) {
+              await invalidateSession();
+            } else {
+              saveSessionBackup(backup);
+            }
           } finally {
             setLoading(false);
           }
@@ -258,7 +290,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (newSession) saveSessionBackup(newSession);
-      setSession(newSession);
+      publishSession(newSession);
       if (newSession?.user) {
         void fetchProfile(newSession.user.id);
       } else {
@@ -266,7 +298,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
+    const refreshOnResume = () => {
+      if (document.visibilityState !== 'visible' || !sessionRef.current) return;
+      const current = sessionRef.current;
+      if (current.expires_at && current.expires_at * 1000 >= Date.now() + 60000) return;
+
+      void supabase.auth.refreshSession().then(({ data, error }) => {
+        if (error) {
+          if (isInvalidAuthError(error)) void invalidateSession();
+          return;
+        }
+        if (data.session) {
+          saveSessionBackup(data.session);
+          publishSession(data.session);
+        }
+      });
+    };
+    document.addEventListener('visibilitychange', refreshOnResume);
+    window.addEventListener('focus', refreshOnResume);
+
     return () => {
+      document.removeEventListener('visibilitychange', refreshOnResume);
+      window.removeEventListener('focus', refreshOnResume);
       authListener.subscription.unsubscribe();
     };
   }, []);
@@ -287,7 +340,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       saveSessionBackup(data.session);
       setLoading(true);
       if (data.user) await withTimeout(fetchProfile(data.user.id), 3500, null);
-      setSession(data.session);
+      publishSession(data.session);
       setLoading(false);
     }
     return { error: null, needsConfirmation };
@@ -301,7 +354,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     saveSessionBackup(data.session);
     setLoading(true);
     if (data.user) await withTimeout(fetchProfile(data.user.id), 3500, null);
-    setSession(data.session);
+    publishSession(data.session);
     setLoading(false);
     return { error: null };
   };
@@ -318,7 +371,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     saveSessionBackup(null);
     saveProfileCache(null);
     setProfile(null);
-    setSession(null);
+    publishSession(null);
     window.setTimeout(() => { manualSignOutRef.current = false; }, 1000);
   };
 

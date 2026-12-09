@@ -87,14 +87,14 @@ function getPathResumeState(value: unknown): { pathId: string; stepId: string | 
   };
 }
 
-function getErrorMessage(err: unknown) {
-  if (!err) return 'حدث خطأ غير متوقع';
+function getErrorMessage(err: unknown, fallback = 'تعذر تحميل مسارات التعلّم') {
+  if (!err) return fallback;
   if (typeof err === 'string') return err;
   if (typeof err === 'object' && err && 'message' in err) {
     const msg = (err as { message?: unknown }).message;
     if (typeof msg === 'string') return msg;
   }
-  return 'تعذر تحميل مسارات التعلّم';
+  return fallback;
 }
 
 function getInternalPodcastPath(sourceUrl: string) {
@@ -124,12 +124,15 @@ export default function LearningPathsPage() {
   const [focusStepId, setFocusStepId] = useState<string | null>(null);
   const [difficultyFilter, setDifficultyFilter] = useState<string>('all');
   const [actionPathId, setActionPathId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [personalLoadError, setPersonalLoadError] = useState<string | null>(null);
   const pathResume = useMemo(() => getPathResumeState(location.state), [location.state]);
 
   const loadPaths = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     setLoadError(null);
+    setPersonalLoadError(null);
     try {
       const [pathsRes, stepsRes, enrollRes, progressRes, catsRes] = await Promise.all([
         supabase.from('learning_paths').select('*').order('created_at', { ascending: false }),
@@ -141,9 +144,11 @@ export default function LearningPathsPage() {
 
       const firstError = pathsRes.error || stepsRes.error;
       if (firstError) throw firstError;
-      // enroll/progress may fail due RLS edge cases; don't block page content
       const enrollments = enrollRes.error ? [] : (enrollRes.data || []);
       const stepProgress = progressRes.error ? [] : (progressRes.data || []);
+      if (enrollRes.error || progressRes.error) {
+        setPersonalLoadError('تعذّر تحميل تقدمك الشخصي مؤقتًا، لكن مسارات التعلّم متاحة.');
+      }
 
       const allPaths = (pathsRes.data || []) as LearningPath[];
       const allSteps = (stepsRes.data || []) as LearningPathStep[];
@@ -229,6 +234,7 @@ export default function LearningPathsPage() {
 
   const enroll = async (pathId: string) => {
     if (!user) return;
+    setActionError(null);
     setActionPathId(pathId);
     try {
       const { error } = await supabase.from('user_path_enrollments').insert({ user_id: user.id, path_id: pathId });
@@ -237,6 +243,7 @@ export default function LearningPathsPage() {
       setExpandedPath(pathId);
     } catch (err) {
       console.error(err);
+      setActionError(getErrorMessage(err, 'تعذّر بدء المسار. حاول مرة أخرى.'));
     } finally {
       setActionPathId(null);
     }
@@ -244,6 +251,7 @@ export default function LearningPathsPage() {
 
   const toggleStepComplete = async (stepId: string, isComplete: boolean) => {
     if (!user) return;
+    setActionError(null);
     try {
       // The RPC writes progress and pays the DB-defined reward in one
       // transaction, so the client cannot choose its own XP amount.
@@ -258,6 +266,7 @@ export default function LearningPathsPage() {
       await loadPaths();
     } catch (err) {
       console.error(err);
+      setActionError(getErrorMessage(err, 'تعذّر حفظ تقدم الخطوة. حاول مرة أخرى.'));
     }
   };
 
@@ -335,6 +344,27 @@ export default function LearningPathsPage() {
             ))}
           </div>
         </div>
+
+        {actionError && (
+          <Card className="border-error-200 bg-error-50 dark:border-error-900/40 dark:bg-error-900/10">
+            <div role="alert" className="flex items-start gap-3 text-error-700 dark:text-error-300">
+              <AlertCircle className="mt-0.5 shrink-0" size={20} />
+              <div>
+                <p className="font-bold">تعذّر حفظ التغيير</p>
+                <p className="mt-1 text-sm">{actionError}</p>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {personalLoadError && (
+          <Card className="border-warning-200 bg-warning-50 dark:border-warning-900/40 dark:bg-warning-900/10">
+            <div role="status" className="flex items-start gap-3 text-warning-700 dark:text-warning-300">
+              <AlertCircle className="mt-0.5 shrink-0" size={20} />
+              <p className="text-sm leading-relaxed">{personalLoadError}</p>
+            </div>
+          </Card>
+        )}
 
         {loading ? (
           <div className="flex items-center justify-center py-20">

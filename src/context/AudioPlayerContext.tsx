@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { bySeries } from '@/lib/episodeOrder';
 import { loadFallbackEpisodes } from '@/lib/podcastFeed';
 import { optimizedImageUrl } from '@/lib/imageUrls';
+import { normalizeAudioUrl } from '@/lib/audioUrl';
 import { localUrlFor, OFFLINE_AUDIO_PREFIX } from '@/lib/downloads';
 import { isQuranRecitationId } from '@/lib/ahmedArabiQuran';
 import { announceAudioStarted, VIDEO_STARTED_EVENT } from '@/lib/mediaEvents';
@@ -21,6 +22,12 @@ import {
   notifyProgressChanged,
   PROGRESS_CHANGED_EVENT,
 } from '@/lib/progress';
+import {
+  isStalledPlayback,
+  nextPlaybackAttempt,
+  PLAYBACK_WAIT_TIMEOUT_MS,
+  takePendingListenSeconds,
+} from '@/lib/audioRecovery';
 import type { Episode, Podcast } from '@/types/podcast';
 
 export type RepeatMode = 'none' | 'one' | 'all';
@@ -51,6 +58,10 @@ interface AudioPlayerContextValue extends PlayerState {
   playNext: () => void;
   playPrev: () => void;
   stop: () => void;
+  sleepTimerEndAt: number | null;
+  sleepTimerRemainingSeconds: number;
+  setSleepTimer: (minutes: number) => void;
+  cancelSleepTimer: () => void;
 }
 
 const AudioPlayerContext = createContext<AudioPlayerContextValue | undefined>(undefined);
@@ -67,6 +78,7 @@ const newEventKey = () =>
   (globalThis.crypto?.randomUUID?.() || `listen-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 const PROGRESS_CACHE_KEY = 'nammy:progress-cache';
 const PLAYER_STATE_KEY = 'sada:audio-player:v1';
+const SLEEP_TIMER_KEY = 'sada:sleep-timer-end-at';
 const MAX_SAVED_QUEUE_ITEMS = 100;
 // An episode counts as listened once 90% of it has been reached. The counter
 // must not wait for the native `ended` event (some streams never fire it).
@@ -132,13 +144,9 @@ function getCompletedCache(): Set<string> {
 // Play the downloaded file when one exists, otherwise stream the real remote URL.
 // No experimental/placeholder audio is ever played.
 function resolveAudioUrl(url?: string | null, episodeId?: string): string {
-  const remote = (url || '')
-    .trim()
-    .replace(/&amp;amp;/gi, '&')
-    .replace(/&amp;/gi, '&')
-    .replace(/&#38;/gi, '&')
-    .replace(/&#x26;/gi, '&');
-  return (episodeId && localUrlFor(episodeId)) || remote;
+  // A downloaded copy wins; otherwise normalise the remote feed URL (https
+  // upgrade + HTML entity cleanup) so mixed content never blocks playback.
+  return (episodeId && localUrlFor(episodeId)) || normalizeAudioUrl(url);
 }
 
 interface PersistedPlayerState {
@@ -347,7 +355,16 @@ function resumeAfterAudible(
   time: number,
   isCurrent: () => boolean,
 ) {
+  let applyTimeout = 0;
+  let cleanupTimeout = 0;
+  const cleanup = () => {
+    window.clearTimeout(applyTimeout);
+    window.clearTimeout(cleanupTimeout);
+    audio.removeEventListener('timeupdate', onTime);
+    audio.removeEventListener('playing', onPlaying);
+  };
   const apply = () => {
+    cleanup();
     if (!isCurrent()) return;
     try {
       if (typeof audio.fastSeek === 'function') audio.fastSeek(time);
@@ -359,19 +376,17 @@ function resumeAfterAudible(
 
   const onTime = () => {
     if (audio.currentTime >= 0.2) {
-      audio.removeEventListener('timeupdate', onTime);
-      audio.removeEventListener('playing', onPlaying);
       apply();
     }
   };
   const onPlaying = () => {
     // Fallback for browsers that don't emit timeupdate quickly.
-    window.setTimeout(() => {
-      audio.removeEventListener('timeupdate', onTime);
-      apply();
-    }, 150);
+    applyTimeout = window.setTimeout(apply, 150);
   };
 
+  cleanupTimeout = window.setTimeout(() => {
+    cleanup();
+  }, 6000);
   audio.addEventListener('timeupdate', onTime);
   audio.addEventListener('playing', onPlaying, { once: true });
 }
@@ -426,6 +441,8 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const stopRef = useRef<() => void>(() => undefined);
   const lastNotificationSyncRef = useRef(0);
   const playbackRateRef = useRef(restoredPlayerState?.playbackRate ?? 1);
+  const resumePlaybackRef = useRef<(resumeSeconds?: number, attempt?: number) => void>(() => undefined);
+  const waitingWatchdogRef = useRef<number | null>(null);
 
   const [currentEpisode, setCurrentEpisode] = useState<Episode | null>(restoredPlayerState?.currentEpisode ?? null);
   const [currentPodcast, setCurrentPodcast] = useState<Podcast | null>(restoredPlayerState?.currentPodcast ?? null);
@@ -438,6 +455,17 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const [volume, setVolumeState] = useState(restoredPlayerState?.volume ?? 1);
   const [playbackRate, setPlaybackRateState] = useState(restoredPlayerState?.playbackRate ?? 1);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>(restoredPlayerState?.repeatMode ?? 'none');
+  const [sleepTimerEndAt, setSleepTimerEndAt] = useState<number | null>(() => {
+    try {
+      const raw = Number(localStorage.getItem(SLEEP_TIMER_KEY) || 0);
+      return raw > Date.now() ? raw : null;
+    } catch {
+      return null;
+    }
+  });
+  const [sleepTimerRemainingSeconds, setSleepTimerRemainingSeconds] = useState(() =>
+    sleepTimerEndAt ? Math.max(0, Math.ceil((sleepTimerEndAt - Date.now()) / 1000)) : 0,
+  );
   const currentTimeRef = useRef(currentTime);
   currentTimeRef.current = currentTime;
 
@@ -534,6 +562,8 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       const onTime = () => {
         if (!el.paused && el.currentTime > 0) {
           started = true;
+          setIsPlaying(true);
+          setIsBuffering(false);
           cleanup();
         }
       };
@@ -565,8 +595,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       el.playbackRate = playbackRateRef.current;
       setIsBuffering(true);
       void el.play().catch(() => {
-        if (token === playTokenRef.current && currentAttempt < 2) {
-          startFresh(currentAttempt + 1);
+        const retryAttempt = nextPlaybackAttempt(currentAttempt);
+        if (token === playTokenRef.current && retryAttempt !== null) {
+          startFresh(retryAttempt);
         } else if (token === playTokenRef.current) {
           setIsPlaying(false);
           setIsBuffering(false);
@@ -592,7 +623,8 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     void el.play().catch(() => {
       // A backgrounded WebView can reject play() once; retry with a fresh
       // source before giving up so the notification button still works.
-      if (token === playTokenRef.current && attempt < 2) startFresh(attempt + 1);
+      const retryAttempt = nextPlaybackAttempt(attempt);
+      if (token === playTokenRef.current && retryAttempt !== null) startFresh(retryAttempt);
       else if (token === playTokenRef.current) {
         setIsPlaying(false);
         setIsBuffering(false);
@@ -600,6 +632,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     });
     armWatchdog(token, attempt);
   }, []);
+  resumePlaybackRef.current = resumePlayback;
 
   // Initialize audio element once
   useEffect(() => {
@@ -698,6 +731,10 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       announceAudioStarted();
     };
     const onPlaying = () => {
+      if (waitingWatchdogRef.current !== null) {
+        window.clearTimeout(waitingWatchdogRef.current);
+        waitingWatchdogRef.current = null;
+      }
       lastTimeUpdateRef.current = { at: performance.now(), position: audio.currentTime };
       setIsPlaying(true);
       setIsBuffering(false);
@@ -706,8 +743,23 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     const onWaiting = () => {
       lastTimeUpdateRef.current = null;
       setIsBuffering(true);
+      if (waitingWatchdogRef.current !== null) return;
+      const stalledEpisode = currentEpisodeRef.current;
+      const stalledToken = playTokenRef.current;
+      waitingWatchdogRef.current = window.setTimeout(() => {
+        waitingWatchdogRef.current = null;
+        if (stalledEpisode?.id !== currentEpisodeRef.current?.id) return;
+        if (stalledToken !== playTokenRef.current) return;
+        if (isStalledPlayback(audio.paused, audio.readyState)) {
+          resumePlaybackRef.current();
+        }
+      }, PLAYBACK_WAIT_TIMEOUT_MS);
     };
     const onPause = () => {
+      if (waitingWatchdogRef.current !== null) {
+        window.clearTimeout(waitingWatchdogRef.current);
+        waitingWatchdogRef.current = null;
+      }
       lastTimeUpdateRef.current = null;
       setIsPlaying(false);
       setIsBuffering(false);
@@ -729,6 +781,10 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       pushNotification(!audio.paused);
     };
     const onError = () => {
+      if (waitingWatchdogRef.current !== null) {
+        window.clearTimeout(waitingWatchdogRef.current);
+        waitingWatchdogRef.current = null;
+      }
       setIsPlaying(false);
       setIsBuffering(false);
       pushNotification(false);
@@ -823,15 +879,15 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
         if (!force && now - lastSaveRef.current < SAVE_INTERVAL_MS && !isComplete) return;
         lastSaveRef.current = now;
 
-        const pending = pendingListenRef.current.get(episodeId) || 0;
-        const listenedSeconds = Math.min(Math.floor(pending), MAX_LISTEN_CREDIT_PER_CALL);
+        const listenedSeconds = takePendingListenSeconds(
+          pendingListenRef.current,
+          episodeId,
+          MAX_LISTEN_CREDIT_PER_CALL,
+        );
         let eventKey = listenedSeconds > 0 ? pendingEventKeyRef.current.get(episodeId) : null;
         if (listenedSeconds > 0 && !eventKey) {
           eventKey = newEventKey();
           pendingEventKeyRef.current.set(episodeId, eventKey);
-        }
-        if (listenedSeconds > 0) {
-          pendingListenRef.current.set(episodeId, pending - listenedSeconds);
         }
 
         try {
@@ -924,7 +980,13 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       audio.src = source.url;
       audio.playbackRate = playbackRateRef.current;
       setIsBuffering(true);
-      void audio.play().catch(() => { if (token === playTokenRef.current) setIsPlaying(false); });
+      void audio.play().catch(() => {
+        if (token === playTokenRef.current) {
+          setIsPlaying(false);
+          setIsBuffering(false);
+          resumePlaybackRef.current(resumeAt, 1);
+        }
+      });
       if (!source.local && resumeAt > 5) {
         resumeAfterAudible(audio, resumeAt, () => token === playTokenRef.current && audioRef.current === audio);
       }
@@ -1004,7 +1066,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       if (audioRef.current) {
         const token = ++playTokenRef.current;
         endHandledTokenRef.current = -1;
-        if (finished) pendingListenRef.current.set(finished.id, 0);
+        if (finished) measurePlaybackDeltaRef.current();
         lastTimeUpdateRef.current = null;
         audioRef.current.currentTime = 0;
         setIsBuffering(true);
@@ -1104,7 +1166,11 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       // Start immediately. Neither Supabase nor a remote `#t=` seek is allowed
       // to sit between the user's tap and the first audible frame.
       audio.play().catch(() => {
-        if (isCurrent()) setIsPlaying(false);
+        if (isCurrent()) {
+          setIsPlaying(false);
+          setIsBuffering(false);
+          resumePlaybackRef.current(resumeAt, 1);
+        }
       });
 
       // Only an explicit "continue listening" action seeks a remote stream.
@@ -1178,6 +1244,10 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
 
   const stop = useCallback(() => {
     playTokenRef.current += 1;
+    if (waitingWatchdogRef.current !== null) {
+      window.clearTimeout(waitingWatchdogRef.current);
+      waitingWatchdogRef.current = null;
+    }
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = '';
@@ -1191,9 +1261,65 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     setCurrentEpisode(null);
     setCurrentPodcast(null);
     setIsPlaying(false);
+    setIsBuffering(false);
     setCurrentTime(0);
     setDuration(0);
   }, []);
+
+  const setSleepTimer = useCallback((minutes: number) => {
+    const safeMinutes = Math.min(720, Math.max(1, Math.round(minutes)));
+    const endAt = Date.now() + safeMinutes * 60 * 1000;
+    try {
+      localStorage.setItem(SLEEP_TIMER_KEY, String(endAt));
+    } catch {
+      // The timer still works in memory if localStorage is unavailable.
+    }
+    setSleepTimerEndAt(endAt);
+    setSleepTimerRemainingSeconds(safeMinutes * 60);
+  }, []);
+
+  const cancelSleepTimer = useCallback(() => {
+    try {
+      localStorage.removeItem(SLEEP_TIMER_KEY);
+    } catch {
+      // Ignore storage failures.
+    }
+    setSleepTimerEndAt(null);
+    setSleepTimerRemainingSeconds(0);
+  }, []);
+
+  useEffect(() => {
+    if (!sleepTimerEndAt) {
+      setSleepTimerRemainingSeconds(0);
+      return undefined;
+    }
+
+    const updateTimer = () => {
+      const remaining = Math.max(0, Math.ceil((sleepTimerEndAt - Date.now()) / 1000));
+      setSleepTimerRemainingSeconds(remaining);
+      if (remaining > 0) return;
+
+      try {
+        localStorage.removeItem(SLEEP_TIMER_KEY);
+      } catch {
+        // Ignore storage failures.
+      }
+      setSleepTimerEndAt(null);
+      audioRef.current?.pause();
+      setIsPlaying(false);
+      setIsBuffering(false);
+    };
+
+    updateTimer();
+    const interval = window.setInterval(updateTimer, 1000);
+    document.addEventListener('visibilitychange', updateTimer);
+    window.addEventListener('focus', updateTimer);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', updateTimer);
+      window.removeEventListener('focus', updateTimer);
+    };
+  }, [sleepTimerEndAt]);
 
   // Keep stable refs for notification actions so the listener never captures
   // stale closures when the queue changes.
@@ -1301,6 +1427,10 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     playNext,
     playPrev,
     stop,
+    sleepTimerEndAt,
+    sleepTimerRemainingSeconds,
+    setSleepTimer,
+    cancelSleepTimer,
   }), [
     currentEpisode,
     currentPodcast,
@@ -1324,6 +1454,10 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     playNext,
     playPrev,
     stop,
+    sleepTimerEndAt,
+    sleepTimerRemainingSeconds,
+    setSleepTimer,
+    cancelSleepTimer,
   ]);
 
   return (

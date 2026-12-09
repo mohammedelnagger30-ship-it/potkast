@@ -1,6 +1,7 @@
 import { CheckCircle2, Download, Loader2, RotateCcw } from 'lucide-react';
 import { useDownload } from '@/context/DownloadContext';
 import { formatCount, formatPercent } from '@/lib/formatNumber';
+import { formatDownloadBytes } from '@/lib/downloadProgress';
 import type { Episode, Podcast } from '@/types/podcast';
 
 type PodcastRef = Podcast | { id: string; title: string } | null;
@@ -77,12 +78,26 @@ export function DownloadButton({
   if (busy) {
     const progress = record?.progress || 0;
     const pct = Math.round(progress * 100);
-    const label = opaque ? 'جارٍ الحفظ' : record?.status === 'queued' ? 'في الانتظار' : formatPercent(pct);
+    const downloaded = record?.downloadedBytes || 0;
+    const total = record?.totalBytes || 0;
+    const byteLabel = downloaded > 0 && total > 0
+      ? `${formatDownloadBytes(downloaded)} / ${formatDownloadBytes(total)}`
+      : '';
+    const label = opaque
+      ? 'جارٍ الحفظ'
+      : record?.status === 'queued'
+        ? 'في الانتظار'
+        : byteLabel
+          ? `${formatPercent(pct)} · ${byteLabel}`
+          : formatPercent(pct);
+    const title = byteLabel
+      ? `جارٍ التنزيل ${formatPercent(pct)} (${byteLabel}) — اضغط للإلغاء`
+      : `جارٍ التنزيل ${formatPercent(pct)} — اضغط للإلغاء`;
     return (
       <button
         onClick={() => cancel(episode.id)}
-        title={opaque ? 'جارٍ حفظ الحلقة للتشغيل بدون إنترنت' : `جارٍ التنزيل ${formatPercent(pct)} — اضغط للإلغاء`}
-        aria-label={`جارٍ التنزيل ${formatPercent(pct)}`}
+        title={opaque ? 'جارٍ حفظ الحلقة للتشغيل بدون إنترنت' : title}
+        aria-label={title}
         className={`${base} text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30`}
       >
         {compact ? <ProgressRing value={progress} /> : <Loader2 size={16} className="animate-spin" />}

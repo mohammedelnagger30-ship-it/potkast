@@ -56,9 +56,14 @@ export default function PlayerPage() {
     playNext,
     playPrev,
     playEpisode,
+    sleepTimerEndAt,
+    sleepTimerRemainingSeconds,
+    setSleepTimer,
+    cancelSleepTimer,
   } = useAudioPlayer();
 
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+  const [showSleepMenu, setShowSleepMenu] = useState(false);
   const [isEpisodeFavorited, setIsEpisodeFavorited] = useState(false);
 
   useEffect(() => {
@@ -318,6 +323,54 @@ export default function PlayerPage() {
                           {speed}x
                         </button>
                       ))}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="relative">
+                <button
+                  onClick={() => setShowSleepMenu((visible) => !visible)}
+                  aria-label="مؤقّت النوم"
+                  aria-expanded={showSleepMenu}
+                  className={`flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold shadow-sm transition-colors ${
+                    sleepTimerEndAt
+                      ? 'border-primary-200 bg-primary-50 text-primary-600 dark:border-primary-900 dark:bg-primary-900/30 dark:text-primary-400'
+                      : 'border-neutral-200 bg-white text-neutral-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400'
+                  }`}
+                >
+                  <Clock3 size={16} />
+                  {sleepTimerEndAt
+                    ? `${Math.max(1, Math.ceil(sleepTimerRemainingSeconds / 60))}د`
+                    : 'النوم'}
+                </button>
+                {showSleepMenu && (
+                  <>
+                    <div className="fixed inset-0 z-20" onClick={() => setShowSleepMenu(false)} />
+                    <div className="absolute bottom-full left-1/2 z-30 mb-2 min-w-[150px] -translate-x-1/2 rounded-xl border border-neutral-200 bg-white p-1 shadow-xl dark:border-neutral-700 dark:bg-neutral-800">
+                      {[15, 30, 45, 60, 90, 120].map((minutes) => (
+                        <button
+                          key={minutes}
+                          onClick={() => {
+                            setSleepTimer(minutes);
+                            setShowSleepMenu(false);
+                          }}
+                          className="block w-full rounded-lg px-3 py-2 text-right text-xs font-bold text-neutral-700 transition-colors hover:bg-primary-50 hover:text-primary-600 dark:text-neutral-200 dark:hover:bg-primary-900/20"
+                        >
+                          {minutes >= 60 ? `${minutes / 60} ساعة` : `${minutes} دقيقة`}
+                        </button>
+                      ))}
+                      {sleepTimerEndAt && (
+                        <button
+                          onClick={() => {
+                            cancelSleepTimer();
+                            setShowSleepMenu(false);
+                          }}
+                          className="block w-full rounded-lg px-3 py-2 text-right text-xs font-bold text-error-600 transition-colors hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20"
+                        >
+                          إلغاء المؤقّت
+                        </button>
+                      )}
                     </div>
                   </>
                 )}

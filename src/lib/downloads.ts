@@ -1,8 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import {
   cancelNativeDownload, deleteNativeDownload, getNativeDownloadStatus,
-  localSourceForNativeUri, startNativeDownload,
+  localSourceForNativeUri, startNativeDownload, type NativeDownloadState,
 } from './nativeDownload';
+import { normalizeAudioUrl } from './audioUrl';
 
 export type DownloadStatus = 'queued' | 'downloading' | 'done' | 'error' | 'canceled';
 
@@ -16,6 +17,8 @@ export interface DownloadRecord {
   durationSeconds: number;
   mime: string;
   size: number;
+  downloadedBytes?: number;
+  totalBytes?: number;
   progress: number;
   status: DownloadStatus;
   error?: string;
@@ -164,7 +167,11 @@ export async function hydrateLocalUrls(): Promise<void> {
 export async function listDownloads(): Promise<DownloadRecord[]> {
   const db = await getDb();
   const rows = await db.getAll('meta');
-  return rows.sort((a, b) => b.createdAt - a.createdAt);
+  // Records written before the https upgrade can still carry an http URL.
+  // Normalise on read so a retry downloads the playable source.
+  return rows
+    .map((row) => ({ ...row, audioUrl: normalizeAudioUrl(row.audioUrl) }))
+    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export async function saveDownloadMeta(record: DownloadRecord): Promise<void> {
@@ -385,11 +392,27 @@ export async function downloadAudioNative(
   onProgress: ProgressFn,
   signal: AbortSignal
 ): Promise<DownloadRecord> {
-  const started = await startNativeDownload({
-    url: record.audioUrl,
-    episodeId: record.id,
-    title: record.episodeTitle,
-  });
+  let started: NativeDownloadState | undefined;
+
+  if (record.nativeId && record.nativeId > 0) {
+    started = await getNativeDownloadStatus(record.nativeId, record.id);
+  }
+
+  if (!started || started.status === 'MISSING' || started.status === 'FAILED') {
+    started = await startNativeDownload({
+      url: record.audioUrl,
+      episodeId: record.id,
+      title: record.episodeTitle,
+    });
+  }
+  if (started.id > 0) {
+    void saveDownloadMeta({
+      ...record,
+      status: 'downloading',
+      nativeId: started.id,
+      storage: 'native',
+    }).catch(() => undefined);
+  }
 
   const finish = (uri: string, total: number): DownloadRecord => {
     const source = registerNativeFile(record.id, uri);
@@ -398,6 +421,8 @@ export async function downloadAudioNative(
       status: 'done',
       progress: 1,
       size: total || record.size,
+      downloadedBytes: total || record.downloadedBytes,
+      totalBytes: total || record.totalBytes,
       mime: record.mime || 'audio/mpeg',
       nativeId: started.id > 0 ? started.id : undefined,
       nativeUri: uri,
@@ -439,7 +464,7 @@ export async function downloadAudioNative(
         const knownTotal = state.total || started.total || 0;
         const progress = knownTotal > 0
           ? Math.min(1, (state.bytes || 0) / knownTotal)
-          : state.status === 'SUCCESSFUL' ? 1 : 0.02;
+          : state.status === 'SUCCESSFUL' ? 1 : 0;
         onProgress(progress, state.bytes || 0, knownTotal);
 
         if (state.status === 'SUCCESSFUL') {
@@ -478,7 +503,7 @@ export function recordFromEpisode(
     podcastId: podcast?.id || '',
     episodeTitle: episode.title,
     podcastTitle: podcast?.title || '',
-    audioUrl: episode.audio_url,
+    audioUrl: normalizeAudioUrl(episode.audio_url),
     durationSeconds: episode.duration_seconds || 0,
     mime: 'audio/mpeg',
     size: 0,

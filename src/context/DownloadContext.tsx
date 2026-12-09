@@ -10,6 +10,7 @@ import {
 } from '@/lib/downloads';
 import { canUseNativeDownloads } from '@/lib/nativeDownload';
 import { loadAllPodcastEpisodes } from '@/lib/podcastFeed';
+import { calculateDownloadProgress } from '@/lib/downloadProgress';
 
 const MAX_CONCURRENT = 2;
 
@@ -70,7 +71,7 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
     let lastUi = 0;
     let lastPersist = 0;
 
-    const report = (progress: number, loaded: number) => {
+    const report = (progress: number, loaded: number, total: number) => {
       const now = Date.now();
       const final = progress >= 1;
       // Network chunks arrive many times a second; repainting on each one was
@@ -79,7 +80,17 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
       lastUi = now;
       const persist = final || now - lastPersist > 1500;
       if (persist) lastPersist = now;
-      patch(record.id, { progress, size: loaded || record.size }, persist);
+      const knownTotal = total || record.totalBytes || 0;
+      const current = recordsRef.current.find((row) => row.id === record.id);
+      const realProgress = knownTotal > 0
+        ? calculateDownloadProgress(loaded, knownTotal, current?.progress || record.progress)
+        : progress;
+      patch(record.id, {
+        progress: realProgress,
+        size: loaded || record.size,
+        downloadedBytes: loaded || record.downloadedBytes,
+        totalBytes: knownTotal || record.totalBytes,
+      }, persist);
     };
 
     const saveOpaque = async () => {

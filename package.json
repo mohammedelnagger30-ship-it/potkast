@@ -10,7 +10,11 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "test": "vitest run",
     "release:check": "node scripts/verify-release.mjs",
+    "check:critical": "node scripts/check-critical.mjs",
+    "db:audit": "node scripts/audit-migrations.mjs",
+    "db:apply": "node scripts/apply-sada-migration.mjs",
     "icons": "node scripts/render-icons.mjs",
     "build:quickplay": "node scripts/build-quickplay-index.mjs",
     "artwork": "node scripts/generate-podcast-artwork.mjs"
@@ -44,6 +48,7 @@
     "tailwindcss": "^3.4.1",
     "typescript": "^5.5.3",
     "typescript-eslint": "^8.3.0",
-    "vite": "^5.4.2"
+    "vite": "^5.4.2",
+    "vitest": "^2.1.9"
   }
 }

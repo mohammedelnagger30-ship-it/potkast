@@ -1,2 +1,7 @@
+# Supabase CLI project link.
+# Keeps `supabase link`, `supabase db push` and `supabase functions deploy`
+# pointed at the production project without an extra prompt.
+project_id = "exoopcahdfyawdeawpbq"
+
 [functions.daily-digest]
 verify_jwt = false

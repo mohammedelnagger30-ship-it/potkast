@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Production network policy.
+
+  The catalog is served over https and every audio request is upgraded to
+  https by src/lib/audioUrl.ts before it reaches the WebView or the downloader.
+  Cleartext is disabled globally so a future regression fails visibly instead
+  of shipping episodes that silently never play. If a publisher ever needs
+  cleartext, add a domain-config with the exact host and a comment explaining
+  why; do not flip this base-config back to true.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -49,12 +49,15 @@ while (true) {
         .replace(/&#x26;/gi, '&')
         .trim();
       if (!/^https?:\/\//i.test(audioUrl)) continue;
+      // Same rule as src/lib/audioUrl.ts: mixed content is blocked on https,
+      // so the shipped index must never keep a plain-http source.
+      const secureAudioUrl = audioUrl.replace(/^http:\/\//i, 'https://');
     if (!firstByPodcast.has(row.podcast_id)) {
       firstByPodcast.set(row.podcast_id, {
         id: row.id,
         podcast_id: row.podcast_id,
         title: row.title,
-          audio_url: audioUrl,
+          audio_url: secureAudioUrl,
         duration_seconds: row.duration_seconds,
       });
     }

@@ -1,4 +1,5 @@
 import type { Episode } from '@/types/podcast';
+import { normalizeAudioUrl } from '@/lib/audioUrl';
 
 /**
  * Instant-play index.
@@ -23,11 +24,13 @@ let loadPromise: Promise<void> | null = null;
 
 function seed(rows: Record<string, IndexRow>) {
   for (const [podcastId, row] of Object.entries(rows)) {
-    if (!row?.audio_url) continue;
+    const audioUrl = normalizeAudioUrl(row?.audio_url);
+    if (!audioUrl) continue;
     quickEpisodes.set(podcastId, {
       description: '',
       plays_count: 0,
       ...row,
+      audio_url: audioUrl,
       podcast_id: podcastId,
     } as Episode);
   }
@@ -57,7 +60,7 @@ export function quickEpisodeFor(podcastId: string): Episode | undefined {
 export function rememberEpisodes(podcastId: string, episodes: Episode[]) {
   const first = episodes.find((ep) => ep.audio_url);
   if (!first) return;
-  quickEpisodes.set(podcastId, first);
+  quickEpisodes.set(podcastId, { ...first, audio_url: normalizeAudioUrl(first.audio_url) });
 }
 
 export function loadQuickPlayIndex(): Promise<void> {

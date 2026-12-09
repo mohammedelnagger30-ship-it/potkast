@@ -10,8 +10,9 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // Diagnostic builds need WebView DevTools over adb to inspect boot state.
-        WebView.setWebContentsDebuggingEnabled(true);
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
         registerPlugin(PushNotificationsPlugin.class);
         registerPlugin(UpdatePlugin.class);
         registerPlugin(TextScalePlugin.class);

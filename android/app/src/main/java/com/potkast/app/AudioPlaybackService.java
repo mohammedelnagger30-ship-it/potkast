@@ -258,6 +258,7 @@ public class AudioPlaybackService extends Service {
             }
             final Bitmap result = decoded;
             mainHandler.post(() -> {
+                if (!url.equals(artworkUrl)) return;
                 artwork = result;
                 if (started) publish();
             });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Award, Bell, BookHeart, Check, CircleDot, Download, Heart, LogOut,
+  Award, Bell, BookHeart, Check, CircleDot, Clock3, Download, Heart, LogOut,
   RefreshCw, Route, Settings2, ShieldCheck, Trophy, UserRound,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
@@ -14,6 +14,7 @@ import { AppearanceCard } from '@/components/settings/AppearanceCard';
 import { TextScaleCard } from '@/components/settings/TextScaleCard';
 import { UpdateCard } from '@/components/updates/UpdateCard';
 import { useAuth } from '@/context/AuthContext';
+import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { interestLabels, interestOptions } from '@/lib/interests';
 import { isNativeApp } from '@/lib/platform';
 
@@ -32,6 +33,12 @@ const shortcuts = [
 
 export default function SettingsPage() {
   const { profile, signOut, updateProfile, refreshProfile } = useAuth();
+  const {
+    sleepTimerEndAt,
+    sleepTimerRemainingSeconds,
+    setSleepTimer,
+    cancelSleepTimer,
+  } = useAudioPlayer();
   const [goal, setGoal] = useState(profile?.daily_goal_minutes || 15);
   const [reminder, setReminder] = useState(profile?.reminder_time || '08:00');
   const [interests, setInterests] = useState<string[]>(profile?.interests || []);
@@ -88,6 +95,47 @@ export default function SettingsPage() {
 
       {/* Appearance */}
       <AppearanceCard />
+
+      {/* Sleep timer */}
+      <Card className="mb-6">
+        <CardHeader
+          title="مؤقّت النوم"
+          subtitle="إيقاف التشغيل تلقائياً بعد المدة التي تختارها"
+        />
+        {sleepTimerEndAt ? (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-primary-50 px-4 py-3 dark:bg-primary-900/20">
+            <div className="flex items-center gap-2 text-primary-700 dark:text-primary-300">
+              <Clock3 size={18} />
+              <span className="text-sm font-bold">
+                المتبقّي: {Math.max(1, Math.ceil(sleepTimerRemainingSeconds / 60))} دقيقة
+              </span>
+            </div>
+            <Button variant="ghost" size="sm" onClick={cancelSleepTimer}>
+              إلغاء
+            </Button>
+          </div>
+        ) : (
+          <p className="mb-4 text-sm text-neutral-500 dark:text-neutral-400">
+            اختَر مدة، وسيوقف صدى التشغيل ويظل مكان الاستماع محفوظًا.
+          </p>
+        )}
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {[15, 30, 45, 60, 90, 120].map((minutes) => (
+            <button
+              key={minutes}
+              type="button"
+              onClick={() => setSleepTimer(minutes)}
+              className={`rounded-xl border px-2 py-2.5 text-xs font-bold transition-colors ${
+                sleepTimerEndAt
+                  ? 'border-neutral-200 text-neutral-600 hover:border-primary-400 hover:text-primary-600 dark:border-neutral-700 dark:text-neutral-300'
+                  : 'border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100 dark:border-primary-900 dark:bg-primary-900/20 dark:text-primary-300'
+              }`}
+            >
+              {minutes >= 60 ? `${minutes / 60} ساعة` : `${minutes} دقيقة`}
+            </button>
+          ))}
+        </div>
+      </Card>
 
       {/* Native text zoom and APK releases are not website features. */}
       <NativeOnly><TextScaleCard /></NativeOnly>
