@@ -39,6 +39,7 @@ interface PlayerState {
   queueIndex: number;
   isPlaying: boolean;
   isBuffering: boolean;
+  playbackError: string | null;
   currentTime: number;
   duration: number;
   volume: number;
@@ -83,6 +84,62 @@ const MAX_SAVED_QUEUE_ITEMS = 100;
 // An episode counts as listened once 90% of it has been reached. The counter
 // must not wait for the native `ended` event (some streams never fire it).
 const COMPLETION_RATIO = 0.9;
+const PENDING_LISTEN_STATE_KEY = 'nammy:pending-listening:v1';
+
+interface PersistedPendingListenState {
+  pending: Array<[string, number]>;
+  eventKeys: Array<[string, string]>;
+}
+
+function readPendingListenState(): {
+  pending: Map<string, number>;
+  eventKeys: Map<string, string>;
+} {
+  try {
+    const raw = localStorage.getItem(PENDING_LISTEN_STATE_KEY);
+    if (!raw) return { pending: new Map(), eventKeys: new Map() };
+    const state = JSON.parse(raw) as Partial<PersistedPendingListenState>;
+    const pending = new Map<string, number>();
+    const eventKeys = new Map<string, string>();
+    if (Array.isArray(state.pending)) {
+      for (const item of state.pending) {
+        if (
+          Array.isArray(item)
+          && typeof item[0] === 'string'
+          && typeof item[1] === 'number'
+          && Number.isFinite(item[1])
+          && item[1] > 0
+        ) pending.set(item[0], item[1]);
+      }
+    }
+
+    if (Array.isArray(state.eventKeys)) {
+      for (const item of state.eventKeys) {
+        if (Array.isArray(item) && typeof item[0] === 'string' && typeof item[1] === 'string') {
+          eventKeys.set(item[0], item[1]);
+        }
+      }
+    }
+    return { pending, eventKeys };
+  } catch {
+    return { pending: new Map(), eventKeys: new Map() };
+  }
+}
+
+function persistPendingListenState(
+  pending: Map<string, number>,
+  eventKeys: Map<string, string>,
+) {
+  try {
+    const state: PersistedPendingListenState = {
+      pending: [...pending.entries()].filter(([, seconds]) => seconds > 0),
+      eventKeys: [...eventKeys.entries()],
+    };
+    localStorage.setItem(PENDING_LISTEN_STATE_KEY, JSON.stringify(state));
+  } catch (error) {
+    console.error('Unable to save pending listening credit', error);
+  }
+}
 
 // Parsing the whole progress snapshot used to happen on every single play tap.
 // Keep it in memory and invalidate it only when ProgressContext says it changed.
@@ -394,6 +451,7 @@ function resumeAfterAudible(
 export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [restoredPlayerState] = useState(readPersistedPlayerState);
+  const [restoredPendingListenState] = useState(readPendingListenState);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastSaveRef = useRef(0);
   // Credit real playback time, not position differences. Seeking or reloading
@@ -401,10 +459,10 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   // player positions. A jump that is too large for the elapsed wall time is a
   // seek and is intentionally ignored.
   const lastTimeUpdateRef = useRef<{ at: number; position: number } | null>(null);
-  const pendingListenRef = useRef(new Map<string, number>());
+  const pendingListenRef = useRef(restoredPendingListenState.pending);
   // One idempotency key per pending batch. It survives retries so a failed
   // save can never credit the same seconds twice.
-  const pendingEventKeyRef = useRef(new Map<string, string>());
+  const pendingEventKeyRef = useRef(restoredPendingListenState.eventKeys);
   // Saves for the same episode are serialized. Without this, a hidden-tab flush
   // and the one-second autosave could send two different batches under the same
   // idempotency key and the second batch would be silently treated as a duplicate.
@@ -450,6 +508,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const [queueIndex, setQueueIndex] = useState(restoredPlayerState?.queueIndex ?? 0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(restoredPlayerState?.currentTime ?? 0);
   const [duration, setDuration] = useState(restoredPlayerState?.currentEpisode.duration_seconds ?? 0);
   const [volume, setVolumeState] = useState(restoredPlayerState?.volume ?? 1);
@@ -543,6 +602,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     const audio = audioRef.current;
     const episode = currentEpisodeRef.current;
     if (!audio || !episode?.audio_url) return;
+    setPlaybackError(null);
     const ep = episode;
     const el = audio;
 
@@ -574,6 +634,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
         if (currentAttempt >= 2) {
           setIsPlaying(false);
           setIsBuffering(false);
+          setPlaybackError('تعذّر تحميل مصدر الصوت. حاول إعادة التشغيل أو اختر حلقة أخرى.');
           return;
         }
         // No 'playing' event: the WebView accepted play() but never resumed.
@@ -601,6 +662,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
         } else if (token === playTokenRef.current) {
           setIsPlaying(false);
           setIsBuffering(false);
+          setPlaybackError('تعذّر تحميل مصدر الصوت. حاول إعادة التشغيل أو اختر حلقة أخرى.');
         }
       });
       if (!source.local && resumeAt > 5) {
@@ -682,6 +744,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
           if (!pendingEventKeyRef.current.has(episode.id)) {
             pendingEventKeyRef.current.set(episode.id, newEventKey());
           }
+          persistPendingListenState(pendingListenRef.current, pendingEventKeyRef.current);
         }
       }
       lastTimeUpdateRef.current = { at: nowPerf, position: audio.currentTime };
@@ -738,6 +801,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       lastTimeUpdateRef.current = { at: performance.now(), position: audio.currentTime };
       setIsPlaying(true);
       setIsBuffering(false);
+      setPlaybackError(null);
       pushNotification(true);
     };
     const onWaiting = () => {
@@ -787,6 +851,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       }
       setIsPlaying(false);
       setIsBuffering(false);
+      setPlaybackError('تعذّر تحميل مصدر الصوت. حاول إعادة التشغيل أو اختر حلقة أخرى.');
       pushNotification(false);
       handleMediaErrorRef.current();
     };
@@ -908,9 +973,11 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
               );
             }
             pendingEventKeyRef.current.delete(episodeId);
+            persistPendingListenState(pendingListenRef.current, pendingEventKeyRef.current);
           } else {
             if (eventKey) pendingEventKeyRef.current.delete(episodeId);
             notifyListeningCredited(Math.max(0, result?.creditedSeconds || 0));
+            persistPendingListenState(pendingListenRef.current, pendingEventKeyRef.current);
           }
           // Resume/completion caches are expensive to rebuild. A quiet 5-second
           // cadence is enough for them; the exact seconds are already live on the
@@ -931,6 +998,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
               pendingEventKeyRef.current.set(episodeId, eventKey);
             }
           }
+          persistPendingListenState(pendingListenRef.current, pendingEventKeyRef.current);
         }
       };
       const next = previous.catch(() => undefined).then(run);
@@ -965,6 +1033,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       const token = ++playTokenRef.current;
       endHandledTokenRef.current = -1;
       setQueueIndex(idx);
+      setPlaybackError(null);
       currentEpisodeRef.current = ep;
       if (ep.podcast) currentPodcastRef.current = ep.podcast;
       setCurrentEpisode(ep);
@@ -1110,6 +1179,20 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(interval);
   }, [isPlaying, currentEpisode, saveProgress]);
 
+  // Retry locally persisted failed credits even while playback is paused.
+  // This also covers a resumed app session that restored pending seconds
+  // after the network was unavailable during the original save.
+  useEffect(() => {
+    if (!user || !currentEpisode) return;
+    const retry = window.setInterval(() => {
+      const pending = pendingListenRef.current.get(currentEpisode.id) || 0;
+      if (pending <= 0) return;
+      const position = audioRef.current?.currentTime || progressRef.current;
+      void saveProgressRef.current(currentEpisode.id, position, false, true);
+    }, 10000);
+    return () => window.clearInterval(retry);
+  }, [user, currentEpisode]);
+
   const playEpisode = useCallback(
     (episode: Episode, podcast?: Podcast, newQueue?: Episode[], resumeSeconds = 0) => {
       if (!audioRef.current) return;
@@ -1131,6 +1214,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       }
 
       const activePodcast = podcast || episode.podcast || null;
+      setPlaybackError(null);
       currentEpisodeRef.current = episode;
       currentPodcastRef.current = activePodcast;
       setCurrentEpisode(episode);
@@ -1411,6 +1495,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     queueIndex,
     isPlaying,
     isBuffering,
+    playbackError,
     currentTime,
     duration,
     volume,
@@ -1438,6 +1523,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     queueIndex,
     isPlaying,
     isBuffering,
+    playbackError,
     currentTime,
     duration,
     volume,

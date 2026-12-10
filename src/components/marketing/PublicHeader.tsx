@@ -6,6 +6,8 @@ import { BrandMark } from '@/components/BrandMark';
 import { trackEvent } from '@/lib/analytics';
 
 const LINKS = [
+  { label: 'البودكاست', to: '/podcasts' },
+  { label: 'المقدمون', to: '/hosts' },
   { label: 'كيف تعمل', to: '/#how' },
   { label: 'المزايا', to: '/#features' },
   { label: 'الكتالوج', to: '/#catalog' },

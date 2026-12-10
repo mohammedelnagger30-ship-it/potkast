@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, User as UserIcon, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Mail, Lock, User as UserIcon, Eye, EyeOff, Loader2, Moon, Sun } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/ui';
@@ -33,14 +33,21 @@ function friendlyError(message: string) {
 }
 
 export default function AuthPage() {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, resetPassword, updatePassword } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [mode, setMode] = useState<'login' | 'signup'>('signup');
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'reset'>(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('mode') === 'reset' || location.hash.includes('type=recovery')) return 'reset';
+    if (params.get('mode') === 'login') return 'login';
+    return 'signup';
+  });
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -58,7 +65,27 @@ export default function AuthPage() {
     setSubmitting(true);
 
     try {
-      if (mode === 'signup') {
+      if (mode === 'forgot') {
+        if (!email.trim()) {
+          setError('أدخل بريدك الإلكتروني.');
+          return;
+        }
+        const { error: resetError } = await resetPassword(email.trim());
+        if (resetError) setError(friendlyError(resetError));
+        else setNotice('أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.');
+      } else if (mode === 'reset') {
+        if (newPassword.length < 6) {
+          setError('كلمة المرور الجديدة يجب أن تتكون من 6 أحرف على الأقل.');
+          return;
+        }
+        const { error: updateError } = await updatePassword(newPassword);
+        if (updateError) setError(friendlyError(updateError));
+        else {
+          setNotice('تم تحديث كلمة المرور بنجاح.');
+          setMode('login');
+          setNewPassword('');
+        }
+      } else if (mode === 'signup') {
         if (!name.trim()) {
           setError('الرجاء إدخال الاسم');
           return;
@@ -97,13 +124,20 @@ export default function AuthPage() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-neutral-50 to-primary-50 dark:from-neutral-950 dark:to-neutral-900">
       {/* Top bar */}
       <div className="flex items-center justify-between px-6 py-4">
-        <BrandMark size="sm" />
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          aria-label="العودة إلى الصفحة الرئيسية"
+        >
+          <BrandMark size="sm" />
+        </button>
         <button
           onClick={toggleTheme}
           className="w-10 h-10 rounded-xl flex items-center justify-center text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800 transition-all"
           aria-label="تبديل الوضع"
         >
-          {theme === 'light' ? '🌙' : '☀️'}
+          {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
         </button>
       </div>
 
@@ -112,12 +146,22 @@ export default function AuthPage() {
         <div className="w-full max-w-md animate-fade-in-up">
           <div className="text-center mb-8">
             <h1 className="text-2xl font-extrabold text-neutral-900 dark:text-white mb-2">
-              {mode === 'signup' ? 'ابدأ رحلتك مع صدى' : 'مرحباً بعودتك'}
+              {mode === 'signup'
+                ? 'ابدأ رحلتك مع صدى'
+                : mode === 'forgot'
+                  ? 'استعادة كلمة المرور'
+                  : mode === 'reset'
+                    ? 'تعيين كلمة مرور جديدة'
+                    : 'مرحباً بعودتك'}
             </h1>
             <p className="text-neutral-500 dark:text-neutral-400">
               {mode === 'signup'
                 ? 'أنشئ حسابك وابدأ في تطوير ذاتك اليوم'
-                : 'سجّل الدخول لمتابعة تقدّمك'}
+                : mode === 'forgot'
+                  ? 'سنرسل إليك رابطًا آمنًا لإعادة التعيين'
+                  : mode === 'reset'
+                    ? 'اختر كلمة مرور قوية للحساب'
+                    : 'سجّل الدخول لمتابعة تقدّمك'}
             </p>
           </div>
 
@@ -143,7 +187,7 @@ export default function AuthPage() {
                 </div>
               )}
 
-              <div>
+              {mode !== 'reset' && <div>
                 <label className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                   البريد الإلكتروني
                 </label>
@@ -160,9 +204,26 @@ export default function AuthPage() {
                     dir="ltr"
                   />
                 </div>
-              </div>
+              </div>}
 
-              <div>
+              {mode === 'reset' ? (
+                <div>
+                  <label className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
+                    كلمة المرور الجديدة
+                  </label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="••••••••"
+                    required
+                    minLength={6}
+                    className="w-full px-4 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                    disabled={submitting}
+                    dir="ltr"
+                  />
+                </div>
+              ) : mode !== 'forgot' && <div>
                 <label className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                   كلمة المرور
                 </label>
@@ -188,7 +249,7 @@ export default function AuthPage() {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
-              </div>
+              </div>}
 
               {notice && (
                 <div className="px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 text-sm font-medium leading-relaxed">
@@ -205,6 +266,10 @@ export default function AuthPage() {
               <Button type="submit" fullWidth size="lg" disabled={submitting}>
                 {submitting ? (
                   <Loader2 size={20} className="animate-spin" />
+                ) : mode === 'forgot' ? (
+                  'إرسال رابط الاستعادة'
+                ) : mode === 'reset' ? (
+                  'تحديث كلمة المرور'
                 ) : mode === 'signup' ? (
                   'إنشاء حساب'
                 ) : (
@@ -213,19 +278,46 @@ export default function AuthPage() {
               </Button>
             </form>
 
-            <p className="text-center text-sm text-neutral-500 dark:text-neutral-400 mt-6">
-              {mode === 'signup' ? 'لديك حساب بالفعل؟' : 'ليس لديك حساب؟'}{' '}
+            {mode === 'login' && (
               <button
+                type="button"
                 onClick={() => {
-                  setMode(mode === 'signup' ? 'login' : 'signup');
+                  setMode('forgot');
                   setError(null);
                   setNotice(null);
                 }}
-                className="font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                className="mt-4 w-full text-center text-sm font-bold text-primary-600 hover:underline dark:text-primary-400"
               >
-                {mode === 'signup' ? 'سجّل الدخول' : 'أنشئ حساباً'}
+                نسيت كلمة المرور؟
               </button>
-            </p>
+            )}
+            {mode === 'forgot' || mode === 'reset' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError(null);
+                  setNotice(null);
+                }}
+                className="mt-6 w-full text-center text-sm font-bold text-primary-600 hover:underline dark:text-primary-400"
+              >
+                العودة لتسجيل الدخول
+              </button>
+            ) : (
+              <p className="text-center text-sm text-neutral-500 dark:text-neutral-400 mt-6">
+                {mode === 'signup' ? 'لديك حساب بالفعل؟' : 'ليس لديك حساب؟'}{' '}
+                <button
+                  onClick={() => {
+                    setMode(mode === 'signup' ? 'login' : 'signup');
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  className="font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                >
+                  {mode === 'signup' ? 'سجّل الدخول' : 'أنشئ حساباً'}
+                </button>
+              </p>
+            )}
           </div>
         </div>
       </main>

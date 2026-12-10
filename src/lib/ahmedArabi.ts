@@ -10,10 +10,11 @@ import type { Host } from '@/types/podcast';
  * this file only gathers his work under his own presenter profile.
  */
 
+// His official YouTube channel avatar (the Telegram CDN copies expired).
+// `cover_url` stays empty so the profile hero falls back to this photo.
 const AVATAR =
-  'https://cdn4.telesco.pe/file/L3Ah5Pcj6ubfigYzV8UHI5uiCnsGbNdD6ubUtSI3rA_JjBDFM8X1F6TID7lwJ6zVub_4t5KDNPtNu4y3F21mVWXmSsbeod9ptBeaPZpEAZtdwd530aqnb0B8j-hmMZdsfRqNtEwQqpEdmekDY3NxlZEHyMz53HpZ4FSu90D7U4ufxgN1-pp7O9kNLo-0ItgXk6HgM3rRfOW0_rAsrB7pkAoXgla6EZ23k468yPPh-ylFhlUoM5PdNiogd5S6kHVS9ASOrsh7F1jevKeLFZf9dL94RzCUk8dZhHBrTuvfRc3ZTCbUwo4lln-Ga1Me7rado3At2OxmaxG-1RfWZBoEAA.jpg';
-const CHANNEL_IMAGE =
-  'https://cdn4.telesco.pe/file/qeiNSs1bDpDs3kCiKhyTbMXcfzHQ2W5veLQsWog4lnG96XPRwzKnXnOPx2CijFu7-wfsw_Rk0mwPeKVHk_WMIp742lNZ059ArhoWO6p0OjIvHt-xiX0yirvFMd8XIUXST8VfTnNW3w0du2KVhUtnDeKXeR_JKo3iGPIvwrBZ6oKn1KOC6BHe8hQHLcUkimda0hJwe6MOnViFwRneqYg5vajjSsjmeFX_o3W8zQjJM3gzRW_QU4b6UADLkbw7gCjko2NNuiD_hUzhykQ0NqLbHJ2q2Jg-7IYyrad5ysSfc_oE-n5XJR0iTt5_YwlmiWiVml6BqYuq7SmtI-0zPIE6Dg.jpg';
+  'https://yt3.googleusercontent.com/SAVvJuj7rz5FrJlmZHW-gnvIEo6ro-SiORRuxbFZ0Mw69lVfIS2Yk0CigCN3MpM3_QeNCdWxvw=s900-c-k-c0x00ffffff-no-rj';
+const CHANNEL_IMAGE = '';
 const FAHEM_COVER =
   'https://image.simplecastcdn.com/images/ddd74822-e0f6-4d20-8913-82bbf7c2e21a/635121e5-c810-415b-bdf7-8bda6de85214/3000x3000/29536135-1713457889268-01d3a2a95268a.jpg?aid=rss_feed';
 

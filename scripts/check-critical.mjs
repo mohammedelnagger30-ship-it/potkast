@@ -6,6 +6,7 @@
  * Requires .env (VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VITE_SITE_URL).
  */
 import fs from 'node:fs';
+import { imageUrlProblem } from './lib/imageChecks.mjs';
 
 function readEnv() {
   const env = {};
@@ -151,6 +152,33 @@ try {
   record('catalog: podcasts have host and category', res.ok && total === '0', `orphans=${total}`);
 } catch (error) {
   record('catalog: podcasts have host and category', false, String(error.message || error));
+}
+
+// 9) Every host and podcast carries a usable image (https, not a placeholder).
+try {
+  const [hosts, podcasts] = await Promise.all([
+    fetch(`${url}/rest/v1/hosts?select=id,name_ar,photo_url,cover_url&limit=1000`, { headers: svc }).then((res) => res.json()),
+    fetch(`${url}/rest/v1/podcasts?select=id,title,cover_url&limit=1000`, { headers: svc }).then((res) => res.json()),
+  ]);
+  const broken = [];
+  for (const host of hosts) {
+    const photo = imageUrlProblem(host.photo_url);
+    if (photo) broken.push(`host:${host.name_ar}:${photo}`);
+    const cover = imageUrlProblem(host.cover_url);
+    if (cover) broken.push(`host-cover:${host.name_ar}:${cover}`);
+  }
+  for (const podcast of podcasts) {
+    const problem = imageUrlProblem(podcast.cover_url);
+    if (problem) broken.push(`podcast:${podcast.title}:${problem}`);
+  }
+  record(
+    'catalog: hosts and podcasts have images',
+    Array.isArray(hosts) && Array.isArray(podcasts) && broken.length === 0,
+    `hosts=${hosts.length} podcasts=${podcasts.length} broken=${broken.length}`,
+  );
+  if (broken.length) console.log(`      ${broken.slice(0, 5).join(', ')}`);
+} catch (error) {
+  record('catalog: hosts and podcasts have images', false, String(error.message || error));
 }
 
 const failed = results.filter((r) => !r.ok);

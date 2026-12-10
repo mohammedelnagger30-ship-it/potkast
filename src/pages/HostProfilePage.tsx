@@ -28,66 +28,12 @@ import { canonicalHostSlug } from '@/lib/hostAliases';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 import { baselSurahFallbackArtUrl, surahArtUrl } from '@/lib/quranArtwork';
 import { byLatest, byPlays, bySeries } from '@/lib/episodeOrder';
-import {
-  AHMED_ARABI_COURSES,
-  AHMED_ARABI_EPISODE_IDS,
-  AHMED_ARABI_HOST,
-  AHMED_ARABI_SLUG,
-  AHMED_ARABI_SOLO_TITLE,
-  ahmedCourseForEpisode,
-  type AhmedCourse,
-} from '@/lib/ahmedArabi';
-import {
-  BASEL_MOUNES_COURSES,
-  BASEL_MOUNES_EPISODES,
-  BASEL_MOUNES_HOST,
-  BASEL_MOUNES_QURAN_EPISODES,
-  BASEL_MOUNES_QURAN_PODCAST,
-  BASEL_MOUNES_QURAN_RECITATIONS,
-  BASEL_MOUNES_QURAN_SOURCE_URL,
-  BASEL_MOUNES_SLUG,
-  BASEL_MOUNES_SOLO_TITLE,
-  baselCourseForEpisode,
-  type BaselCourse,
-} from '@/lib/baselMounes';
-import {
-  EBRAHIM_HEGAZY_EPISODES,
-  EBRAHIM_HEGAZY_HOST,
-  EBRAHIM_HEGAZY_PROGRAMS,
-  EBRAHIM_HEGAZY_SLUG,
-  EBRAHIM_HEGAZY_SOURCES,
-  EBRAHIM_HEGAZY_VIDEO_LINKS,
-  hegazyProgramForEpisode,
-  type HegazyProgram,
-} from '@/lib/ebrahimHegazy';
-import {
-  EBRAHIM_HEGAZY_VIDEOS,
-  EBRAHIM_HEGAZY_YOUTUBE_CHANNEL,
-  youtubeThumbnail,
-} from '@/lib/ebrahimHegazyVideos';
-import {
-  HESHAM_ESMAT_HOST,
-  HESHAM_ESMAT_SLUG,
-  HESHAM_ESMAT_SOURCES,
-} from '@/lib/heshamEsmat';
-import {
-  HESHAM_ESMAT_VIDEOS,
-  HESHAM_ESMAT_VIDEO_CATEGORIES,
-  HESHAM_ESMAT_YOUTUBE_CHANNEL,
-} from '@/lib/heshamEsmatVideos';
 import { hostVideosFor } from '@/lib/hostVideos';
 import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { useVideoPlayer } from '@/context/VideoPlayerContext';
-import { useProgress } from '@/context/ProgressContext';
+import { useOptionalProgress } from '@/context/ProgressContext';
 import { supabase } from '@/lib/supabase';
-import {
-  AHMED_QURAN_EPISODES,
-  AHMED_QURAN_EXTRA_SOURCE_URL,
-  AHMED_QURAN_PODCAST,
-  AHMED_QURAN_RECITATIONS,
-  AHMED_QURAN_SOURCE_URL,
-} from '@/lib/ahmedArabiQuran';
 import type { Host, Podcast, Episode } from '@/types/podcast';
 import { formatCount, formatDuration, formatRelativeTime } from '@/types/podcast';
 import { verifiedFollowersFor } from '@/lib/verifiedFollowers';
@@ -95,7 +41,12 @@ import { verifiedFollowersFor } from '@/lib/verifiedFollowers';
 type FlatTab = 'latest' | 'top' | 'series';
 type EpisodeWithPod = Episode & { podcast?: Podcast; courseTitle?: string };
 type PodcastWithCount = Podcast & { episodes_count?: number };
-type PresenterCourse = AhmedCourse | BaselCourse | HegazyProgram;
+type PresenterCourse = {
+  key: string;
+  title: string;
+  description: string;
+  coverUrl: string;
+};
 type VideoItem = {
   id: string;
   title: string;
@@ -111,6 +62,53 @@ interface ListState {
 
 const PAGE_SIZE = 30;
 const BULK_PAGE_SIZE = 500;
+
+let AHMED_ARABI_SLUG = 'ahmed-arabi';
+let BASEL_MOUNES_SLUG = 'basel-mounes';
+let EBRAHIM_HEGAZY_SLUG = 'ibrahim-hegazy';
+let HESHAM_ESMAT_SLUG = 'hesham-esmat';
+let AHMED_ARABI_SOLO_TITLE = 'محاضرات أحمد العربي';
+let BASEL_MOUNES_SOLO_TITLE = 'محاضرات باسل مونص';
+let AHMED_ARABI_HOST: Host | null = null;
+let BASEL_MOUNES_HOST: Host | null = null;
+let EBRAHIM_HEGAZY_HOST: Host | null = null;
+let HESHAM_ESMAT_HOST: Host | null = null;
+let AHMED_ARABI_COURSES: PresenterCourse[] = [];
+let BASEL_MOUNES_COURSES: PresenterCourse[] = [];
+let EBRAHIM_HEGAZY_PROGRAMS: PresenterCourse[] = [];
+let AHMED_ARABI_EPISODE_IDS: string[] = [];
+let BASEL_MOUNES_EPISODES: EpisodeWithPod[] = [];
+let EBRAHIM_HEGAZY_EPISODES: EpisodeWithPod[] = [];
+let AHMED_QURAN_EPISODES: EpisodeWithPod[] = [];
+let BASEL_MOUNES_QURAN_EPISODES: EpisodeWithPod[] = [];
+let AHMED_QURAN_PODCAST: Podcast | undefined = undefined;
+let BASEL_MOUNES_QURAN_PODCAST: Podcast | undefined = undefined;
+let AHMED_QURAN_RECITATIONS: Array<{ id: string; surahNumber: number; imageUrl?: string }> = [];
+let BASEL_MOUNES_QURAN_RECITATIONS: Array<{ id: string; surahNumber: number; imageUrl?: string }> = [];
+let AHMED_QURAN_SOURCE_URL = '';
+let AHMED_QURAN_EXTRA_SOURCE_URL = '';
+let BASEL_MOUNES_QURAN_SOURCE_URL = '';
+let EBRAHIM_HEGAZY_SOURCES: Array<{ url: string; label: string }> = [];
+let EBRAHIM_HEGAZY_VIDEO_LINKS: Array<{ url: string; label: string; sourceUrl?: string }> = [];
+let EBRAHIM_HEGAZY_VIDEOS: VideoItem[] = [];
+let EBRAHIM_HEGAZY_YOUTUBE_CHANNEL = '';
+let HESHAM_ESMAT_SOURCES: Array<{ url: string; label: string }> = [];
+let HESHAM_ESMAT_VIDEOS: VideoItem[] = [];
+let HESHAM_ESMAT_VIDEO_CATEGORIES: Array<{ key: string; label: string }> = [];
+let HESHAM_ESMAT_YOUTUBE_CHANNEL = '';
+let ahmedCourseForEpisode = (episodeId: string): string => {
+  void episodeId;
+  return '';
+};
+let baselCourseForEpisode = (episodeId: string): string => {
+  void episodeId;
+  return '';
+};
+let hegazyProgramForEpisode = (episodeId: string): string => {
+  void episodeId;
+  return '';
+};
+const youtubeThumbnail = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 
 const socialIcons: Record<string, typeof Youtube> = {
   youtube: Youtube,
@@ -145,12 +143,70 @@ function stripHtml(value: string): string {
     .trim();
 }
 
+async function loadCuratedHostData(slug: string) {
+  if (slug === 'ahmed-arabi' || slug === 'ahmed-al-arabi') {
+    const [profile, quran] = await Promise.all([
+      import('@/lib/ahmedArabi'),
+      import('@/lib/ahmedArabiQuran'),
+    ]);
+    AHMED_ARABI_SLUG = profile.AHMED_ARABI_SLUG;
+    AHMED_ARABI_SOLO_TITLE = profile.AHMED_ARABI_SOLO_TITLE;
+    AHMED_ARABI_HOST = profile.AHMED_ARABI_HOST;
+    AHMED_ARABI_COURSES = profile.AHMED_ARABI_COURSES;
+    AHMED_ARABI_EPISODE_IDS = profile.AHMED_ARABI_EPISODE_IDS;
+    ahmedCourseForEpisode = profile.ahmedCourseForEpisode;
+    AHMED_QURAN_EPISODES = quran.AHMED_QURAN_EPISODES;
+    AHMED_QURAN_PODCAST = quran.AHMED_QURAN_PODCAST;
+    AHMED_QURAN_RECITATIONS = quran.AHMED_QURAN_RECITATIONS;
+    AHMED_QURAN_SOURCE_URL = quran.AHMED_QURAN_SOURCE_URL;
+    AHMED_QURAN_EXTRA_SOURCE_URL = quran.AHMED_QURAN_EXTRA_SOURCE_URL;
+  } else if (slug === 'basel-mounes') {
+    const profile = await import('@/lib/baselMounes');
+    BASEL_MOUNES_SLUG = profile.BASEL_MOUNES_SLUG;
+    BASEL_MOUNES_SOLO_TITLE = profile.BASEL_MOUNES_SOLO_TITLE;
+    BASEL_MOUNES_HOST = profile.BASEL_MOUNES_HOST;
+    BASEL_MOUNES_COURSES = profile.BASEL_MOUNES_COURSES;
+    BASEL_MOUNES_EPISODES = profile.BASEL_MOUNES_EPISODES;
+    baselCourseForEpisode = profile.baselCourseForEpisode;
+    BASEL_MOUNES_QURAN_EPISODES = profile.BASEL_MOUNES_QURAN_EPISODES;
+    BASEL_MOUNES_QURAN_PODCAST = profile.BASEL_MOUNES_QURAN_PODCAST;
+    BASEL_MOUNES_QURAN_RECITATIONS = profile.BASEL_MOUNES_QURAN_RECITATIONS;
+    BASEL_MOUNES_QURAN_SOURCE_URL = profile.BASEL_MOUNES_QURAN_SOURCE_URL;
+  } else if (slug === 'ibrahim-hegazy' || slug === 'ebrahim-hegazy') {
+    const [profile, videos] = await Promise.all([
+      import('@/lib/ebrahimHegazy'),
+      import('@/lib/ebrahimHegazyVideos'),
+    ]);
+    EBRAHIM_HEGAZY_SLUG = profile.EBRAHIM_HEGAZY_SLUG;
+    EBRAHIM_HEGAZY_HOST = profile.EBRAHIM_HEGAZY_HOST;
+    EBRAHIM_HEGAZY_PROGRAMS = profile.EBRAHIM_HEGAZY_PROGRAMS;
+    EBRAHIM_HEGAZY_EPISODES = profile.EBRAHIM_HEGAZY_EPISODES;
+    EBRAHIM_HEGAZY_SOURCES = profile.EBRAHIM_HEGAZY_SOURCES;
+    EBRAHIM_HEGAZY_VIDEO_LINKS = profile.EBRAHIM_HEGAZY_VIDEO_LINKS;
+    hegazyProgramForEpisode = profile.hegazyProgramForEpisode;
+    EBRAHIM_HEGAZY_VIDEOS = videos.EBRAHIM_HEGAZY_VIDEOS;
+    EBRAHIM_HEGAZY_YOUTUBE_CHANNEL = videos.EBRAHIM_HEGAZY_YOUTUBE_CHANNEL;
+  } else if (slug === 'hesham-esmat') {
+    const [profile, videos] = await Promise.all([
+      import('@/lib/heshamEsmat'),
+      import('@/lib/heshamEsmatVideos'),
+    ]);
+    HESHAM_ESMAT_SLUG = profile.HESHAM_ESMAT_SLUG;
+    HESHAM_ESMAT_HOST = profile.HESHAM_ESMAT_HOST;
+    HESHAM_ESMAT_SOURCES = profile.HESHAM_ESMAT_SOURCES;
+    HESHAM_ESMAT_VIDEOS = videos.HESHAM_ESMAT_VIDEOS;
+    HESHAM_ESMAT_VIDEO_CATEGORIES = videos.HESHAM_ESMAT_VIDEO_CATEGORIES;
+    HESHAM_ESMAT_YOUTUBE_CHANNEL = videos.HESHAM_ESMAT_YOUTUBE_CHANNEL;
+  }
+}
+
 export default function HostProfilePage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { currentEpisode, isPlaying, togglePlay, playEpisode } = useAudioPlayer();
-  const { getHostProgress } = useProgress();
+  const optionalProgress = useOptionalProgress();
+  const getHostProgress = optionalProgress?.getHostProgress;
 
   const [host, setHost] = useState<Host | null>(null);
   const [podcasts, setPodcasts] = useState<PodcastWithCount[]>([]);
@@ -160,12 +216,22 @@ export default function HostProfilePage() {
   const [loading, setLoading] = useState(true);
   const [sort, setSort] = useState<FlatTab>('latest');
   const [loadingAll, setLoadingAll] = useState(false);
+  const [, setCuratedRevision] = useState(0);
 
   const [flat, setFlat] = useState<Record<FlatTab, ListState>>({
     latest: { items: [], hasMore: true, loading: false },
     top: { items: [], hasMore: true, loading: false },
     series: { items: [], hasMore: true, loading: false },
   });
+
+  useEffect(() => {
+    const resolvedSlug = canonicalHostSlug(slug || '');
+    let cancelled = false;
+    void loadCuratedHostData(resolvedSlug).finally(() => {
+      if (!cancelled) setCuratedRevision((revision) => revision + 1);
+    });
+    return () => { cancelled = true; };
+  }, [slug]);
 
   const hostIsAhmed = host?.slug === AHMED_ARABI_SLUG;
   const hostIsBasel = host?.slug === BASEL_MOUNES_SLUG;
@@ -579,7 +645,9 @@ export default function HostProfilePage() {
   const title = host.title_ar ? `${host.title_ar} ${name}` : name;
   const photoUrl = hostPhotoUrl(host);
   const coverUrl = hostCoverUrl(host);
-  const hostProgress = getHostProgress(host.id, totalEpisodes);
+  const hostProgress = getHostProgress
+    ? getHostProgress(host.id, totalEpisodes)
+    : { percent: 0, completedEpisodes: 0, totalEpisodes, startedEpisodes: 0, listenPercent: 0 };
 
   return (
     <Layout title="المقدم">

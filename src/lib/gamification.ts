@@ -92,6 +92,37 @@ export const achievementDefs: Omit<Achievement, 'unlocked'>[] = [
   { id: 'streak_3', label: '3 أيام', icon: 'leaf', threshold: 3, metric: 'streak' },
 ];
 
+export interface AchievementProgress {
+  missions: number;
+  streak: number;
+  xp: number;
+  podcasts: number;
+}
+
+export function getLongestStreak(dateKeys: readonly string[]): number {
+  const sortedDates = [...new Set(dateKeys)].sort();
+  let longest = 0;
+  let current = 0;
+  let previousDay: number | null = null;
+
+  for (const dateKey of sortedDates) {
+    const timestamp = Date.parse(`${dateKey}T00:00:00Z`);
+    if (!Number.isFinite(timestamp)) continue;
+    current = previousDay !== null && timestamp - previousDay === 86400000 ? current + 1 : 1;
+    longest = Math.max(longest, current);
+    previousDay = timestamp;
+  }
+
+  return longest;
+}
+
+export function getUnlockedAchievements(progress: AchievementProgress): Achievement[] {
+  return achievementDefs.map((definition) => ({
+    ...definition,
+    unlocked: progress[definition.metric] >= definition.threshold,
+  }));
+}
+
 export const achievementColors: Record<string, { bg: string; ring: string; text: string }> = {
   first_step: { bg: 'from-emerald-400 to-emerald-600', ring: 'ring-emerald-300', text: 'text-emerald-600' },
   streak_7: { bg: 'from-orange-400 to-orange-600', ring: 'ring-orange-300', text: 'text-orange-600' },

@@ -14,17 +14,20 @@ import {
   X,
   Maximize2,
   Loader2,
+  NotebookPen,
 } from 'lucide-react';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { formatTime } from '@/types/podcast';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 import { useAppShell } from '@/hooks/useAppShell';
+import { useAuth } from '@/context/AuthContext';
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 2];
 
 export function AudioPlayer() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const {
     currentEpisode,
     currentPodcast,
@@ -53,6 +56,24 @@ export function AudioPlayer() {
   const openFullPlayer = (event: MouseEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest('button, a, input, [data-player-seek]')) return;
     navigate('/player');
+  };
+
+  const captureIdea = () => {
+    if (!currentEpisode) return;
+    if (!user) {
+      navigate('/auth');
+      return;
+    }
+    const timestamp = formatTime(currentTime);
+    navigate('/journal', {
+      state: {
+        journalCapture: {
+          episodeId: currentEpisode.id.includes(':') ? '' : currentEpisode.id,
+          timestamp,
+          text: `[${timestamp}] فكرة لالتقاطها عن الحلقة «${currentEpisode.title}»: `,
+        },
+      },
+    });
   };
 
   if (!currentEpisode) return null;
@@ -99,7 +120,9 @@ export function AudioPlayer() {
             className="relative h-6 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
-              const pct = (e.clientX - rect.left) / rect.width;
+              // The elapsed segment is drawn from the right in RTL layouts.
+              // Therefore the right edge represents 0% and the left edge 100%.
+              const pct = (rect.right - e.clientX) / rect.width;
               seek(pct * duration);
             }}
           >
@@ -160,6 +183,14 @@ export function AudioPlayer() {
 
             {/* Center controls */}
             <div className="flex items-center gap-1 lg:gap-2 mx-auto">
+              <button
+                onClick={captureIdea}
+                className="flex items-center justify-center w-9 h-9 rounded-lg text-neutral-500 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
+                aria-label="التقاط فكرة عند الوقت الحالي"
+                title="التقاط فكرة"
+              >
+                <NotebookPen size={18} />
+              </button>
               <button
                 onClick={playPrev}
                 className="hidden lg:flex items-center justify-center w-9 h-9 rounded-lg text-neutral-500 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"

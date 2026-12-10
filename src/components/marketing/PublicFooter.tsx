@@ -20,7 +20,7 @@ export function PublicFooter() {
   return (
     <footer className="mt-auto border-t border-neutral-200 bg-white/70 dark:border-neutral-800 dark:bg-neutral-950/70">
       <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8">
-        <div className="grid gap-10 md:grid-cols-4">
+        <div className="grid gap-10 md:grid-cols-3">
           <div>
             <div className="flex items-center gap-2.5">
               <BrandMark size="sm" />
@@ -49,12 +49,6 @@ export function PublicFooter() {
               ))}
             </ul>
           </nav>
-          <div>
-            <h2 className="mb-3 text-base font-extrabold text-neutral-900 dark:text-white">شفافية الأرقام</h2>
-            <p className="text-base leading-relaxed text-neutral-700 dark:text-neutral-300">
-              أرقام الكتالوج تُقرأ من قاعدة البيانات عند فتح الصفحة. إن تعذّر القراءة نعرض «—» بدل رقم غير مؤكد.
-            </p>
-          </div>
         </div>
         <div className="mt-10 flex flex-col gap-2 border-t border-neutral-200 pt-6 text-sm text-neutral-700 dark:border-neutral-800 dark:text-neutral-400 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} صدى — Sada. جميع الحقوق محفوظة.</p>

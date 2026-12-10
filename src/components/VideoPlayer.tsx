@@ -96,7 +96,7 @@ export function VideoPlayer() {
             className="relative h-5 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
             onClick={(event) => {
               const rect = event.currentTarget.getBoundingClientRect();
-              const pct = (event.clientX - rect.left) / rect.width;
+              const pct = (rect.right - event.clientX) / rect.width;
               seek(pct * duration);
             }}
           >

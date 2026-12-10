@@ -71,7 +71,7 @@ const BASEL_RECITATION_VIDEO_IDS: Partial<Record<number, string>> = {
 };
 
 export function surahArtUrl(surahNumber: number): string {
-  return `/images/quran-surahs/${String(surahNumber).padStart(3, '0')}.png`;
+  return `/images/quran-surahs/${String(surahNumber).padStart(3, '0')}.webp`;
 }
 
 export function baselSurahArtUrl(surahNumber: number): string {

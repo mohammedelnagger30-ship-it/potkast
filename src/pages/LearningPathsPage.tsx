@@ -151,7 +151,9 @@ export default function LearningPathsPage() {
       }
 
       const allPaths = (pathsRes.data || []) as LearningPath[];
-      const allSteps = (stepsRes.data || []) as LearningPathStep[];
+      const allSteps = ((stepsRes.data || []) as LearningPathStep[])
+        .slice()
+        .sort((a, b) => a.step_order - b.step_order);
       // Older seed runs left several copies of each path with no steps at all.
       // They render as empty cards, so never show a path that has no content.
       const usablePaths = allPaths.filter((p) => allSteps.some((s) => s.path_id === p.id));
@@ -194,7 +196,9 @@ export default function LearningPathsPage() {
 
       const result: PathWithProgress[] = usablePaths.map((p) => ({
         path: p,
-        steps: allSteps.filter((s) => s.path_id === p.id),
+        steps: allSteps
+          .filter((s) => s.path_id === p.id)
+          .sort((a, b) => a.step_order - b.step_order),
         enrolled: enrollMap.has(p.id),
         completedStepIds: completedSet,
         enrollment: (enrollMap.get(p.id) as UserPathEnrollment) || null,
@@ -249,7 +253,12 @@ export default function LearningPathsPage() {
     }
   };
 
-  const toggleStepComplete = async (stepId: string, isComplete: boolean) => {
+  const toggleStepComplete = async (
+    pathId: string,
+    stepId: string,
+    isComplete: boolean,
+    nextStepId: string | null,
+  ) => {
     if (!user) return;
     setActionError(null);
     try {
@@ -264,6 +273,10 @@ export default function LearningPathsPage() {
         throw new Error('تعذّر حفظ حالة الخطوة.');
       }
       await loadPaths();
+      if (!isComplete) {
+        setExpandedPath(pathId);
+        setFocusStepId(nextStepId);
+      }
     } catch (err) {
       console.error(err);
       setActionError(getErrorMessage(err, 'تعذّر حفظ تقدم الخطوة. حاول مرة أخرى.'));
@@ -504,7 +517,12 @@ export default function LearningPathsPage() {
                                 </span>
                               ) : (
                                 <button
-                                  onClick={() => !locked && toggleStepComplete(step.id, isComplete)}
+                                  onClick={() => !locked && toggleStepComplete(
+                                    path.id,
+                                    step.id,
+                                    isComplete,
+                                    steps[idx + 1]?.id || null,
+                                  )}
                                   disabled={locked}
                                   className="mt-0.5 shrink-0 rounded-full"
                                   aria-label={isComplete ? 'إلغاء الإكمال' : locked ? 'أكمل الخطوة السابقة لفتح هذه الخطوة' : 'تحديد كمكتمل'}

@@ -16,7 +16,7 @@ import { useTheme } from '@/context/ThemeContext';
 import { useUpdate } from '@/context/UpdateContext';
 import { supabase } from '@/lib/supabase';
 import { localDateKeyFromIso } from '@/lib/appDate';
-import { achievementDefs } from '@/lib/gamification';
+import { getLongestStreak, getUnlockedAchievements } from '@/lib/gamification';
 import { isNativeApp } from '@/lib/platform';
 
 const quickLinks = [
@@ -47,23 +47,26 @@ export default function ProfilePage() {
       .select('completed_at')
       .eq('user_id', user.id)
       .eq('status', 'completed');
+    const { data: listened } = await supabase
+      .from('listening_history')
+      .select('episode_id')
+      .eq('user_id', user.id);
 
     setMissionsCompleted(completed?.length || 0);
-    const dates = [...new Set(
-      (completed || [])
-        .filter((c) => c.completed_at)
-        .map((c) => localDateKeyFromIso(c.completed_at!)),
-    )];
-    setActiveDays(dates.length);
+    const dates = (completed || [])
+      .filter((c) => c.completed_at)
+      .map((c) => localDateKeyFromIso(c.completed_at!));
+    const uniqueDates = [...new Set(dates)];
+    setActiveDays(uniqueDates.length);
 
     const xp = profile?.xp || 0;
-    setUnlockedCount(achievementDefs.filter((def) => {
-      switch (def.metric) {
-        case 'missions': return (completed?.length || 0) >= def.threshold;
-        case 'xp': return xp >= def.threshold;
-        default: return false;
-      }
-    }).length);
+    const unlocked = getUnlockedAchievements({
+      missions: completed?.length || 0,
+      streak: getLongestStreak(uniqueDates),
+      xp,
+      podcasts: listened?.length || 0,
+    });
+    setUnlockedCount(unlocked.filter((achievement) => achievement.unlocked).length);
   }, [user, profile]);
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Sparkles, Moon, Sun, LogOut, ShieldCheck } from 'lucide-react';
 import { navItems } from './navConfig';
 import { useTheme } from '@/context/ThemeContext';
@@ -11,8 +11,13 @@ export function Sidebar() {
   const { isAdmin } = useAdminStatus();
   const navigate = useNavigate();
 
-  const displayName = profile?.name || user?.email?.split('@')[0] || 'مستخدم';
+  const displayName = user
+    ? profile?.name || user.email?.split('@')[0] || 'مستخدم'
+    : 'مرحباً بك';
   const initials = displayName.charAt(0);
+  const visibleNavItems = user
+    ? navItems
+    : navItems.filter((item) => ['/', '/podcasts', '/hosts'].includes(item.path));
 
   const handleSignOut = async () => {
     await signOut();
@@ -34,7 +39,7 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-6 space-y-1 overflow-y-auto no-scrollbar">
-        {navItems.map((item) => (
+        {visibleNavItems.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
@@ -51,7 +56,7 @@ export function Sidebar() {
             {item.label}
           </NavLink>
         ))}
-        {isAdmin && (
+        {user && isAdmin && (
           <NavLink
             to="/admin"
             className={({ isActive }) =>
@@ -72,11 +77,11 @@ export function Sidebar() {
       <div className="px-3 py-4 border-t border-neutral-200 dark:border-neutral-800 space-y-1">
         <div className="flex items-center gap-3 px-4 py-2">
           <div className="flex items-center justify-center w-9 h-9 rounded-full bg-gradient-to-br from-primary-500 to-primary-700 text-white font-bold text-sm">
-            {initials}
+            {user ? initials : <Sparkles size={17} />}
           </div>
           <div className="min-w-0">
             <p className="text-sm font-bold text-neutral-900 dark:text-white truncate">{displayName}</p>
-            <p className="text-xs text-neutral-400 truncate">{user?.email}</p>
+            <p className="text-xs text-neutral-400 truncate">{user?.email || 'تصفّح واستمع مجاناً'}</p>
           </div>
         </div>
 
@@ -88,13 +93,30 @@ export function Sidebar() {
           {theme === 'light' ? 'الوضع الليلي' : 'الوضع النهاري'}
         </button>
 
-        <button
-          onClick={handleSignOut}
-          className="flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-base text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-all duration-200 w-full"
-        >
-          <LogOut size={22} />
-          تسجيل الخروج
-        </button>
+        {user ? (
+          <button
+            onClick={handleSignOut}
+            className="flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-base text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-all duration-200 w-full"
+          >
+            <LogOut size={22} />
+            تسجيل الخروج
+          </button>
+        ) : (
+          <div className="grid gap-2 px-2 pt-2">
+            <Link
+              to="/auth?mode=login"
+              className="rounded-xl border border-neutral-200 px-4 py-3 text-center text-sm font-bold text-neutral-700 dark:border-neutral-700 dark:text-neutral-200"
+            >
+              تسجيل الدخول
+            </Link>
+            <Link
+              to="/auth?mode=signup"
+              className="rounded-xl bg-primary-600 px-4 py-3 text-center text-sm font-bold text-white"
+            >
+              ابدأ مجاناً
+            </Link>
+          </div>
+        )}
       </div>
     </aside>
   );

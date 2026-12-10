@@ -120,7 +120,9 @@ VALUES
   ('20261205120000', 'add_communication_arts_catalog'),
   ('20261205130000', 'fix_catalog_completeness'),
   ('20261209120000', 'critical_audio_and_grants'),
-  ('20261209130000', 'digest_skip_without_secret')
+  ('20261209130000', 'digest_skip_without_secret'),
+  ('20261209190600', 'self_service_account_deletion'),
+  ('20261209194400', 'secure_wheel_and_learning_rpc')
 ON CONFLICT (version) DO NOTHING;
 
 SELECT count(*) AS recorded_migrations FROM supabase_migrations.schema_migrations;

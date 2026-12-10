@@ -17,9 +17,7 @@ const MAX_CACHE_ENTRIES = 800;
 // proxy's upstream requests. YouTube avatars are already sized by Google and
 // the proxy can replace them with a blank placeholder, so pass both through.
 const DIRECT_IMAGE_HOSTS = new Set([
-  'upload.wikimedia.org',
   'graph.facebook.com',
-  'unavatar.io',
   'yt3.googleusercontent.com',
   'i.ytimg.com',
 ]);

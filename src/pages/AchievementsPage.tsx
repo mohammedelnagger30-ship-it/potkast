@@ -8,7 +8,12 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { localDateKeyFromIso } from '@/lib/appDate';
-import { achievementDefs, achievementColors, type Achievement } from '@/lib/gamification';
+import {
+  achievementColors,
+  getLongestStreak,
+  getUnlockedAchievements,
+  type Achievement,
+} from '@/lib/gamification';
 
 const iconMap: Record<string, typeof Award> = {
   footprints: Footprints,
@@ -61,34 +66,11 @@ export default function AchievementsPage() {
     const allDates = (completed || [])
       .filter((c) => c.completed_at)
       .map((c) => localDateKeyFromIso(c.completed_at!));
-    const uniqueDates = [...new Set(allDates)].sort();
-
-    let maxStreak = 0;
-    let temp = 0;
-    for (let i = 0; i < uniqueDates.length; i++) {
-      if (i === 0) temp = 1;
-      else {
-        const prev = new Date(uniqueDates[i - 1]);
-        const curr = new Date(uniqueDates[i]);
-        if (Math.round((curr.getTime() - prev.getTime()) / 86400000) === 1) temp++;
-        else temp = 1;
-      }
-      maxStreak = Math.max(maxStreak, temp);
-    }
-
-    const xp = profile?.xp || 0;
-    const missionCount = completed?.length || 0;
-    const podcastCount = listened?.length || 0;
-
-    const unlocked: Achievement[] = achievementDefs.map((def) => {
-      let isUnlocked = false;
-      switch (def.metric) {
-        case 'missions': isUnlocked = missionCount >= def.threshold; break;
-        case 'streak': isUnlocked = maxStreak >= def.threshold; break;
-        case 'xp': isUnlocked = xp >= def.threshold; break;
-        case 'podcasts': isUnlocked = podcastCount >= def.threshold; break;
-      }
-      return { ...def, unlocked: isUnlocked };
+    const unlocked = getUnlockedAchievements({
+      missions: completed?.length || 0,
+      streak: getLongestStreak(allDates),
+      xp: profile?.xp || 0,
+      podcasts: listened?.length || 0,
     });
 
     setAchievements(unlocked);

@@ -15,6 +15,14 @@ import {
   Target,
   Trash2,
   TrendingUp,
+  MoonStar,
+  HeartPulse,
+  BriefcaseBusiness,
+  Wallet,
+  Handshake,
+  Brain,
+  GraduationCap,
+  PartyPopper,
 } from 'lucide-react';
 import {
   CartesianGrid,
@@ -46,16 +54,21 @@ type Recommendation = {
   tip: string;
 };
 
-const areaEmoji: Record<string, string> = {
-  spiritual: '🕌',
-  health: '💪',
-  career: '💼',
-  finance: '💰',
-  relationships: '🤝',
-  mental: '🧠',
-  growth: '📚',
-  fun: '🎈',
+const areaIcons: Record<string, typeof MoonStar> = {
+  spiritual: MoonStar,
+  health: HeartPulse,
+  career: BriefcaseBusiness,
+  finance: Wallet,
+  relationships: Handshake,
+  mental: Brain,
+  growth: GraduationCap,
+  fun: PartyPopper,
 };
+
+function AreaIcon({ area, size = 18 }: { area: string; size?: number }) {
+  const Icon = areaIcons[area] || CircleDot;
+  return <Icon size={size} aria-hidden="true" />;
+}
 
 const areaTips: Record<string, string> = {
   spiritual: 'خصّص وقتاً قصيراً ثابتاً كل يوم لقراءة أو تأمل.',
@@ -408,12 +421,12 @@ export default function LifeWheelPage() {
                   { label: 'متوسط التوازن', value: formatPercent(Math.round(overview.average)), icon: TrendingUp },
                   {
                     label: 'أقوى مجال',
-                    value: `${areaEmoji[overview.strongest.key] || '⭐'} ${overview.strongest.label}`,
+                    value: `${overview.strongest.label}`,
                     icon: Award,
                   },
                   {
                     label: 'أضعف مجال',
-                    value: `${areaEmoji[overview.weakest.key] || '🎯'} ${overview.weakest.label}`,
+                    value: `${overview.weakest.label}`,
                     icon: Target,
                   },
                   { label: 'فجوة التوازن', value: `${overview.balance} درجات`, icon: CircleDot },
@@ -463,7 +476,7 @@ export default function LifeWheelPage() {
                   const percent = score * 10;
                   return (
                     <div key={area.key} className="flex items-center gap-3 rounded-xl bg-neutral-50 dark:bg-neutral-900/40 p-3">
-                      <span className="text-xl w-7 text-center">{areaEmoji[area.key] || '•'}</span>
+                      <span className="flex h-7 w-7 items-center justify-center text-primary-600 dark:text-primary-400"><AreaIcon area={area.key} size={17} /></span>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <span className="text-xs font-bold text-neutral-700 dark:text-neutral-200 truncate">{area.label}</span>
@@ -491,7 +504,7 @@ export default function LifeWheelPage() {
                     .slice(0, 3)
                     .map((area) => (
                       <div key={area.key} className="flex items-center gap-3 rounded-xl bg-success-500/10 px-3 py-2.5">
-                        <span className="text-xl">{areaEmoji[area.key] || '⭐'}</span>
+                        <span className="flex h-7 w-7 items-center justify-center text-success-600 dark:text-success-400"><AreaIcon area={area.key} size={17} /></span>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-neutral-800 dark:text-neutral-100 truncate">{area.label}</p>
                           <p className="text-[11px] text-neutral-500">{scoreLabel(area.score)}</p>
@@ -510,7 +523,7 @@ export default function LifeWheelPage() {
                     .slice(0, 3)
                     .map((area) => (
                       <div key={area.key} className="flex items-center gap-3 rounded-xl bg-warning-500/10 px-3 py-2.5">
-                        <span className="text-xl">{areaEmoji[area.key] || '🎯'}</span>
+                        <span className="flex h-7 w-7 items-center justify-center text-warning-700 dark:text-warning-400"><AreaIcon area={area.key} size={17} /></span>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-neutral-800 dark:text-neutral-100 truncate">{area.label}</p>
                           <p className="text-[11px] text-neutral-500">{areaTips[area.key] || 'خطوة صغيرة كل يوم.'}</p>
@@ -666,7 +679,7 @@ export default function LifeWheelPage() {
                 <div key={area.key}>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">
-                      <span className="ml-2">{areaEmoji[area.key] || '•'}</span>
+                      <span className="ml-2 inline-flex align-middle"><AreaIcon area={area.key} size={16} /></span>
                       {area.label}
                     </span>
                     <span className="text-sm font-bold text-primary-600 dark:text-primary-400">{ratings[area.key]}/10</span>

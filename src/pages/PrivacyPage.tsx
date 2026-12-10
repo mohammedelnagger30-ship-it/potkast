@@ -1,6 +1,7 @@
 import { PublicInfoPage } from '@/components/marketing/PublicInfoPage';
 
 export default function PrivacyPage() {
+  const supportEmail = import.meta.env.VITE_SUPPORT_EMAIL?.trim();
   return (
     <PublicInfoPage
       title="سياسة الخصوصية"
@@ -36,8 +37,16 @@ export default function PrivacyPage() {
 
       <section id="contact" className="scroll-mt-24">
         <h2 className="mb-3 font-display text-2xl font-extrabold text-neutral-900 dark:text-white">طلبات الخصوصية وحذف الحساب</h2>
-        <p>يمكنك حذف الملاحظات والمحتوى الذي أضفته من داخل التطبيق. حذف الحساب بالكامل غير متاح ذاتياً حالياً.</p>
-        {/* TODO(product/legal): add a named contact channel and self-service account deletion before publishing. */}
+        <p>يمكنك حذف حسابك وجميع بياناته نهائيًا من الإعدادات → الخصوصية والحساب. هذا الإجراء نهائي ولا يمكن التراجع عنه.</p>
+        {supportEmail ? (
+          <p className="mt-3">
+            لطلبات الخصوصية أو الدعم: <a className="font-bold text-primary-700 underline" href={`mailto:${supportEmail}`}>{supportEmail}</a>
+          </p>
+        ) : (
+          <p className="mt-3 text-neutral-600 dark:text-neutral-400">
+            قناة البريد الرسمي لطلبات الخصوصية لم تُضبط بعد في ملف نشر الموقع.
+          </p>
+        )}
       </section>
     </PublicInfoPage>
   );

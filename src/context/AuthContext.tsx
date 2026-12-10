@@ -22,6 +22,9 @@ interface AuthContextValue {
   loading: boolean;
   signUp: (email: string, password: string, name: string) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signInWithGoogle: () => Promise<{ error: string | null }>;
+  resetPassword: (email: string) => Promise<{ error: string | null }>;
+  updatePassword: (password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (patch: Partial<Profile>) => Promise<{ error: string | null }>;
@@ -359,6 +362,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null };
   };
 
+  const signInWithGoogle = async () => {
+    const redirectTo = `${window.location.origin}/auth`;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo },
+    });
+    return { error: error?.message || null };
+  };
+
+  const resetPassword = async (email: string) => {
+    const redirectTo = `${window.location.origin}/auth?mode=reset`;
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    return { error: error?.message || null };
+  };
+
+  const updatePassword = async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    return { error: error?.message || null };
+  };
+
 
   const signOut = async () => {
     manualSignOutRef.current = true;
@@ -367,12 +390,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore storage failures — the ref below still covers this tab.
     }
-    await supabase.auth.signOut();
-    saveSessionBackup(null);
-    saveProfileCache(null);
-    setProfile(null);
-    publishSession(null);
-    window.setTimeout(() => { manualSignOutRef.current = false; }, 1000);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) console.error('Remote sign-out failed; clearing the local session', error);
+    } catch (error) {
+      console.error('Remote sign-out failed; clearing the local session', error);
+    } finally {
+      saveSessionBackup(null);
+      saveProfileCache(null);
+      setProfile(null);
+      publishSession(null);
+      window.setTimeout(() => { manualSignOutRef.current = false; }, 1000);
+    }
   };
 
   const refreshProfile = async () => {
@@ -407,6 +436,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         signUp,
         signIn,
+        signInWithGoogle,
+        resetPassword,
+        updatePassword,
         signOut,
         refreshProfile,
         updateProfile,

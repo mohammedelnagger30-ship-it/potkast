@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   AlertCircle,
   BookHeart,
@@ -127,6 +127,7 @@ function emptyForm(today: string): FormState {
 
 export default function JournalPage() {
   const { user } = useAuth();
+  const location = useLocation();
   const todayKey = localDateKey();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -149,6 +150,28 @@ export default function JournalPage() {
 
   const [missions, setMissions] = useState<LinkOption[]>([]);
   const [episodes, setEpisodes] = useState<LinkOption[]>([]);
+
+  useEffect(() => {
+    const state = location.state as
+      | { journalCapture?: { episodeId?: unknown; timestamp?: unknown; text?: unknown } }
+      | null;
+    const capture = state?.journalCapture;
+    if (!capture) return;
+    const episodeId = typeof capture.episodeId === 'string' ? capture.episodeId : '';
+    const timestamp = typeof capture.timestamp === 'string' ? capture.timestamp : '';
+    const text = typeof capture.text === 'string'
+      ? capture.text
+      : timestamp
+        ? `[${timestamp}] فكرة لالتقاطها:`
+        : 'فكرة لالتقاطها:';
+    setEditing(null);
+    setForm({
+      ...emptyForm(localDateKey()),
+      content: text,
+      linked_episode_id: episodeId,
+    });
+    setShowForm(true);
+  }, [location.state]);
 
   const loadEntries = useCallback(async () => {
     if (!user) {

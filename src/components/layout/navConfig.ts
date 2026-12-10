@@ -1,4 +1,4 @@
-import { Home, Mic, Users, Target, Trophy, TrendingUp, Bell, User, Download, Settings2, Heart, type LucideIcon } from 'lucide-react';
+import { Home, Mic, Users, Target, Trophy, TrendingUp, Bell, User, Download, Settings2, Heart, Route, CircleGauge, NotebookPen, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   label: string;
@@ -13,6 +13,9 @@ export const navItems: NavItem[] = [
   { label: 'المهام', path: '/missions', icon: Target },
   { label: 'المتصدرون', path: '/leaderboard', icon: Trophy },
   { label: 'تقدّمي', path: '/progress', icon: TrendingUp },
+  { label: 'مسارات التعلّم', path: '/learning-paths', icon: Route },
+  { label: 'عجلة الحياة', path: '/life-wheel', icon: CircleGauge },
+  { label: 'مذكراتي', path: '/journal', icon: NotebookPen },
   { label: 'التنزيلات', path: '/downloads', icon: Download },
   { label: 'المفضلة', path: '/favorites', icon: Heart },
   { label: 'الإشعارات', path: '/notifications', icon: Bell },
@@ -20,13 +23,13 @@ export const navItems: NavItem[] = [
   { label: 'الإعدادات', path: '/settings', icon: Settings2 },
 ];
 
-// Bottom nav fits ~5 items on small screens; the full list lives in the sidebar
-const mobilePaths = new Set(['/', '/podcasts', '/hosts', '/missions', '/leaderboard', '/progress']);
+// Bottom nav fits 5 comfortable thumb targets on small screens.
+const mobilePaths = new Set(['/', '/podcasts', '/missions', '/learning-paths', '/profile']);
 
 export const mobileNavItems: NavItem[] = navItems.filter((i) => mobilePaths.has(i.path));
 
 // The website is a browsing experience, not a phone app: its top bar carries
 // the sections people actually visit on a desktop. Account tools stay in the menu.
 export const webNavItems: NavItem[] = navItems.filter((item) => [
-  '/', '/podcasts', '/hosts', '/missions', '/leaderboard', '/progress',
+  '/', '/podcasts', '/hosts', '/learning-paths', '/life-wheel', '/progress',
 ].includes(item.path));

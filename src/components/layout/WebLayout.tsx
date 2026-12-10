@@ -38,9 +38,6 @@ export function WebLayout({ title, children, wide = false }: WebLayoutProps) {
         } ${wide ? 'max-w-[1600px]' : 'max-w-[1400px]'}`}
       >
         <div className="mb-8 border-b border-neutral-200 pb-6 dark:border-neutral-800">
-          <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-400">
-            Sada · مساحتك للتطوير الذاتي
-          </p>
           <h1 className="text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-white sm:text-4xl">
             {title}
           </h1>

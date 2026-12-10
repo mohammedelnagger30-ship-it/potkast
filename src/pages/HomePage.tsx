@@ -198,7 +198,7 @@ export default function HomePage() {
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             {hasPersistentError
               ? 'في مشكلة في تحميل بيانات حسابك. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.'
-              : 'بنقرأ بياناتك من حسابك الآن.'}
+              : 'نجهّز بيانات رحلتك الآن.'}
           </p>
           {hasPersistentError && (
             <button

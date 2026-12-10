@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Database } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatCount } from '@/lib/formatNumber';
 import { useCountUp } from '@/hooks/useCountUp';
@@ -54,10 +53,6 @@ export function TrustStrip() {
         <Stat label="بودكاست" value={stats.podcasts} />
         <Stat label="مقدم" value={stats.hosts} />
       </div>
-      <p className="mx-auto flex max-w-[1280px] items-center justify-center gap-2 px-5 pb-4 text-sm text-neutral-700 dark:text-neutral-300 sm:px-8">
-        <Database size={15} aria-hidden="true" className="text-primary-600 dark:text-primary-400" />
-        تُقرأ هذه الأرقام من الكتالوج عند فتح الصفحة، ويُحسب المقدمون ممن لديهم محتوى متاح فعلياً. إن تعذّر القراءة نعرض «—» بدل رقم غير مؤكد.
-      </p>
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Award, Bell, BookHeart, Check, CircleDot, Clock3, Download, Heart, LogOut,
-  RefreshCw, Route, Settings2, ShieldCheck, Trophy, UserRound,
+  RefreshCw, Route, Settings2, ShieldCheck, Trash2, Trophy, UserRound,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
 import { NativeOnly, WebOnly } from '@/components/platform/FeatureGate';
@@ -17,6 +17,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { interestLabels, interestOptions } from '@/lib/interests';
 import { isNativeApp } from '@/lib/platform';
+import { supabase } from '@/lib/supabase';
 
 const shortcuts = [
   { icon: Download, label: 'التنزيلات والتقدّم', to: '/downloads' },
@@ -44,6 +45,7 @@ export default function SettingsPage() {
   const [interests, setInterests] = useState<string[]>(profile?.interests || []);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   useEffect(() => {
     setGoal(profile?.daily_goal_minutes || 15);
@@ -71,6 +73,27 @@ export default function SettingsPage() {
     }
     setStatus({ text: 'تم حفظ تفضيلاتك', ok: true });
     await refreshProfile();
+  };
+
+  const deleteAccount = async () => {
+    if (!window.confirm('هل تريد حذف حسابك وجميع بياناتك نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.')) return;
+    setDeletingAccount(true);
+    setStatus(null);
+    try {
+      const { data, error } = await supabase.rpc('delete_my_account');
+      if (error) throw error;
+      if (!(data as { success?: boolean } | null)?.success) {
+        throw new Error('تعذّر حذف الحساب.');
+      }
+      await signOut();
+    } catch (error) {
+      setStatus({
+        text: error instanceof Error ? error.message : 'تعذّر حذف الحساب. حاول مرة أخرى.',
+        ok: false,
+      });
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   return (
@@ -144,7 +167,7 @@ export default function SettingsPage() {
         <Card className="mb-6">
           <CardHeader title="تجربة الموقع" subtitle="كيف تتعامل النسخة الويبية مع التحديثات والإشعارات" />
           <div className="space-y-3 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
-            <p>• الموقع يتحدّث تلقائياً مع كل نشر؛ مفيش تثبيت يدوي هنا.</p>
+            <p>• يتحدّث الموقع تلقائياً مع كل نشر، ولا تحتاج إلى تثبيت التحديثات يدوياً.</p>
             <p>• إشعارات المتصفح تُفعّل من <Link to="/notifications/settings" className="font-bold text-primary-600 hover:underline dark:text-primary-400">إعدادات الإشعارات</Link>، وتصل فقط بعد السماح بالإذن.</p>
             <p>• لتكبير النص استخدم إعدادات المتصفح أو اختصار التكبير (Zoom)؛ إعدادات الوضع الليلي والثيم متاحة هنا.</p>
           </div>
@@ -254,12 +277,21 @@ export default function SettingsPage() {
           <div>
             <p className="text-sm font-bold text-neutral-800 dark:text-neutral-200">بياناتك على جهازك</p>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              التنزيلات والثيمات بتتخزين محلياً، والتقدّم متزامن مع حسابك
+              تُحفظ التنزيلات والمظاهر محلياً، بينما يتزامن التقدّم مع حسابك.
             </p>
           </div>
         </div>
         <Button variant="ghost" onClick={() => void signOut()} leftIcon={<LogOut size={17} />} className="!text-error-600 hover:!bg-error-50 dark:hover:!bg-error-900/20">
           تسجيل الخروج
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => void deleteAccount()}
+          disabled={deletingAccount}
+          leftIcon={<Trash2 size={17} />}
+          className="mt-2 !text-error-700 hover:!bg-error-50 dark:hover:!bg-error-900/20"
+        >
+          {deletingAccount ? 'جارٍ حذف الحساب...' : 'حذف الحساب نهائيًا'}
         </Button>
         <Badge variant="neutral" className="mr-2">Sada</Badge>
       </Card>

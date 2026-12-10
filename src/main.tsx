@@ -5,11 +5,6 @@ import App from './App.tsx';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { TextScaleProvider } from '@/context/TextScaleContext';
 import { AuthProvider } from '@/context/AuthContext';
-import { AudioPlayerProvider } from '@/context/AudioPlayerContext';
-import { VideoPlayerProvider } from '@/context/VideoPlayerContext';
-import { DownloadProvider } from '@/context/DownloadContext';
-import { ProgressProvider } from '@/context/ProgressContext';
-import { UpdateProvider } from '@/context/UpdateContext';
 import { warmQuickPlayFromCache } from '@/lib/quickPlay';
 import { initializePushAutoResume } from '@/lib/notifications';
 import { startSilentWebUpdates } from '@/lib/webUpdate';
@@ -97,19 +92,9 @@ try {
       <ThemeProvider>
         <TextScaleProvider>
           <AuthProvider>
-            <UpdateProvider>
-              <DownloadProvider>
-                <ProgressProvider>
-                  <AudioPlayerProvider>
-                    <VideoPlayerProvider>
-                        <BrowserRouter>
-                          <App />
-                        </BrowserRouter>
-                    </VideoPlayerProvider>
-                  </AudioPlayerProvider>
-                </ProgressProvider>
-              </DownloadProvider>
-            </UpdateProvider>
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
           </AuthProvider>
         </TextScaleProvider>
       </ThemeProvider>

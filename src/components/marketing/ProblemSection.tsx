@@ -14,9 +14,6 @@ export function ProblemSection() {
           <p className="mt-6 max-w-xl text-lg leading-arabic text-neutral-700 dark:text-neutral-300">
             تمرّ أفكار جيدة أمامنا كل يوم. ننتهي من حلقة، ونشعر أننا تعلّمنا شيئاً، ثم يعود اليوم كما كان. الفجوة ليست في كمّ الاستماع، بل في تحويل ما سمعناه إلى خطوة صغيرة نستطيع فعلها.
           </p>
-          <p className="mt-4 max-w-xl text-base leading-arabic text-neutral-600 dark:text-neutral-400">
-            لا نزعم أننا نعرف كم عدد من يعاني هذا الأمر؛ لم نضع رقماً هنا لأننا لا نملك مصدراً موثقاً له.
-          </p>
         </div>
 
         <div className="relative rounded-3xl border border-neutral-200 bg-white p-6 shadow-card dark:border-neutral-800 dark:bg-neutral-900 sm:p-8">

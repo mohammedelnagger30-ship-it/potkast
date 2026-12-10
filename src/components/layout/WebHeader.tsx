@@ -90,7 +90,7 @@ export function WebHeader() {
           >
             {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
           </button>
-          <Link
+          {user && <Link
             to="/notifications"
             className="relative flex h-10 w-10 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white"
             aria-label={unread > 0
@@ -105,7 +105,23 @@ export function WebHeader() {
                 <bdi>{unread > 9 ? '9+' : formatCount(unread)}</bdi>
               </span>
             )}
-          </Link>
+          </Link>}
+          {!user ? (
+            <div className="flex items-center gap-2">
+              <Link
+                to="/auth?mode=login"
+                className="hidden rounded-xl px-3 py-2 text-sm font-bold text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800 sm:inline-flex"
+              >
+                تسجيل الدخول
+              </Link>
+              <Link
+                to="/auth?mode=signup"
+                className="inline-flex rounded-xl bg-primary-600 px-4 py-2 text-sm font-bold text-white hover:bg-primary-700"
+              >
+                ابدأ مجاناً
+              </Link>
+            </div>
+          ) : (
           <div className="relative">
             <button
               onClick={() => setAccountOpen((open) => !open)}
@@ -153,6 +169,7 @@ export function WebHeader() {
               </>
             )}
           </div>
+          )}
         </div>
       </div>
 

@@ -697,7 +697,7 @@ const HOSTS = [
     artist: "أحمد الشقيري",
     name_ar: "أحمد الشقيري",
     slug: "ahmed-al-shugairi",
-    photoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/Ahmad_Al-Shukairy_2010.jpg/500px-Ahmad_Al-Shukairy_2010.jpg",
+    photoUrl: "",
     title_ar: "",
     specialty_ar: "خواطر وفكر",
     country: "السعودية",

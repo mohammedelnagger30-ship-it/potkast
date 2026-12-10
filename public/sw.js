@@ -16,7 +16,7 @@ const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 // Public key only — used to renew a Web Push subscription if the browser
 // rotates it while the app is closed.
 const VAPID_PUBLIC_KEY =
-  'BGal4dQ87wB16f4-F7jpJGlCfkzpIeKfT5HIaIK3WIdsIeY0dbS0S-SjKtZWJoSubkcOj6QZd220iL04Htndn_Q';
+  'BIij6eq0bU5E9F5lYd7p7p0GPTdxMoJ2kQmaHhTlooV7j3AoK9DfEaRUr039F2hBD83jhLi31laZRgCdrjWbMe4';
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -161,20 +161,34 @@ self.addEventListener('fetch', (event) => {
       ['/icon.svg', '/manifest.webmanifest', '/favicon.ico', '/first-episodes.json'].includes(url.pathname));
 
   if (isAsset) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        const network = fetch(request)
-          .then((response) => {
+    const hashedBuildAsset = url.pathname.startsWith('/assets/');
+    if (hashedBuildAsset) {
+      event.respondWith(
+        caches.match(request).then((cached) =>
+          cached || fetch(request).then((response) => {
             if (response.ok) {
               const copy = response.clone();
               caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
             }
             return response;
-          })
-          .catch(() => cached || Response.error());
-        return cached || network;
-      })
-    );
+          }).catch(() => Response.error())
+        )
+      );
+    } else {
+      event.respondWith(
+        caches.match(request).then((cached) => {
+          const network = fetch(request)
+            .then((response) => {
+              if (response.ok) {
+                caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, response.clone()));
+              }
+              return response;
+            })
+            .catch(() => cached || Response.error());
+          return cached || network;
+        })
+      );
+    }
   }
 });
 

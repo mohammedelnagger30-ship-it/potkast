@@ -25,11 +25,11 @@ if (!siteUrl) {
 }
 
 const today = new Date().toISOString().slice(0, 10);
-const routes = ['/', '/auth', '/faq', '/privacy', '/terms'];
+const routes = ['/', '/podcasts', '/hosts', '/auth', '/faq', '/privacy', '/terms'];
 const urls = routes.map((path) => `  <url><loc>${siteUrl}${path}</loc><lastmod>${today}</lastmod></url>`).join('\n');
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 const robots = `${(await existingRobots()).trim()}\nSitemap: ${siteUrl}/sitemap.xml\n`;
 
 await writeFile(join(dist, 'sitemap.xml'), sitemap, 'utf8');
 await writeFile(join(dist, 'robots.txt'), robots, 'utf8');
-console.log(`Web SEO: generated sitemap for ${siteUrl}${routes.length} public route(s).`);
+console.log(`Web SEO: generated sitemap for ${siteUrl} — ${routes.length} public route(s).`);

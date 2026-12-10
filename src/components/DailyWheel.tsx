@@ -15,7 +15,7 @@ const segments = [
   { type: 'xp', amount: 100, label: '+100 نقطة', color: '#047857', light: '#34D399', icon: Zap, weight: 14 },
   { type: 'mission', amount: 0, label: 'مهمة مفاجئة', color: '#A16207', light: '#FCD34D', icon: Target, weight: 16 },
   { type: 'xp', amount: 25, label: '+25 نقطة', color: '#0D9488', light: '#5EEAD4', icon: Zap, weight: 20 },
-  { type: 'shield', amount: 0, label: 'درع السلسلة', color: '#115E59', light: '#14B8A6', icon: Shield, weight: 8 },
+  { type: 'streak_shield', amount: 0, label: 'درع السلسلة', color: '#115E59', light: '#14B8A6', icon: Shield, weight: 8 },
   { type: 'xp', amount: 75, label: '+75 نقطة', color: '#065F46', light: '#10B981', icon: Zap, weight: 8 },
   { type: 'xp', amount: 200, label: '+200 نقطة', color: '#92400E', light: '#FDE68A', icon: Sparkles, weight: 6 },
 ] as const;
@@ -28,15 +28,6 @@ const segmentBounds = segments.map((_, index) => {
   const end = ((before + segments[index].weight) / totalWeight) * 360;
   return { start, end, mid: (start + end) / 2 };
 });
-
-function pickWeightedSegment(): number {
-  let roll = Math.random() * totalWeight;
-  for (let index = 0; index < segments.length; index += 1) {
-    roll -= segments[index].weight;
-    if (roll < 0) return index;
-  }
-  return segments.length - 1;
-}
 
 export function DailyWheel() {
   const { user } = useAuth();
@@ -67,34 +58,42 @@ export function DailyWheel() {
   const spin = async () => {
     if (!user || spinning || todaySpin) return;
     setSpinning(true);
+    try {
+      const { data, error } = await supabase.rpc('spin_daily_wheel');
+      if (error) throw error;
+      const result = data as { success?: boolean; segment_index?: number; spin?: WheelSpin } | null;
+      if (!result?.success || !result.spin) {
+        await loadTodaySpin();
+        setSpinning(false);
+        return;
+      }
 
-    const targetIndex = pickWeightedSegment();
-    const targetAngle = 360 * 5 + (360 - segmentBounds[targetIndex].mid);
-    setRotation(targetAngle);
+      const targetIndex = result.segment_index;
+      if (
+        typeof targetIndex !== 'number'
+        || !Number.isInteger(targetIndex)
+        || targetIndex < 0
+        || targetIndex >= segments.length
+        || segments[targetIndex].type !== result.spin.reward_type
+        || segments[targetIndex].amount !== result.spin.reward_amount
+      ) {
+        throw new Error('استجابة عجلة الجوائز غير صالحة.');
+      }
 
-    setTimeout(async () => {
+      const targetAngle = 360 * 5 + (360 - segmentBounds[targetIndex].mid);
+      setRotation(targetAngle);
+      window.setTimeout(() => {
+        setTodaySpin(result.spin ?? null);
+        setSpinning(false);
+      }, 4000);
+    } catch (err) {
+      console.error('Daily wheel spin failed', err);
       try {
-        const segment = segments[targetIndex];
-        // The server owns the spin row, the surprise mission/tip, and the XP
-        // award. The browser only chooses which slice the animation lands on.
-        const { data, error } = await supabase.rpc('spin_daily_wheel', {
-          p_reward_type: segment.type,
-          p_reward_amount: segment.amount,
-        });
-        if (error) throw error;
-        const result = data as { success?: boolean; spin?: WheelSpin } | null;
-        if (!result?.success || !result.spin) {
-          await loadTodaySpin();
-          throw new Error('تم استخدام عجلة اليوم بالفعل.');
-        }
-        setTodaySpin(result.spin);
-      } catch (err) {
-        console.error('Daily wheel spin failed', err);
         await loadTodaySpin();
       } finally {
         setSpinning(false);
       }
-    }, 4000);
+    }
   };
 
   return (

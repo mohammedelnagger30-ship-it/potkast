@@ -6,16 +6,17 @@
 |---|---|---|
 | روابط الصوت `http` | ✅ **مطبّق** | `episodes_http = 0` |
 | صلاحيات `service_role` | ✅ **مطبّق** | 39 جدولًا كلها قابلة للقراءة |
-| سجل الميجريشنز | ✅ **موثّق** | 105 ميجريشن مسجّلة في `schema_migrations` |
-| تدقيق المخطط | ✅ **نظيف** | 105 ميجريشن / 39 جدول / 60 دالة، كل الأجسام مطابقة |
+| سجل الميجريشنز | ✅ **موثّق** | 107 ميجريشن مسجّلة في `schema_migrations` |
+| تدقيق المخطط | ✅ **نظيف** | 107 ميجريشن / 39 جدول / 61 دالة، كل الأجسام مطابقة |
 | 43 بودكاست بدون حلقات | ✅ **مستبدَل** | 35 بودكاست حقيقي + 5,646 حلقة، والـ43 اتمسحوا |
 | تكرار الصوت داخل نفس البودكاست | ✅ **مطبّق** | 123 صف مكرر اتمسح |
 | بودكاست بدون تصنيف | ✅ **مطبّق** | `0` صف |
 | cron بيسأل دالة مش منشورة كل دقيقة | ✅ **موقوف** | `trigger_daily_digest()` بترجع `0` من غير أي طلب |
-| نشر `daily-digest` | ⏳ يدوي | الدالة 404، ومفيش أي دالة منشورة |
-| سر الـcron | ⏳ يدوي | `app_secrets` فاضي |
+| نشر `daily-digest` | ✅ **منشورة** | ترجّع `503 CRON_SECRET not configured` لحد ما السر يتظبط |
+| سر الـcron | ⏳ يدوي | `app_secrets` فاضي، والدالة مستنية `CRON_SECRET` |
 | أزواج VAPID / FCM | ⏳ يدوي | مفاتيح الدفع غير موجودة أصلًا (0 secrets) |
-| إعادة نشر الويب | ⏳ يدوي | `sitemap.xml` لسه 404 وVercel CLI مش مسجّل |
+| صور المقدمين والبودكاست | ✅ **مطبّق** | 227/227 مقدم و873/873 بودكاست بصور شغّالة |
+| إعادة نشر الويب | ✅ **منشور** | `sitemap.xml` و`robots.txt` بقوا 200 |
 
 ## 1) روابط الصوت http → https
 
@@ -60,7 +61,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO service_role;
 ## 3) سجل الميجريشنز (baseline)
 
 المشروع اتبنى بلصق SQL يدويًا، فجدول `supabase_migrations.schema_migrations`
-ما كانش موجود. تم إنشاؤه وتسجيل الـ105 ميجريشن المحلية فيه عبر
+ما كانش موجود. تم إنشاؤه وتسجيل الـ107 ميجريشن المحلية فيه عبر
 `supabase/baseline/SchemaMigrationsBaseline.sql`.
 
 من غير ده، أول `supabase db push` كان هيحاول يعيد تشغيل كل الملفات القديمة
@@ -82,7 +83,7 @@ npm run db:audit
 النتيجة الحالية:
 
 ```
-Checked 105 local migrations against 39 tables and 60 functions.
+Checked 107 local migrations against 39 tables and 61 functions.
 
 All migrations are applied and every function body matches the repository.
 ```
@@ -156,7 +157,40 @@ audio URLs over http = 0
   surrogates من أوصاف الـRSS. السبب: وصف فيه نصف إيموجي مقطوع كان بيخلّي
   PostgREST يرجّع `PGRST102 Empty or invalid json` للدفعة كلها.
 
-## 7) إيقاف نداءات الـcron الميتة
+## 7) تأمين دوال النقاط والتعلّم والحذف الذاتي
+
+ميجريشتان جديدتان اتطبّقوا على الإنتاج:
+
+**`20261209190600_self_service_account_deletion.sql`** — دالة
+`delete_my_account()` بتحذف حساب المستخدم الحالي (`auth.uid()`) من
+`auth.users`، بترفض الحسابات الأدمن المسجّلة في `admin_emails`، وبترجّع
+`jsonb` بدل ما ترمي خطأ. مفيش `DROP` لدالة قديمة لأنها مكانتش موجودة.
+
+**`20261209194400_secure_wheel_and_learning_rpc.sql`** — أهم إصلاح أمني:
+
+- الدالة القديمة `spin_daily_wheel(text, integer)` كانت بتاخد `segment` و
+  `reward` من العميل، أي أي مستخدم يقدر يبعت `reward=1000000`. اتحذفت،
+  والبديل `spin_daily_wheel()` بيحسب العجلة كلها على السيرفر بأوزان ثابتة،
+  وقفل `pg_advisory_xact_lock` بيمنع سباق الدورتين، والـ`unique (user_id,
+  spin_date)` بيمنع أكتر من دورة في اليوم.
+- `complete_learning_step(uuid, boolean)` بقى بيتحقق من:
+  التسجيل في المسار، إن الخطوات السابقة مكتملة، وإن مفيش خطوة تالية مكتملة
+  قبل إلغاء خطوة، مع `FOR UPDATE` على التسجيل و`on conflict do nothing` على
+  التقدّم، و`award_xp_trusted` بدل أي منح XP مباشر.
+
+**التحقق:**
+
+```
+db:audit → 107 local migrations / 39 tables / 61 functions — كل الأجسام مطابقة
+anon  → لا يستطيع تنفيذ الدوال الثلاث
+authenticated → يستطيع تنفيذها
+اختبار فعلي داخل transaction مع rollback:
+  spin_daily_wheel()        → success=true, reward_type=xp, reward_amount=25
+  complete_learning_step()  → success=true, completed=true
+  وبعد الرجوع: عدد الدورات وXP الحدث زي ما كانا بالظبط
+```
+
+## 8) إيقاف نداءات الـcron الميتة
 
 الوظيفة `sada-daily-digest` كانت شغّالة كل دقيقة وبتبعت `POST` للـEdge Function
 اللي مش منشورة، فكل دقيقة كانت بتتسجّل `404` في `net._http_response`
@@ -171,30 +205,37 @@ audio URLs over http = 0
 تم التأكيد: آخر `net._http_response` عند `02:07`، والـcron لسه بينجح كل دقيقة
 في أقل من 10ms وبيرجّع `0`.
 
-## 8) الخطوات اليدوية المتبقية
+## 9) الخطوات اليدوية المتبقية
 
-### أ) مفاتيح الدفع — مش موجودة خالص
+آخر فحص إنتاج (`npm run check:critical`): **8 من 10 ناجحة**. اللي فضل
+خطوتان بس:
 
-Management API بيرجّع `0 functions` و`0 secrets`. يعني:
+1. `app_secrets.cron_secret` لسه فاضي.
+2. مفيش أي إشعار اتسجّل له `push_attempts > 0` (39 إشعار معلّق مستني).
 
-- دالة `daily-digest` عمرها ما اتنشرت؛
-- `VAPID_PRIVATE_KEY` مش متخزّن في أي مكان، ومش ممكن نولّد زوج جديد لأن
-  الـ`VAPID_PUBLIC_KEY` المثبّت في الكود وفي نسخة الويب المنشورة مربوط بالمفتاح
-  القديم — تغييره محتاج إعادة نشر الويب الأول؛
-- `FCM_SERVICE_ACCOUNT` كذلك غير موجود، فإشعارات أندرويد مش هتشتغل.
+### أ) الوضع الحالي
 
-**متحطّش `cron_secret` وتنشر الدالة قبل ما مفاتيح الدفع تتظبط**: الـcron
-بيشتغل كل دقيقة، وأول ما الدالة تشتغل هتحاول تدفع الـ32 إشعار المعلّق،
-وتفشل بـ`vapid-private-key-missing` وتستهلك محاولاتهم الخمس.
+- `daily-digest` **منشورة** وترجّع `503 {"error":"CRON_SECRET not configured"}`،
+  يعني `CRON_SECRET` مش متظبط على الدالة.
+- `sitemap.xml` و`robots.txt` بقوا **200** على الإنتاج وفيهم سطر `Sitemap:`.
+- مفاتيح الدفع (`VAPID_PRIVATE_KEY` و`FCM_SERVICE_ACCOUNT`) لسه مش موجودة.
+  الـ`VAPID_PUBLIC_KEY` المثبّت في الكود مربوط بالمفتاح القديم، فتغييره
+  محتاج إعادة نشر الويب.
+
+**متحطّش `cron_secret` قبل ما مفاتيح الدفع تتظبط**: الـcron بيشتغل كل دقيقة،
+وأول ما الدالة تلاقي السر هتحاول تدفع الإشعارات المعلّقة، وتفشل بـ
+`vapid-private-key-missing` وتستهلك محاولاتها الخمس.
+
+### ب) المطلوب بالترتيب
 
 ```bash
-supabase secrets set CRON_SECRET=<secret-قوي-32-حرفًا-على-الأقل>
 supabase secrets set VAPID_PRIVATE_KEY=<المفتاح الخاص المطابق للـpublic key في index.ts>
 supabase secrets set FCM_SERVICE_ACCOUNT=<json>
+supabase secrets set CRON_SECRET=<secret-قوي-32-حرفًا-على-الأقل>
 supabase functions deploy daily-digest --no-verify-jwt
 ```
 
-### ب) نفس السر في قاعدة البيانات
+وبعدين نفس سر الـcron في قاعدة البيانات:
 
 ```sql
 INSERT INTO public.app_secrets (name, value)
@@ -214,25 +255,53 @@ SELECT jobname, schedule, active FROM cron.job WHERE jobname LIKE 'sada-%';
 
 بعد أول تشغيل ناجح لازم تلاقي `push_attempts > 0` في `notifications`.
 
-### د) إعادة نشر الويب
 
-`dist/` مبني بالفعل وفيه `sitemap.xml` و`robots.txt` بسطر `Sitemap:`،
-بس Vercel CLI على الجهاز **مسجّل خروج** (`vercel whoami` → Logged out).
+## 10) صور المقدمين والبودكاست
+
+**الوضع قبل الإصلاح**:
+
+- 227 مقدم: واحد بلا صورة خالص، و10 صور `picsum.photos` عشوائية،
+  و55 صورة `unsplash` بتتشارك بين أشخاص مختلفين (وجه غريب على بروفايل مقدم).
+- 873 بودكاست: 6 أغلفة روابطها ميتة (404/400) على CDN، و12 رابط محفوظ
+  بالـHTML entities (`&amp;` بدل `&`) فبيرجع 404.
+
+**اللي اتعمل**:
+
+- صور حقيقية موثّقة من Wikimedia Commons لمين هويته متأكدة:
+  إبراهيم الفقي، مصطفى محمود، أحمد الشقيري، طارق السويدان، فيصل القاسم،
+  محمد حسين يعقوب.
+- أي مقدم تاني: غلاف أفضل بودكاست بتاعه، ولو ماعندوش بودكاست → أفاتار
+  بحروف أولى محلي في `public/images/hosts/<id>.svg` (58 ملف). مفيش
+  صورة stock لشخص تاني في القاعدة خلاص.
+- الأغلفة الميتة اتبدلت بأغلفة Apple Podcasts الحالية (نفس الاسم بالظبط)
+  للبودكاست: El Maher Mindset، ملعبنا، منّا وفينا، مغرب ستارز،
+  The Viral Room، The Smashi Green Show.
+- 12 رابط فيهم `&amp;` اتنضفوا (`hosts` و`podcasts`).
+
+**الأدوات**:
 
 ```bash
-vercel login
-npx vercel --prod   # مع VITE_SITE_URL=https://potkast-iota.vercel.app في بيئة البناء
+npm run check:images            # فحص كامل: القواعد + الملفات المحلية + إن الصورة بترد
+npm run check:images -- --offline   # قواعد المسار بس، بدون شبكة
+npm run hosts:images            # إصلاح صور المقدمين (موثّق ← غلاف بودكاست ← أفاتار)
+npm run podcasts:covers         # استبدال غلاف بودكاست ميت من iTunes
 ```
 
-بعد النشر لازم:
+`check:images` بيفشل لو أي صورة فاضية، أو `http`، أو placeholder، أو ملف
+محلي مش موجود، أو الرابط مش بيفتح. الروابط المكررة والصور اللي بترجّع
+401/403/429 بتظهر كتحذيرات من غير ما تفشّل التشغيل. الاختبارات في
+`scripts/lib/imageChecks.test.mjs`، وسكربتات الإصلاح في `scripts/fix-host-images.mjs`
+و`scripts/fix-podcast-covers.mjs`.
 
-- `https://potkast-iota.vercel.app/sitemap.xml` → 200
-- `robots.txt` فيه سطر `Sitemap:`
+**النتيجة الحالية**: 227/227 مقدم و873/873 بودكاست بصور قابلة للوصول.
+10 صور بترفض الفحص الآلي (403/429 حماية hotlink) لكنها موجودة، و6 روابط
+مكررة مقصودة (نفس المقدم/السلسلة).
 
 ## التحقق النهائي
 
 ```bash
-npm run check:critical   # 9 فحوصات إنتاج (4 ناجحة، 5 مستنية خطوات المالك)
+npm run check:critical   # 10 فحوصات إنتاج (8 ناجحة، 2 مستنيين الأسرار/الدفع)
+npm run check:images     # كل مقدم وبودكاست عنده صورة قابلة للوصول
 npm run db:audit         # مطابقة المخطط + أجسام الدوال
 ```
 
@@ -241,23 +310,24 @@ npm run db:audit         # مطابقة المخطط + أجسام الدوال
 ```
 PASS  audio URLs upgraded to https — remaining=0
 PASS  service_role table privileges — all reachable
+FAIL  app_secrets.cron_secret present — rows=0
+PASS  daily-digest function deployed — 503 {"error":"CRON_SECRET not configured"}
+FAIL  push attempts recorded — recent=39
+PASS  production sitemap.xml — 200 application/xml
+PASS  production robots.txt has Sitemap: — 200
 PASS  catalog: no episode-less podcasts — remaining=0
 PASS  catalog: podcasts have host and category — orphans=0
-FAIL  app_secrets.cron_secret present — rows=0
-FAIL  daily-digest function deployed — 404
-FAIL  push attempts recorded — recent=32
-FAIL  production sitemap.xml — 404
-FAIL  production robots.txt has Sitemap: — 200
+PASS  catalog: hosts and podcasts have images — hosts=227 podcasts=873 broken=0
 ```
 
 فحوصات الكود المحلي:
 
 ```
 npm run typecheck        ✅
-npm test                 ✅ 15/15
+npm test                 ✅ 22/22
 npm run build            ✅ + sitemap مولّد
 npx cap copy android     ✅
-npm run release:check    ✅ (7 ملفات، v1.10.6، versionCode 27)
+npm run release:check    ✅ (7 ملفات، v1.10.7، versionCode 28)
 ```
 
 ## ملاحظات
@@ -270,4 +340,9 @@ npm run release:check    ✅ (7 ملفات، v1.10.6، versionCode 27)
   `network_security_config.xml` مع سبب مكتوب، بدل ما نرجّع cleartext عام.
 - سكربتات الصيانة: `scripts/replace-empty-podcasts.mjs` (استبدال/استيراد
   بودكاست)، `scripts/build-quickplay-index.mjs` (فهرس التشغيل الفوري)،
-  `scripts/audit-migrations.mjs`، `scripts/check-critical.mjs`.
+  `scripts/audit-migrations.mjs`، `scripts/check-critical.mjs`،
+  `scripts/check-images.mjs` (فحص صور الكتالوج)،
+  `scripts/fix-host-images.mjs` (إصلاح صور المقدمين)،
+  `scripts/fix-podcast-covers.mjs` (تجديد أغلفة البودكاست الميتة).
+- الـPAT اللي اتستخدم في تشغيل الميجريشنز لازم يتلغى من
+  Supabase → Account → Access Tokens بعد ما تخلص كل الخطوات اليدوية.

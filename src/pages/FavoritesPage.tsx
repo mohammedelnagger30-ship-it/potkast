@@ -85,7 +85,7 @@ export default function FavoritesPage() {
               <span className="text-xs text-neutral-400">({podcasts.length})</span>
             </div>
             {podcasts.length === 0 ? (
-              <Card className="text-sm text-neutral-500 dark:text-neutral-400">مافيش بودكاست في المفضلة.</Card>
+              <Card className="text-sm text-neutral-500 dark:text-neutral-400">لا توجد بودكاستات في المفضلة.</Card>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 {podcasts.map((p) => (
@@ -113,7 +113,7 @@ export default function FavoritesPage() {
               <span className="text-xs text-neutral-400">({episodes.filter((r) => r.episode).length})</span>
             </div>
             {episodes.filter((r) => r.episode).length === 0 ? (
-              <Card className="text-sm text-neutral-500 dark:text-neutral-400">مافيش حلقات في المفضلة.</Card>
+              <Card className="text-sm text-neutral-500 dark:text-neutral-400">لا توجد حلقات في المفضلة.</Card>
             ) : (
               <div className="space-y-2">
                 {episodes.filter((r): r is FavoriteEpisodeRow & { episode: Episode & { podcast?: Podcast } } => !!r.episode).map(({ episode: ep }) => {

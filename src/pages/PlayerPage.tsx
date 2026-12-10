@@ -15,8 +15,10 @@ import {
   ListMusic,
   Headphones,
   Loader2,
+  AlertCircle,
   Heart,
   Clock3,
+  NotebookPen,
 } from 'lucide-react';
 import { useAudioPlayer, type RepeatMode } from '@/context/AudioPlayerContext';
 import { useAuth } from '@/context/AuthContext';
@@ -42,6 +44,7 @@ export default function PlayerPage() {
     duration,
     isPlaying,
     isBuffering,
+    playbackError,
     volume,
     playbackRate,
     repeatMode,
@@ -100,15 +103,33 @@ export default function PlayerPage() {
     }
   };
 
+  const captureIdea = () => {
+    if (!currentEpisode) return;
+    if (!user) {
+      navigate('/auth');
+      return;
+    }
+    const timestamp = formatTime(currentTime);
+    navigate('/journal', {
+      state: {
+        journalCapture: {
+          episodeId: currentEpisode.id.includes(':') ? '' : currentEpisode.id,
+          timestamp,
+          text: `[${timestamp}] فكرة لالتقاطها عن الحلقة «${currentEpisode.title}»: `,
+        },
+      },
+    });
+  };
+
   if (!currentEpisode) {
     return (
       <main className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-hidden bg-gradient-to-b from-primary-50 via-white to-neutral-50 px-6 text-center dark:from-neutral-900 dark:via-neutral-950 dark:to-neutral-950">
         <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">
           <Headphones size={36} />
         </div>
-        <h2 className="text-lg font-extrabold text-neutral-900 dark:text-white">مفيش حلقات شغالة دلوقتي</h2>
+        <h2 className="text-lg font-extrabold text-neutral-900 dark:text-white">لا توجد حلقة مشغلة الآن</h2>
         <p className="max-w-xs text-sm text-neutral-500 dark:text-neutral-400">
-          اختار حلقة من أي بودكاست وهيظهر المشغل هنا، وهينتقل تلقائياً للحلقة اللي بعدها لما تخلص.
+          اختر حلقة من أي بودكاست وسيظهر المشغّل هنا، وسينتقل تلقائياً إلى الحلقة التالية عند انتهائها.
         </p>
         <button
           onClick={() => navigate('/podcasts')}
@@ -130,9 +151,26 @@ export default function PlayerPage() {
     : undefined;
   const isLandscapeArtwork = surahNumber === 9 || coverUrl.startsWith('https://i.ytimg.com/');
   const remaining = Math.max(0, total - currentTime);
+  const summary = (currentEpisode.description || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-gradient-to-b from-primary-50 via-white to-neutral-50 dark:from-neutral-900 dark:via-neutral-950 dark:to-neutral-950">
+      {coverUrl && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 scale-110 bg-cover bg-center opacity-[0.16] blur-3xl saturate-150 dark:opacity-[0.2]"
+          style={{ backgroundImage: `url("${coverUrl}")` }}
+        />
+      )}
       {/* Soft ambient corners */}
       <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary-200/50 blur-3xl dark:bg-primary-900/20" />
       <div className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-accent-200/40 blur-3xl dark:bg-accent-900/10" />
@@ -187,6 +225,16 @@ export default function PlayerPage() {
               )}
             </div>
 
+            <div className="mb-5 flex h-8 items-end justify-center gap-1" aria-hidden="true">
+              {[12, 22, 18, 28, 14, 32, 24, 16, 30, 20, 26, 12, 22, 30, 18, 12].map((height, index) => (
+                <span
+                  key={index}
+                  className={`w-1 rounded-full bg-primary-500/70 ${isPlaying ? 'animate-pulse' : 'opacity-50'}`}
+                  style={{ height: `${height}px`, animationDelay: `${index * 45}ms` }}
+                />
+              ))}
+            </div>
+
             <h2 className="text-xl font-extrabold leading-snug text-neutral-900 dark:text-white">
               {currentEpisode.title}
             </h2>
@@ -218,6 +266,16 @@ export default function PlayerPage() {
                 </span>
               )}
             </div>
+            {summary && (
+              <details className="mt-4 w-full max-w-xl rounded-2xl border border-neutral-200/80 bg-white/70 p-4 text-start shadow-sm dark:border-neutral-800 dark:bg-neutral-900/70">
+                <summary className="cursor-pointer text-sm font-bold text-neutral-700 dark:text-neutral-200">
+                  نبذة سريعة عن الحلقة
+                </summary>
+                <p className="mt-3 line-clamp-6 text-sm leading-7 text-neutral-600 dark:text-neutral-400">
+                  {summary}
+                </p>
+              </details>
+            )}
           </section>
 
           {/* 3 — Progress */}
@@ -291,6 +349,38 @@ export default function PlayerPage() {
               </button>
             </div>
           </section>
+
+          {isBuffering && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-3 flex items-center justify-center gap-2 text-sm font-semibold text-primary-700 dark:text-primary-300"
+            >
+              <Loader2 size={16} className="animate-spin" />
+              جارٍ الاتصال بمصدر الحلقة وتحميل الصوت…
+            </p>
+          )}
+          {playbackError && (
+            <div
+              role="alert"
+              className="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 dark:border-error-900 dark:bg-error-900/20 dark:text-error-300"
+            >
+              <span className="inline-flex items-center gap-2">
+                <AlertCircle size={17} />
+                {playbackError}
+              </span>
+              <button
+                type="button"
+                onClick={togglePlay}
+                className="font-bold underline underline-offset-2"
+              >
+                إعادة المحاولة
+              </button>
+              <Link to="/podcasts" className="font-bold underline underline-offset-2">
+                تصفّح حلقات أخرى
+              </Link>
+            </div>
+          )}
 
           {/* 5 — Playback tools */}
           <section aria-label="إعدادات التشغيل" className="mt-6">
@@ -387,6 +477,15 @@ export default function PlayerPage() {
               >
                 {repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={16} />}
                 {repeatLabel(repeatMode)}
+              </button>
+
+              <button
+                onClick={captureIdea}
+                aria-label="التقاط فكرة عند الوقت الحالي"
+                className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-bold shadow-sm text-neutral-600 transition-colors hover:text-primary-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
+              >
+                <NotebookPen size={16} />
+                التقط فكرة
               </button>
 
               <div className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 shadow-sm dark:border-neutral-700 dark:bg-neutral-900">

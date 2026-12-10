@@ -9,7 +9,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import {
-  getLevelInfo, xpProgressInLevel, achievementDefs,
+  getLevelInfo, xpProgressInLevel, getUnlockedAchievements,
   formatListeningTime, type Achievement,
 } from '@/lib/gamification';
 import { CategoryRadarChart, WeeklyBarChart, CalendarHeatmap } from '@/components/Charts';
@@ -261,15 +261,11 @@ export default function ProgressPage() {
       }
       setHeatmapDays(heatDays);
 
-      setAchievements(achievementDefs.map((def) => {
-        let unlocked = false;
-        switch (def.metric) {
-          case 'missions': unlocked = completed.length >= def.threshold; break;
-          case 'streak': unlocked = computed.longest >= def.threshold; break;
-          case 'xp': unlocked = currentXp >= def.threshold; break;
-          case 'podcasts': unlocked = history.length >= def.threshold; break;
-        }
-        return { ...def, unlocked };
+      setAchievements(getUnlockedAchievements({
+        missions: completed.length,
+        streak: computed.longest,
+        xp: currentXp,
+        podcasts: history.length,
       }));
 
       setDataReady(true);

@@ -184,3 +184,7 @@ export function useProgress() {
   if (!ctx) throw new Error('useProgress must be used within ProgressProvider');
   return ctx;
 }
+
+export function useOptionalProgress() {
+  return useContext(ProgressContext);
+}

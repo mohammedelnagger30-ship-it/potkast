@@ -8,15 +8,21 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { AdminRoute } from '@/components/AdminRoute';
 import { AppLoading } from '@/components/AppLoading';
 import { VideoPlayer } from '@/components/VideoPlayer';
-import HomePage from '@/pages/HomePage';
-import LandingPage from '@/pages/LandingPage';
-import AuthPage from '@/pages/AuthPage';
-import OnboardingPage from '@/pages/OnboardingPage';
 import type { ReactNode } from 'react';
+import { AudioPlayerProvider } from '@/context/AudioPlayerContext';
+import { VideoPlayerProvider } from '@/context/VideoPlayerContext';
+import { DownloadProvider } from '@/context/DownloadContext';
+import { ProgressProvider } from '@/context/ProgressContext';
+import { UpdateProvider } from '@/context/UpdateContext';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 // Everything that is not needed for the first paint is loaded on demand.
 // This keeps the startup bundle small and the app responsive on low-end phones.
 const PodcastsPage = lazy(() => import('@/pages/PodcastsPage'));
+const HomePage = lazy(() => import('@/pages/HomePage'));
+const LandingPage = lazy(() => import('@/pages/LandingPage'));
+const AuthPage = lazy(() => import('@/pages/AuthPage'));
+const OnboardingPage = lazy(() => import('@/pages/OnboardingPage'));
 const PodcastDetailPage = lazy(() => import('@/pages/PodcastDetailPage'));
 const HostsPage = lazy(() => import('@/pages/HostsPage'));
 const HostProfilePage = lazy(() => import('@/pages/HostProfilePage'));
@@ -75,6 +81,18 @@ function RouteFallback() {
   return <AppLoading label="جارٍ فتح الصفحة..." />;
 }
 
+function PlayerRoute() {
+  const { user, loading } = useAuth();
+
+  if (loading) return <AppLoading fullScreen label="جارٍ تجهيز المشغّل..." />;
+  if (!user) return <PlayerPage />;
+  return (
+    <OnboardingGuard>
+      <PlayerPage />
+    </OnboardingGuard>
+  );
+}
+
 function TimezoneSync() {
   const { user } = useAuth();
   const userId = user?.id;
@@ -98,12 +116,28 @@ function TimezoneSync() {
   return null;
 }
 
+function AuthenticatedProviders({ children }: { children: ReactNode }) {
+  return (
+    <UpdateProvider>
+      <DownloadProvider>
+        <ProgressProvider>
+          {children}
+        </ProgressProvider>
+      </DownloadProvider>
+    </UpdateProvider>
+  );
+}
+
 function App() {
   return (
+    <ErrorBoundary>
     <>
     <TimezoneSync />
-    <Suspense fallback={<RouteFallback />}>
-    <Routes>
+    <AudioPlayerProvider>
+      <VideoPlayerProvider>
+        <AuthenticatedProviders>
+          <Suspense fallback={<RouteFallback />}>
+          <Routes>
       {/* Public routes */}
       <Route path="/auth" element={<AuthPage />} />
       <Route path="/faq" element={<FaqPage />} />
@@ -123,43 +157,19 @@ function App() {
       <Route path="/" element={<HomeRoute />} />
       <Route
         path="/podcasts"
-        element={
-          <ProtectedRoute>
-            <OnboardingGuard>
-              <PodcastsPage />
-            </OnboardingGuard>
-          </ProtectedRoute>
-        }
+        element={<PodcastsPage />}
       />
       <Route
         path="/podcasts/:id"
-        element={
-          <ProtectedRoute>
-            <OnboardingGuard>
-              <PodcastDetailPage />
-            </OnboardingGuard>
-          </ProtectedRoute>
-        }
+        element={<PodcastDetailPage />}
       />
       <Route
         path="/hosts"
-        element={
-          <ProtectedRoute>
-            <OnboardingGuard>
-              <HostsPage />
-            </OnboardingGuard>
-          </ProtectedRoute>
-        }
+        element={<HostsPage />}
       />
       <Route
         path="/hosts/:slug"
-        element={
-          <ProtectedRoute>
-            <OnboardingGuard>
-              <HostProfilePage />
-            </OnboardingGuard>
-          </ProtectedRoute>
-        }
+        element={<HostProfilePage />}
       />
       <Route
         path="/missions"
@@ -203,13 +213,7 @@ function App() {
       />
       <Route
         path="/player"
-        element={
-          <ProtectedRoute>
-            <OnboardingGuard>
-              <PlayerPage />
-            </OnboardingGuard>
-          </ProtectedRoute>
-        }
+        element={<PlayerRoute />}
       />
       <Route
         path="/notifications"
@@ -327,10 +331,14 @@ function App() {
 
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-    </Suspense>
-    <VideoPlayer />
+          </Routes>
+          </Suspense>
+        </AuthenticatedProviders>
+        <VideoPlayer />
+      </VideoPlayerProvider>
+    </AudioPlayerProvider>
     </>
+    </ErrorBoundary>
   );
 }
 
