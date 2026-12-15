@@ -14,7 +14,7 @@ export function FaqSection() {
         </div>
 
         <div className="space-y-3">
-          {FAQ_ITEMS.slice(0, 6).map((item, index) => (
+          {FAQ_ITEMS.map((item, index) => (
             <details
               key={item.question}
               open={index === 0}

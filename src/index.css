@@ -211,20 +211,14 @@
 }
 
 @layer utilities {
-  /* Any filled primary/accent surface uses the WCAG-aware contrast token,
-     even where an older hardcoded `text-white` class is still present. */
-  .bg-primary-500,
-  .bg-primary-600,
-  .bg-primary-700,
-  .bg-primary-800,
-  .bg-primary-900 {
-    color: rgb(var(--primary-contrast) / 1) !important;
-  }
-
-  .bg-accent-500,
-  .bg-accent-600 {
-    color: rgb(var(--accent-contrast) / 1) !important;
-  }
+  /* Each filled shade has its own WCAG-aware text contrast. */
+  .bg-primary-500 { color: rgb(var(--primary-contrast-500) / 1) !important; }
+  .bg-primary-600 { color: rgb(var(--primary-contrast-600) / 1) !important; }
+  .bg-primary-700 { color: rgb(var(--primary-contrast-700) / 1) !important; }
+  .bg-primary-800 { color: rgb(var(--primary-contrast-800) / 1) !important; }
+  .bg-primary-900 { color: rgb(var(--primary-contrast-900) / 1) !important; }
+  .bg-accent-500 { color: rgb(var(--accent-contrast-500) / 1) !important; }
+  .bg-accent-600 { color: rgb(var(--accent-contrast-600, var(--accent-contrast-500)) / 1) !important; }
 
   .text-balance {
     text-wrap: balance;
@@ -232,6 +226,84 @@
 
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+.weekly-report-print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .weekly-report-print-only,
+  .weekly-report-print-only * {
+    visibility: visible !important;
+  }
+
+  .weekly-report-print-only {
+    position: fixed !important;
+    inset: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+    width: 100% !important;
+    color: #17211f !important;
+    background: #fff !important;
+  }
+
+  .weekly-report-print-card {
+    width: 100%;
+    padding: 8mm;
+    border: 1px solid #d1d5db;
+    border-radius: 12px;
+    font-family: sans-serif;
+    direction: rtl;
+  }
+
+  .weekly-report-print-card h1 {
+    margin: 0;
+    color: #0f766e;
+    font-size: 24pt;
+    font-weight: 800;
+  }
+
+  .weekly-report-print-period,
+  .weekly-report-print-footer {
+    color: #64748b;
+    font-size: 10pt;
+  }
+
+  .weekly-report-print-section {
+    margin-top: 5mm;
+    padding-top: 3mm;
+    border-top: 1px solid #e2e8f0;
+    break-inside: avoid;
+  }
+
+  .weekly-report-print-section h2 {
+    margin: 0 0 1mm;
+    color: #0f766e;
+    font-size: 13pt;
+  }
+
+  .weekly-report-print-section p {
+    margin: 1mm 0;
+    font-size: 11pt;
+    line-height: 1.6;
+  }
+
+  .weekly-report-print-footer {
+    margin-top: 7mm;
   }
 
   .no-scrollbar {

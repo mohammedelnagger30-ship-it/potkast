@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Clock, Download, HardDrive,
-  Headphones, Info, Loader2, Play, RotateCcw, Search, Trash2, TriangleAlert, WifiOff,
+  BatteryCharging, Headphones, Info, Loader2, Play, RotateCcw, Search, ShieldCheck,
+  Trash2, TriangleAlert, Wifi, WifiOff, Zap,
 } from 'lucide-react';
 import { matchesAnyArabicSearch } from '@/lib/arabicSearch';
 import { Layout } from '@/components/layout';
@@ -55,6 +56,8 @@ function EmptyState({
 export default function DownloadsPage() {
   const {
     active, finished, problems, storage, loading, cancel, retry, remove, clearFinished, localUrl,
+    smartSettings, smartConditions, smartStorageUsage, smartNotice,
+    refreshSmartConditions, updateSmartSettings,
   } = useDownload();
   const { progress, refresh } = useProgress();
   const { playEpisode } = useAudioPlayer();
@@ -66,6 +69,28 @@ export default function DownloadsPage() {
 
   const savedBytes = finished.reduce((sum, row) => sum + (row.size || 0), 0);
   const storagePct = storage.quota > 0 ? Math.min(100, (storage.usage / storage.quota) * 100) : 0;
+  const wifiCondition = !smartConditions
+    ? 'جارٍ التحقق'
+    : !smartConditions.supported
+      ? 'غير متاح في هذا المتصفح'
+      : !smartConditions.online
+        ? 'غير متصل'
+        : smartConditions.wifi ? 'Wi-Fi متصل' : 'ليس Wi-Fi';
+  const chargingCondition = !smartConditions
+    ? 'جارٍ التحقق'
+    : !smartConditions.supported
+      ? 'غير متاح في هذا المتصفح'
+      : smartConditions.charging ? 'الجهاز يشحن' : 'غير موصول بالشاحن';
+  const activeStatus = (row: DownloadRecord) => {
+    if (row.waitingReason) return row.waitingReason;
+    if (row.status !== 'queued') return `تم تنزيل ${row.size > 0 ? formatBytes(row.size) : '...'}`;
+    if (!row.autoDownload) return 'في انتظار بدء التنزيل';
+    if (!smartConditions) return 'جارٍ التحقق من الشروط';
+    if (!smartConditions.supported) return 'بانتظار دعم شروط الجهاز';
+    if (!smartConditions.wifi) return 'بانتظار Wi-Fi';
+    if (!smartConditions.charging) return 'بانتظار الشحن';
+    return 'في انتظار بدء التنزيل';
+  };
 
   const groups = useMemo(() => {
     const rows = finished
@@ -142,6 +167,91 @@ export default function DownloadsPage() {
           <span>{saveNotice}</span>
         </div>
       )}
+      <Card className="mb-5">
+        <div className="flex flex-col gap-4">
+          <div className="flex items-start gap-3">
+            <span className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-900/20 text-primary-600 flex items-center justify-center flex-shrink-0">
+              <Zap size={19} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-extrabold text-sm text-neutral-900 dark:text-neutral-100">التنزيل الذكي لمسارات التعلّم</h2>
+              <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+                ينزّل الحلقة التالية عند توفر Wi-Fi والشحن فقط. لا يحذف الملفات تلقائيًا، ويستثني أحدث حلقة محفوظة وصلت إليها في كل مسار من المسح الجماعي.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-neutral-700 dark:text-neutral-300">
+              <span>{smartSettings.enabled ? 'مفعّل' : 'متوقف'}</span>
+              <input
+                type="checkbox"
+                checked={smartSettings.enabled}
+                onChange={(event) => updateSmartSettings({ ...smartSettings, enabled: event.target.checked })}
+                aria-label="تفعيل التنزيل الذكي"
+                className="h-4 w-4 accent-primary-600"
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">مساحة نسخة التعلّم</span>
+                <select
+                  value={smartSettings.budgetBytes}
+                  onChange={(event) => updateSmartSettings({
+                    ...smartSettings,
+                    budgetBytes: Number(event.target.value),
+                  })}
+                  className="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-2 py-1.5 text-xs"
+                  aria-label="حد مساحة تنزيلات التعلّم"
+                >
+                  {[256, 500, 1024, 2048].map((megabytes) => (
+                    <option key={megabytes} value={megabytes * 1024 * 1024}>{megabytes >= 1024 ? `${megabytes / 1024} GB` : `${megabytes} MB`}</option>
+                  ))}
+                </select>
+              </div>
+              <ProgressBar
+                value={smartSettings.budgetBytes > 0
+                  ? Math.min(100, (smartStorageUsage / smartSettings.budgetBytes) * 100)
+                  : 0}
+                size="sm"
+                variant="accent"
+              />
+              <p className="mt-1.5 text-[11px] text-neutral-500">
+                {formatBytes(smartStorageUsage)} من {formatBytes(smartSettings.budgetBytes)} مستخدمة أو محجوزة
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 p-3">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">شروط الجهاز</span>
+                <button
+                  type="button"
+                  onClick={() => void refreshSmartConditions()}
+                  className="text-[11px] font-bold text-primary-600 dark:text-primary-400"
+                >
+                  تحديث
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-neutral-600 dark:text-neutral-400">
+                <span className="inline-flex items-center gap-1">
+                  <Wifi size={13} className={smartConditions?.wifi ? 'text-success-600' : 'text-neutral-400'} />
+                  {wifiCondition}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <BatteryCharging size={13} className={smartConditions?.charging ? 'text-success-600' : 'text-neutral-400'} />
+                  {chargingCondition}
+                </span>
+              </div>
+            </div>
+          </div>
+          {smartNotice && (
+            <p className="rounded-xl bg-warning-50 dark:bg-warning-900/10 px-3 py-2 text-xs text-warning-800 dark:text-warning-300">
+              {smartNotice}
+            </p>
+          )}
+        </div>
+      </Card>
+
       <Card>
         <div className="flex gap-1 p-1 mb-5 rounded-xl bg-neutral-100 dark:bg-neutral-800">
           {tabs.map(({ id, label, count, icon: Icon }) => (
@@ -186,7 +296,7 @@ export default function DownloadsPage() {
                   onClick={() => void clearFinished()}
                   className="px-4 py-2.5 rounded-xl text-xs font-bold text-error-600 bg-error-50 dark:bg-error-900/10 hover:bg-error-100 dark:hover:bg-error-900/20 flex-shrink-0"
                 >
-                  مسح المحفوظات
+                  مسح غير المحمية
                 </button>
               </div>
             )}
@@ -236,8 +346,9 @@ export default function DownloadsPage() {
                           {open ? <ChevronUp size={17} className="text-neutral-400" /> : <ChevronDown size={17} className="text-neutral-400" />}
                         </button>
                         <button
-                          onClick={() => void Promise.all(group.items.map((row) => remove(row.id)))}
-                          title="حذف كل حلقات هذا البودكاست من الجهاز"
+                          onClick={() => void Promise.all(group.items.filter((row) => !row.protectedForPaths?.length).map((row) => remove(row.id)))}
+                          title="حذف الحلقات غير المحمية من هذا البودكاست"
+                          disabled={group.items.every((row) => row.protectedForPaths?.length)}
                           className="p-2 rounded-lg text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20 flex-shrink-0"
                         >
                           <Trash2 size={16} />
@@ -260,6 +371,11 @@ export default function DownloadsPage() {
                                 <p className="text-[11px] text-neutral-500 flex items-center gap-1.5 mt-0.5 flex-wrap">
                                   <CheckCircle2 size={11} className="text-success-500" />
                                   محفوظة على جهازك
+                                  {row.protectedForPaths?.length ? (
+                                    <span className="inline-flex items-center gap-1 text-success-700 dark:text-success-400">
+                                      • <ShieldCheck size={11} /> محمية لمسار {row.protectedForPaths.map((path) => path.title).join('، ')}
+                                    </span>
+                                  ) : null}
                                   {row.durationSeconds > 0 && <>• {formatDuration(row.durationSeconds)}</>}
                                   {row.size > 0 && <>• {formatBytes(row.size)}</>}
                                   <>• {row.storage === 'native' ? 'ملف على الجهاز' : 'داخل التطبيق (بدون إنترنت)'}</>
@@ -335,7 +451,7 @@ export default function DownloadsPage() {
                     </div>
                     <ProgressBar value={pct} size="sm" />
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500 mt-1.5">
-                      <span>{row.status === 'queued' ? 'في انتظار بدء التنزيل' : `تم تنزيل ${row.size > 0 ? formatBytes(row.size) : '...'}`}</span>
+                      <span>{activeStatus(row)}</span>
                       <span>{row.storage === 'native' ? 'سيُحفظ كملف على الجهاز' : 'سيُحفظ داخل التطبيق للتشغيل بدون إنترنت'}</span>
                     </div>
                   </div>

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { BrandMark } from '@/components/BrandMark';
+import { ArrowDownToLine } from 'lucide-react';
 
 const productLinks = [
   { label: 'كيف تعمل', to: '/#how' },
@@ -52,7 +53,15 @@ export function PublicFooter() {
         </div>
         <div className="mt-10 flex flex-col gap-2 border-t border-neutral-200 pt-6 text-sm text-neutral-700 dark:border-neutral-800 dark:text-neutral-400 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} صدى — Sada. جميع الحقوق محفوظة.</p>
-          <p>حقوق الحلقات والصور لأصحابها الأصليين، وتُعرض عبر روابط مصادرها العامة.</p>
+          <a
+            href="https://github.com/mohammedelnagger30-ship-it/potkast/releases/latest"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 font-bold text-primary-700 hover:underline dark:text-primary-400"
+          >
+            <ArrowDownToLine size={16} aria-hidden="true" />
+            تنزيل تطبيق Android
+          </a>
         </div>
       </div>
     </footer>

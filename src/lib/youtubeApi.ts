@@ -7,6 +7,7 @@
  */
 
 export interface YouTubePlayer {
+  loadVideoById: (videoId: string) => void;
   playVideo: () => void;
   pauseVideo: () => void;
   stopVideo: () => void;
@@ -14,6 +15,9 @@ export interface YouTubePlayer {
   getCurrentTime: () => number;
   getDuration: () => number;
   getPlayerState: () => number;
+  mute: () => void;
+  unMute: () => void;
+  isMuted: () => boolean;
   setVolume: (volume: number) => void;
   getVolume: () => number;
   setPlaybackRate: (rate: number) => void;

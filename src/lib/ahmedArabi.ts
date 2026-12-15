@@ -73,10 +73,10 @@ export const AHMED_ARABI_COURSES: AhmedCourse[] = [
       'أربع حلقات عن الصلاة والقرآن والدعاء والذكر: كيف تتحول العبادة من أداء حكمها إلى تذوّق معناها وباب للدخول على الله.',
     coverUrl: FAHEM_COVER,
     episodeIds: [
-      '28a8a724-aa5a-4180-a003-8d30046340c5',
-      'c3294549-1e07-4f59-b0a9-c68a683ed90c',
-      'ddf5a224-80b0-4875-ae8e-62ac3c5029f8',
-      '59b22732-50fe-4cbe-ab6e-835e95fb81de',
+      '26329467-297b-47e1-b06a-11633d440b52',
+      '70ebb772-54a7-4158-b9d1-528f44481880',
+      'e5eec92e-9703-42fb-8675-5280483e3e61',
+      'b36a05b6-90fa-46ba-a450-b4a8abbc34a4',
     ],
   },
   {
@@ -86,8 +86,8 @@ export const AHMED_ARABI_COURSES: AhmedCourse[] = [
       'رحلة ما بعد الموت: الموت ثم القبر، وما ينتظر الإنسان في البرزخ والبعث والمصير الأبدي.',
     coverUrl: FAHEM_COVER,
     episodeIds: [
-      '95516406-ec25-47c1-bbed-a3420576ee95',
-      '00c31a96-ae9b-4c48-a0c6-4dbcf200f3bf',
+      '0b23e888-6ddc-44d9-b1e4-08b99bd99a18',
+      '49df65df-70a1-4791-bc05-170e3f261cf8',
     ],
   },
 ];
@@ -100,11 +100,15 @@ export const AHMED_ARABI_EPISODE_TITLES: Array<{ id: string; course: string }> =
     course.episodeIds.map((id) => ({ id, course: course.title }))
   ),
   {
-    id: '0de87e72-d7af-46c6-8698-1399b62544aa',
+    id: 'b7850193-206e-4f27-b77a-f87fd605dc8e',
     course: AHMED_ARABI_SOLO_TITLE,
   },
   {
-    id: 'd8c4ee4f-aeec-470c-b822-78344b9ee228',
+    id: '36fbe887-b4f4-40ed-8dff-1441566162c3',
+    course: AHMED_ARABI_SOLO_TITLE,
+  },
+  {
+    id: 'c14b0ac0-6073-49a1-b4a8-ffbe48a418f7',
     course: AHMED_ARABI_SOLO_TITLE,
   },
 ];

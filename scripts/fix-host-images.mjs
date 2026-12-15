@@ -49,6 +49,8 @@ const LICENSED_PORTRAITS = {
   'ahmad-al-shugairi':
     'https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/Ahmad_Al-Shukairy_2010.jpg/500px-Ahmad_Al-Shukairy_2010.jpg',
   'ibrahim-alfaqi': 'https://upload.wikimedia.org/wikipedia/ar/a/a0/Ibrahim_el_Fikiy.jpg',
+  'mostafa-mahmoud':
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/%D9%85%D8%B5%D8%B7%D9%81%D9%8A_%D9%85%D8%AD%D9%85%D9%88%D8%AF.jpg/960px-%D9%85%D8%B5%D8%B7%D9%81%D9%8A_%D9%85%D8%AD%D9%85%D9%88%D8%AF.jpg',
   'mustafa-mahmoud':
     'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/%D9%85%D8%B5%D8%B7%D9%81%D9%8A_%D9%85%D8%AD%D9%85%D9%88%D8%AF.jpg/960px-%D9%85%D8%B5%D8%B7%D9%81%D9%8A_%D9%85%D8%AD%D9%85%D9%88%D8%AF.jpg',
   'tareq-al-suwaidan':

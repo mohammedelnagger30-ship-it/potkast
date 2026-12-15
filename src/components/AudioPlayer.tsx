@@ -16,7 +16,7 @@ import {
   Loader2,
   NotebookPen,
 } from 'lucide-react';
-import { useAudioPlayer } from '@/context/AudioPlayerContext';
+import { useAudioPlayer, useAudioProgress } from '@/context/AudioPlayerContext';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { formatTime } from '@/types/podcast';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
@@ -31,10 +31,9 @@ export function AudioPlayer() {
   const {
     currentEpisode,
     currentPodcast,
+    queue,
     isPlaying,
     isBuffering,
-    currentTime,
-    duration,
     volume,
     playbackRate,
     repeatMode,
@@ -48,6 +47,7 @@ export function AudioPlayer() {
     playPrev,
     stop,
   } = useAudioPlayer();
+  const { currentTime, duration } = useAudioProgress();
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const shell = useAppShell();
 
@@ -342,6 +342,16 @@ export function AudioPlayer() {
               <span className="text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums" dir="ltr">
                 {formatTime(currentTime)}
               </span>
+              {queue.length > 1 && (
+                <button
+                  onClick={playNext}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800"
+                  aria-label="تشغيل التالي"
+                  title="تشغيل التالي"
+                >
+                  <SkipBack size={16} />
+                </button>
+              )}
               <button
                 onClick={() => {
                   const idx = speedOptions.indexOf(playbackRate);

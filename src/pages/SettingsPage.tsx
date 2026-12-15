@@ -14,7 +14,7 @@ import { AppearanceCard } from '@/components/settings/AppearanceCard';
 import { TextScaleCard } from '@/components/settings/TextScaleCard';
 import { UpdateCard } from '@/components/updates/UpdateCard';
 import { useAuth } from '@/context/AuthContext';
-import { useAudioPlayer } from '@/context/AudioPlayerContext';
+import { useAudioPlayer, useAudioProgress } from '@/context/AudioPlayerContext';
 import { interestLabels, interestOptions } from '@/lib/interests';
 import { isNativeApp } from '@/lib/platform';
 import { supabase } from '@/lib/supabase';
@@ -36,10 +36,10 @@ export default function SettingsPage() {
   const { profile, signOut, updateProfile, refreshProfile } = useAuth();
   const {
     sleepTimerEndAt,
-    sleepTimerRemainingSeconds,
     setSleepTimer,
     cancelSleepTimer,
   } = useAudioPlayer();
+  const { sleepTimerRemainingSeconds } = useAudioProgress();
   const [goal, setGoal] = useState(profile?.daily_goal_minutes || 15);
   const [reminder, setReminder] = useState(profile?.reminder_time || '08:00');
   const [interests, setInterests] = useState<string[]>(profile?.interests || []);

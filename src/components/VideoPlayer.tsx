@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ExternalLink,
   FastForward,
   Headphones,
   Loader2,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   Rewind,
@@ -16,14 +17,14 @@ import {
   VolumeX,
   X,
   Youtube,
+  Zap,
 } from 'lucide-react';
-import { useVideoPlayer } from '@/context/VideoPlayerContext';
+import { useVideoPlayer, useVideoProgress } from '@/context/VideoPlayerContext';
 import { formatTime } from '@/types/podcast';
 import { useAppShell } from '@/hooks/useAppShell';
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 2];
 const thumbnailFor = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-const watchUrlFor = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 
 /**
  * One player for videos that only exist on YouTube.
@@ -41,11 +42,12 @@ export function VideoPlayer() {
     isPlaying,
     isBuffering,
     isReady,
-    currentTime,
-    duration,
     volume,
     playbackRate,
     error,
+    immersive,
+    stageFit,
+    playVideo,
     togglePlay,
     seek,
     skip,
@@ -54,16 +56,21 @@ export function VideoPlayer() {
     setVolume,
     setPlaybackRate,
     setMode,
+    toggleStageFit,
     stop,
   } = useVideoPlayer();
+  const { currentTime, duration, credit } = useVideoProgress();
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const shell = useAppShell();
 
   if (!currentVideo) return null;
 
+  // The immersive feed draws its own full-screen controls above this player.
+  // Keeping this overlay out of the way avoids two competing control surfaces.
+  if (immersive) return null;
+
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const hasQueue = queue.length > 1;
-  const youtubeUrl = watchUrlFor(currentVideo.id);
   const thumbnail = thumbnailFor(currentVideo.id);
   const channelLink = currentVideo.channelSlug ? `/hosts/${currentVideo.channelSlug}` : '';
 
@@ -155,6 +162,14 @@ export function VideoPlayer() {
             </div>
 
             <div className="flex flex-shrink-0 items-center gap-1">
+              <Link
+                to="/progress"
+                className="hidden items-center gap-1 rounded-lg border border-accent-200 bg-accent-50 px-2 py-1.5 text-[11px] font-extrabold text-accent-700 transition-colors hover:bg-accent-100 dark:border-accent-800/60 dark:bg-accent-900/25 dark:text-accent-300 dark:hover:bg-accent-900/40 sm:flex"
+                title="نقاط الفيديو تُحتسب على الخادم — نقطة لكل دقيقة مشاهدة"
+              >
+                <Zap size={13} fill="currentColor" />
+                <span className="tabular-nums">{credit.totalMinutes}</span>
+              </Link>
               <button
                 onClick={togglePlay}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-600 text-white transition-all hover:bg-primary-700 active:scale-95"
@@ -177,17 +192,6 @@ export function VideoPlayer() {
                 <Video size={16} />
                 مشاهدة
               </button>
-
-              <a
-                href={youtubeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
-                aria-label="فتح على يوتيوب"
-                title="فتح على يوتيوب"
-              >
-                <ExternalLink size={16} />
-              </a>
 
               <button
                 onClick={stop}
@@ -241,6 +245,15 @@ export function VideoPlayer() {
         </div>
 
         <div className="flex flex-shrink-0 items-center gap-2">
+          <Link
+            to="/reels"
+            className="flex items-center gap-1.5 rounded-lg border border-accent-400/30 bg-accent-500/15 px-2.5 py-2 text-[11px] font-extrabold text-accent-200 transition-colors hover:bg-accent-500/25"
+            title="نقاط الفيديو تُحتسب على الخادم — نقطة لكل دقيقة مشاهدة"
+          >
+            <Zap size={14} fill="currentColor" />
+            <span className="tabular-nums">{credit.totalMinutes}</span>
+            <span className="hidden sm:inline">دقيقة</span>
+          </Link>
           <button
             onClick={() => setMode('audio')}
             className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-[11px] font-bold transition-colors hover:bg-white/20 sm:text-xs"
@@ -250,16 +263,14 @@ export function VideoPlayer() {
             <Headphones size={15} />
             <span className="hidden sm:inline">صوت فقط</span>
           </button>
-          <a
-            href={youtubeUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            onClick={toggleStageFit}
             className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 transition-colors hover:bg-white/20"
-            aria-label="فتح على يوتيوب"
-            title="فتح على يوتيوب"
+            aria-label={stageFit === 'fill' ? 'عرض كل الفيديو' : 'ملء الشاشة'}
+            title={stageFit === 'fill' ? 'عرض كل الفيديو' : 'ملء الشاشة'}
           >
-            <ExternalLink size={16} />
-          </a>
+            {stageFit === 'fill' ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
         </div>
       </header>
 
@@ -267,15 +278,14 @@ export function VideoPlayer() {
         {error ? (
           <div className="pointer-events-auto mx-4 max-w-sm rounded-2xl bg-black/70 p-5 text-center text-white backdrop-blur">
             <p className="text-sm font-bold leading-relaxed">{error}</p>
-            <a
-              href={youtubeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700"
+            <button
+              type="button"
+              onClick={() => playVideo(currentVideo, queue)}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2 text-xs font-bold text-white hover:bg-primary-700"
             >
-              <Youtube size={15} />
-              مشاهدة على يوتيوب
-            </a>
+              <RotateCcw size={15} />
+              إعادة المحاولة
+            </button>
           </div>
         ) : !isReady || isBuffering ? (
           <div className="pointer-events-none flex flex-col items-center gap-3 text-white/80">
@@ -426,7 +436,8 @@ export function VideoPlayer() {
         </div>
 
         <p className="mt-2 text-[10px] text-white/50">
-          الفيديو والتحكم من يوتيوب الرسمي. «صوت فقط» يبقي التشغيل مستمراً وأنت تتصفّح صدى.
+          المشاهدة كاملة داخل صدى — بدون روابط خارجية. «صوت فقط» يبقي التشغيل مستمراً وأنت تتصفّح.
+          {' '}تُحتسب نقطة لكل دقيقة مشاهدة حقيقية على الخادم، والقفز لا يمنح نقاطاً.
         </p>
       </footer>
     </div>

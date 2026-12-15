@@ -185,6 +185,7 @@ export function useProgress() {
   return ctx;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useOptionalProgress() {
   return useContext(ProgressContext);
 }

@@ -13,6 +13,7 @@ import { CatalogSection } from '@/components/marketing/CatalogSection';
 import { FaqSection } from '@/components/marketing/FaqSection';
 import { SocialProofSection } from '@/components/marketing/SocialProofSection';
 import { ClosingCta } from '@/components/marketing/ClosingCta';
+import { ReelsSpotlight } from '@/components/ReelsSpotlight';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { useHashScroll } from '@/hooks/useHashScroll';
 import { useJsonLd } from '@/hooks/useJsonLd';
@@ -59,7 +60,7 @@ export default function LandingPage() {
         <section className="relative overflow-hidden">
           <div className="pointer-events-none absolute -start-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary-500/15 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-52 -end-40 h-[520px] w-[520px] rounded-full bg-accent-500/10 blur-3xl" />
-          <div className="relative mx-auto grid max-w-[1280px] items-center gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
+          <div className="relative mx-auto grid max-w-[1280px] items-center gap-8 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
             <div className="max-w-2xl">
               <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary-200 bg-white/80 px-3.5 py-1.5 text-sm font-bold text-primary-700 shadow-sm dark:border-primary-800 dark:bg-neutral-900/80 dark:text-primary-300">
                 <Headphones size={15} aria-hidden="true" />
@@ -111,6 +112,10 @@ export default function LandingPage() {
 
         <TrustStrip />
         <ProblemSection />
+
+        <div className="mx-auto max-w-[1280px] px-5 pb-4 sm:px-8">
+          <ReelsSpotlight />
+        </div>
 
         <HowItWorks />
         <FeaturesBento />

@@ -33,14 +33,14 @@ export function CarouselSection({ title, subtitle, action, children }: CarouselS
           <div className="flex gap-1">
             <button
               onClick={() => scroll('right')}
-              className="flex items-center justify-center w-8 h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-primary-600 hover:border-primary-300 transition-all"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-primary-600 hover:border-primary-300 transition-all"
               aria-label="السابق"
             >
               <ChevronRight size={18} />
             </button>
             <button
               onClick={() => scroll('left')}
-              className="flex items-center justify-center w-8 h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-primary-600 hover:border-primary-300 transition-all"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-primary-600 hover:border-primary-300 transition-all"
               aria-label="التالي"
             >
               <ChevronLeft size={18} />

@@ -28,9 +28,13 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ['lucide-react'],
+    exclude: [],
   },
   build: {
+    target: 'es2018',
+    esbuild: {
+      drop: ['console', 'debugger'],
+    },
     rollupOptions: {
       output: {
         // Keep the entry chunk focused on app code; the heavy vendors are

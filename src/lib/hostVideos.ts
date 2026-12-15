@@ -16,15 +16,21 @@
  * scripts or a one-off fetch when a catalogue needs refreshing.
  */
 
+import { FEATURED_HOST_VIDEO_COLLECTIONS } from './featuredHostVideos';
+
 export interface HostVideo {
   id: string;
   title: string;
+  duration?: string;
+  category?: string;
 }
 
 export interface HostVideoCollection {
   channelName: string;
   channelHandle: string;
   channelUrl: string;
+  sectionTitle?: string;
+  categories?: Array<{ key: string; label: string }>;
   videos: HostVideo[];
 }
 
@@ -670,5 +676,6 @@ export const HOST_VIDEO_COLLECTIONS: Record<string, HostVideoCollection> = {
 
 /** Videos for a host slug, or undefined when no official channel was verified. */
 export function hostVideosFor(slug?: string | null): HostVideoCollection | undefined {
-  return slug ? HOST_VIDEO_COLLECTIONS[slug] : undefined;
+  if (!slug) return undefined;
+  return FEATURED_HOST_VIDEO_COLLECTIONS[slug] || HOST_VIDEO_COLLECTIONS[slug];
 }

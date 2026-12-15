@@ -40,6 +40,10 @@ export interface NotificationSettings {
   device_token?: string | null;
   push_platform?: string | null;
   push_subscription?: unknown | null;
+  paused_until?: string | null;
+  snooze_until?: string | null;
+  flexible_reminders?: boolean | null;
+  flexible_window_minutes?: number | null;
 }
 
 const DAILY_TIP_CACHE_KEY = 'sada:daily-tip';

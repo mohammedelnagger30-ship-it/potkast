@@ -6,6 +6,7 @@ import { PodcastCard } from '@/components/PodcastCard';
 import { CarouselSection } from '@/components/CarouselSection';
 import { FeaturedHosts } from '@/components/FeaturedHosts';
 import { OptimizedImage } from '@/components/OptimizedImage';
+import { PersonalizedRecommendations } from '@/components/PersonalizedRecommendations';
 import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { supabase } from '@/lib/supabase';
@@ -181,8 +182,8 @@ export default function PodcastsPage() {
     influence: [],
   });
   const [loading, setLoading] = useState(!cachedCatalog);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
-  const [episodeCovers, setEpisodeCovers] = useState<Map<string, string>>(new Map());
 
   // The website header searches through ?q=, so a deep link arrives pre-filled.
   const [searchParams] = useSearchParams();
@@ -238,88 +239,79 @@ export default function PodcastsPage() {
   };
 
   const fetchPodcasts = useCallback(async () => {
-    const [
-      { data: podcastsData },
-      { data: categoriesData },
-      { data: favData },
-      { data: episodeCoverData },
-    ] = await Promise.all([
-      // Only card/filter fields — pulling every long description for 754 shows
-      // made the list slower to open without being displayed anywhere.
-      supabase
-        .from('podcasts')
-        .select('id,title,cover_url,type,audience_level,host_name,created_at,category_id,host_id,episodes_count,category:categories(name_ar),host:hosts(id,name_ar,slug,is_verified,photo_url)')
-        .order('created_at', { ascending: false }),
-      supabase.from('categories').select('*, podcasts(count)').order('name_ar'),
-      user ? supabase.from('favorites').select('podcast_id').eq('user_id', user.id) : Promise.resolve({ data: null }),
-      // Only episodes that actually carry artwork; the earliest one is the
-      // podcast's downloaded cover. This is a tiny query, not the whole feed.
-      supabase
-        .from('episodes')
-        .select('podcast_id,title,audio_url,image_url,published_at')
-        .not('image_url', 'is', null)
-        .order('published_at', { ascending: true }),
-    ]);
+    setLoadError(null);
+    try {
+      const [podcastsResult, categoriesResult, favoritesResult] = await Promise.all([
+        // Keep the first catalog read limited to data required to render cards.
+        supabase
+          .from('podcasts')
+          .select('id,title,cover_url,type,audience_level,host_name,created_at,category_id,host_id,episodes_count,category:categories(name_ar),host:hosts(id,name_ar,slug,is_verified,photo_url)')
+          .order('created_at', { ascending: false }),
+        supabase.from('categories').select('*, podcasts(count)').order('name_ar'),
+        user ? supabase.from('favorites').select('podcast_id').eq('user_id', user.id) : Promise.resolve({ data: null, error: null }),
+      ]);
 
-    const favSet = new Set<string>();
-    (favData || []).forEach((f: { podcast_id: string }) => favSet.add(f.podcast_id));
-    setFavorites(favSet);
+      if (podcastsResult.error) throw podcastsResult.error;
+      if (categoriesResult.error) throw categoriesResult.error;
+      if (favoritesResult.error) {
+        console.error('Loading podcast favorites failed:', favoritesResult.error);
+      }
 
-    const covers = new Map<string, string>();
-    (episodeCoverData || []).forEach((e: { podcast_id: string; image_url: string | null }) => {
-      if (e.image_url && !covers.has(e.podcast_id)) covers.set(e.podcast_id, e.image_url);
-    });
-    setEpisodeCovers(covers);
+      const favSet = new Set<string>();
+      (favoritesResult.data || []).forEach((favorite: { podcast_id: string }) => favSet.add(favorite.podcast_id));
+      setFavorites(favSet);
 
-    const mappedCategories = ((categoriesData || []) as unknown as (CategoryWithCount & { podcasts?: { count: number }[] })[])
-      .map(({ podcasts, ...category }) => ({
-        ...category,
-        podcast_count: podcasts?.[0]?.count ?? 0,
-      }));
+      const mappedCategories = ((categoriesResult.data || []) as unknown as (CategoryWithCount & { podcasts?: { count: number }[] })[])
+        .map(({ podcasts, ...category }) => ({
+          ...category,
+          podcast_count: podcasts?.[0]?.count ?? 0,
+        }));
 
-    if (podcastsData) {
-      const enriched = (podcastsData as Record<string, unknown>[])
-        .map((p) => {
-          const id = String(p.id);
-          const direct = Number(p.episodes_count) || 0;
+      const enriched = ((podcastsResult.data || []) as Record<string, unknown>[])
+        .map((podcast) => {
+          const id = String(podcast.id);
           return {
-            ...p,
-            episodes_count: direct,
+            ...podcast,
+            episodes_count: Number(podcast.episodes_count) || 0,
             uses_host_feed: false,
             is_favorited: favSet.has(id),
           } as Podcast;
         });
       const deduplicated = deduplicateIdenticalShows(enriched);
       setAllPodcasts(deduplicated);
-      // Strip user-specific flags before caching so another account never
-      // inherits the previous user's filled favourite hearts on first paint.
-      const rawPodcasts = deduplicated.map((p) => {
-        const raw = { ...p };
-        delete raw.is_favorited;
-        return raw;
-      });
-      writeCatalogCache(rawPodcasts, mappedCategories);
-    }
-    if (categoriesData) setCategories(mappedCategories);
-    setLoading(false);
+      setCategories(mappedCategories);
 
-    // Counts for host-feed fallbacks are not needed to paint the catalogue.
-    // Load and merge them after the stable first view is rendered.
-    void loadFallbackEpisodeCounts().then((fallbackCounts) => {
-      setAllPodcasts((current) =>
-        deduplicateIdenticalShows(
-          current.map((podcast) => {
-          const direct = Number(podcast.episodes_count) || 0;
-          const fallback = fallbackCounts[podcast.id] || 0;
-          return {
-            ...podcast,
-            episodes_count: direct || fallback,
-            uses_host_feed: direct === 0 && fallback > 0,
-          };
-          })
-        )
+      // Do not cache account-specific favorite state.
+      writeCatalogCache(
+        deduplicated.map((podcast) => {
+          const cachedPodcast = { ...podcast };
+          delete cachedPodcast.is_favorited;
+          return cachedPodcast;
+        }),
+        mappedCategories,
       );
-    });
+
+      // Episode feeds can be large; resolve fallback counts only after the
+      // catalog is already visible.
+      setLoading(false);
+      void loadFallbackEpisodeCounts().then((fallbackCounts) => {
+        setAllPodcasts((current) =>
+          deduplicateIdenticalShows(current.map((podcast) => {
+            const direct = Number(podcast.episodes_count) || 0;
+            const fallback = fallbackCounts[podcast.id] || 0;
+            return {
+              ...podcast,
+              episodes_count: direct || fallback,
+              uses_host_feed: direct === 0 && fallback > 0,
+            };
+          }))
+        );
+      });
+    } catch (error) {
+      console.error('Loading podcast catalog failed:', error);
+      setLoadError(error instanceof Error ? error.message : 'تعذّر تحميل الكتالوج');
+      setLoading(false);
+    }
   }, [user]);
 
   // Topic rails are built from real episode titles. A podcast is never
@@ -331,6 +323,9 @@ export default function PodcastsPage() {
       supabase.from('episodes').select(select).ilike('title', '%لغة جسدك%').order('published_at', { ascending: false }).limit(20),
       supabase.from('episodes').select(select).ilike('title', '%الإقناع%').order('published_at', { ascending: false }).limit(30),
     ]);
+    [body, bodyAlt, influence].forEach((result) => {
+      if (result.error) console.warn('Loading curated podcast episodes failed:', result.error.message);
+    });
     const merge = (...groups: (typeof body.data | null)[]) => {
       const seen = new Set<string>();
       const merged: TopicEpisode[] = [];
@@ -376,7 +371,26 @@ export default function PodcastsPage() {
   useEffect(() => {
     fetchPodcasts();
     fetchContinueListening();
-    fetchTopicEpisodes();
+    let cancelled = false;
+    let idleId: number | undefined;
+    let timerId: number | undefined;
+    const loadTopics = () => {
+      if (!cancelled) void fetchTopicEpisodes();
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(loadTopics, { timeout: 5000 });
+    } else {
+      timerId = window.setTimeout(loadTopics, 1500);
+    }
+    return () => {
+      cancelled = true;
+      if (idleId !== undefined) win.cancelIdleCallback?.(idleId);
+      if (timerId !== undefined) window.clearTimeout(timerId);
+    };
   }, [fetchPodcasts, fetchContinueListening, fetchTopicEpisodes]);
 
   const toggleFavorite = useCallback(async (podcastId: string) => {
@@ -437,7 +451,7 @@ export default function PodcastsPage() {
         .filter((p) => p.category?.name_ar === category.name_ar)
         .sort((a, b) => a.title.localeCompare(b.title, 'ar')),
     })).filter((group) => group.podcasts.length > 0),
-    [categoryOptions, allPodcasts, episodeCovers]
+    [categoryOptions, allPodcasts]
   );
 
   // Everything except the level filter. The level chips are built from this
@@ -763,9 +777,24 @@ export default function PodcastsPage() {
         </div>
       )}
 
+      {loadError && allPodcasts.length > 0 && (
+        <div role="alert" className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200">
+          <span className="flex-1">تعذّر تحديث الكتالوج. المعروض آخر محتوى متاح.</span>
+          <button type="button" onClick={() => { void fetchPodcasts(); }} className="font-bold underline">
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
       {loading ? (
         <div className="flex items-center justify-center py-20">
           <div className="w-10 h-10 rounded-full border-4 border-primary-600 border-t-transparent animate-spin" />
+        </div>
+      ) : loadError && allPodcasts.length === 0 ? (
+        <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-error-200 bg-error-50 px-5 py-8 text-center text-error-700 dark:border-error-900/50 dark:bg-error-900/20 dark:text-error-300">
+          <p>تعذّر تحميل كتالوج البودكاست. تحقق من اتصالك وحاول مرة أخرى.</p>
+          <button type="button" onClick={() => { setLoading(true); void fetchPodcasts(); }} className="font-bold underline">
+            إعادة المحاولة
+          </button>
         </div>
       ) : hasActiveFilters ? (
         // Focused grid view when searching, filtering or browsing a topic
@@ -818,7 +847,7 @@ export default function PodcastsPage() {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {filteredPodcasts.slice(0, visibleCount).map((p) => (
-                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} episodeCover={episodeCovers.get(p.id)} />
+                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} />
               ))}
             </div>
           )}
@@ -874,17 +903,19 @@ export default function PodcastsPage() {
             </CarouselSection>
           )}
 
-          {/* Recommended for you */}
-          {recommended.length > 0 && (
+          {/* Personalized episodes & hosts (with explainable reasons and time filter) */}
+          {user ? (
+            <PersonalizedRecommendations mode="full" />
+          ) : recommended.length > 0 ? (
             <CarouselSection
               title="موصى لك"
               subtitle="بناءً على اهتماماتك"
             >
               {recommended.map((p) => (
-                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} episodeCover={episodeCovers.get(p.id)} compact />
+                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} compact />
               ))}
             </CarouselSection>
-          )}
+          ) : null}
 
           {/* Curated topic rails — real episodes, never a relabelled podcast */}
           {topicEpisodes['body-language'].length > 0 && (
@@ -920,7 +951,7 @@ export default function PodcastsPage() {
               }
             >
               {communicationPodcasts.slice(0, 12).map((p) => (
-                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} episodeCover={episodeCovers.get(p.id)} compact />
+                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} compact />
               ))}
             </CarouselSection>
           )}
@@ -941,7 +972,7 @@ export default function PodcastsPage() {
               }
             >
               {group.podcasts.slice(0, SECTION_SIZE).map((p) => (
-                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} episodeCover={episodeCovers.get(p.id)} compact />
+                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} compact />
               ))}
             </CarouselSection>
           ))}

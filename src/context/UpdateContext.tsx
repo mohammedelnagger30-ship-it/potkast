@@ -168,6 +168,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   }, [lastCheckedAt]);
 
   useEffect(() => {
+    if (!isNativeUpdateSupported()) return undefined;
     // GitHub is not on the critical path of opening the app. Wait for real idle
     // time so the release check cannot steal bandwidth from the first screen.
     let cancelled = false;
@@ -193,6 +194,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   }, [checkForUpdates]);
 
   useEffect(() => {
+    if (!isNativeUpdateSupported()) return undefined;
     const timer = window.setInterval(() => { void checkForUpdates(false); }, UPDATE_CHECK_INTERVAL_MS);
     const onVisible = () => {
       if (document.visibilityState === 'visible') void checkForUpdates(false);

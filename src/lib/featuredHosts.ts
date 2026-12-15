@@ -83,8 +83,7 @@ export const FEATURED_HOSTS: FeaturedPerson[] = [
     name: 'هلال السيد',
     title: 'صحفي ومقدم',
     specialty: 'حوارات سياسية واجتماعية',
-    photo:
-      'https://image.simplecastcdn.com/images/ddd74822-e0f6-4d20-8913-82bbf7c2e21a/635121e5-c810-415b-bdf7-8bda6de85214/3000x3000/29536135-1713457889268-01d3a2a95268a.jpg?aid=rss_feed',
+    photo: '',
     slug: 'helal-elsayed',
   },
   {

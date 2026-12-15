@@ -3,6 +3,7 @@ import { Layout } from '@/components/layout';
 import { Card, CardHeader } from '@/components/ui';
 import {
   Bell, BellOff, Lightbulb, Clock, Target, ChevronLeft, AlertCircle, Zap,
+  PauseCircle, CalendarClock,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -126,6 +127,31 @@ export default function NotificationSettingsPage() {
       : [...current, key];
     updateSetting('types_enabled', updated);
   };
+
+  const pauseUntil = async (days: number) => {
+    if (!settings || !user) return;
+    const until = days > 0
+      ? new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+    setSaving(true);
+    setSettings({ ...settings, paused_until: until });
+    await updateNotificationSettings(user.id, { paused_until: until });
+    setSaving(false);
+  };
+
+  const snoozeUntil = async (minutes: number) => {
+    if (!settings || !user) return;
+    const until = new Date(Date.now() + minutes * 60 * 1000).toISOString();
+    setSaving(true);
+    setSettings({ ...settings, snooze_until: until });
+    await updateNotificationSettings(user.id, { snooze_until: until });
+    setSaving(false);
+  };
+
+  const smartPauseActive = Boolean(
+    (settings?.paused_until && Date.parse(settings.paused_until) > Date.now())
+    || (settings?.snooze_until && Date.parse(settings.snooze_until) > Date.now()),
+  );
 
   if (loading) {
     return (
@@ -283,6 +309,106 @@ export default function NotificationSettingsPage() {
                 className="px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white text-sm font-bold"
                 dir="ltr"
               />
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Smart reminder controls */}
+      <Card className="mb-6">
+        <CardHeader
+          title="تذكير ذكي ومرن"
+          subtitle="إيقاف مؤقت للتوقف بهدوء، أو تأجيل تذكيرك عند الانشغال"
+        />
+        <div className="space-y-4">
+          {smartPauseActive && (
+            <div className="flex items-start gap-3 rounded-xl bg-primary-50 p-3 text-sm text-primary-800 dark:bg-primary-900/20 dark:text-primary-200">
+              <CalendarClock size={18} className="mt-0.5 shrink-0" />
+              <div>
+                <p className="font-bold">التذكيرات مؤقتة الآن</p>
+                <p className="mt-0.5 text-xs opacity-80">
+                  لن تفقد سلسلتك أو تتراجع أهدافك بسبب الإيقاف المؤقت.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div>
+            <p className="mb-2 text-xs font-bold text-neutral-500 dark:text-neutral-400">إيقاف مؤقت</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { label: 'يوم واحد', days: 1 },
+                { label: 'أسبوع', days: 7 },
+                { label: 'إلغاء الإيقاف', days: 0 },
+              ].map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void pauseUntil(option.days)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 px-2 py-2.5 text-xs font-bold text-neutral-700 hover:border-primary-300 hover:text-primary-600 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300"
+                >
+                  {option.days === 0 ? <Bell size={14} /> : <PauseCircle size={14} />}
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-bold text-neutral-500 dark:text-neutral-400">أعد تذكيري لاحقاً</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[30, 60, 180].map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void snoozeUntil(minutes)}
+                  className="rounded-xl border border-neutral-200 px-2 py-2.5 text-xs font-bold text-neutral-700 hover:border-primary-300 hover:text-primary-600 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300"
+                >
+                  {minutes < 60 ? `${minutes} دقيقة` : minutes === 60 ? 'ساعة واحدة' : '٣ ساعات'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-neutral-50 p-4 dark:bg-neutral-800/50">
+            <div>
+              <p className="text-sm font-semibold text-neutral-900 dark:text-white">نافذة تذكير مرنة</p>
+              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                يمكن إرسال التذكير خلال النافذة دون ضغط على وقت واحد دقيق
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => updateSetting('flexible_reminders', settings?.flexible_reminders === false)}
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-all ${
+                settings?.flexible_reminders !== false ? 'bg-success-500' : 'bg-neutral-300 dark:bg-neutral-600'
+              }`}
+              aria-label="تفعيل النافذة المرنة للتذكير"
+            >
+              <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${
+                settings?.flexible_reminders !== false ? 'left-1' : 'right-1'
+              }`} />
+            </button>
+          </div>
+
+          {settings?.flexible_reminders !== false && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-100 p-3 dark:border-neutral-800">
+              <p className="text-xs font-bold text-neutral-600 dark:text-neutral-300">مدة النافذة</p>
+              <select
+                value={Math.min(240, Math.max(15, settings?.flexible_window_minutes || 60))}
+                onChange={(event) => updateSetting('flexible_window_minutes', Number(event.target.value))}
+                disabled={saving}
+                className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm font-bold text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+              >
+                {[15, 30, 60, 90, 120, 180, 240].map((minutes) => (
+                  <option key={minutes} value={minutes}>
+                    {minutes < 60 ? `${minutes} دقيقة` : `${minutes / 60} ساعة`}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
         </div>

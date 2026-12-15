@@ -29,7 +29,7 @@ const segmentBounds = segments.map((_, index) => {
   return { start, end, mid: (start + end) / 2 };
 });
 
-export function DailyWheel() {
+export function DailyWheel({ className = '' }: { className?: string } = {}) {
   const { user } = useAuth();
   const [todaySpin, setTodaySpin] = useState<WheelSpin | null>(null);
   const [spinning, setSpinning] = useState(false);
@@ -97,7 +97,7 @@ export function DailyWheel() {
   };
 
   return (
-    <Card className="mb-6">
+    <Card className={className}>
       <CardHeader
         title="عجلة الجوائز اليومية"
         subtitle={todaySpin ? 'لقد أدرت العجلة اليوم — عُد غداً!' : 'أدر العجلة واربح جائزة عشوائية'}

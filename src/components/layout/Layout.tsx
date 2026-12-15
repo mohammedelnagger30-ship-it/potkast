@@ -10,15 +10,18 @@ import { useVideoPlayer } from '@/context/VideoPlayerContext';
 import { useAppShell } from '@/hooks/useAppShell';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { WebLayout } from './WebLayout';
+import { Breadcrumb } from './Breadcrumb';
 
 interface LayoutProps {
   title: string;
   children: ReactNode;
-  /** Dashboards need the full width; reading pages stay comfortably narrow. */
+  /** Use the full page width (default). */
   wide?: boolean;
+  /** Hides the default page title bar (use when the page renders its own hero). */
+  hideHeader?: boolean;
 }
 
-export function Layout({ title, children, wide = false }: LayoutProps) {
+export function Layout({ title, children, wide = true, hideHeader = false }: LayoutProps) {
   const { currentEpisode } = useAudioPlayer();
   const { currentVideo } = useVideoPlayer();
   const shell = useAppShell();
@@ -27,7 +30,7 @@ export function Layout({ title, children, wide = false }: LayoutProps) {
 
   // Desktop web gets the standalone website shell. The APK and phone-sized web
   // viewports share the mobile player shell, with web-only features still gated.
-  if (shell === 'desktop') return <WebLayout title={title} wide={wide}>{children}</WebLayout>;
+  if (shell === 'desktop') return <WebLayout title={title} wide={wide} hideHeader={hideHeader}>{children}</WebLayout>;
 
   // A YouTube video docks the same bottom bar in "audio only" mode, so the page
   // needs the same extra room as a podcast episode.
@@ -46,7 +49,10 @@ export function Layout({ title, children, wide = false }: LayoutProps) {
             hasPlayer ? 'pb-44 lg:pb-28' : 'pb-28 lg:pb-8'
           }`}
         >
-          <div className={wide ? 'max-w-[1400px] mx-auto w-full' : 'max-w-5xl mx-auto w-full'}>{children}</div>
+          <div className="mx-auto w-full max-w-none">
+            <Breadcrumb title={title} />
+            {children}
+          </div>
         </main>
       </div>
 

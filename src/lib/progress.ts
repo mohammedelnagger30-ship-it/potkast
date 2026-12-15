@@ -3,6 +3,14 @@ import { supabase } from '@/lib/supabase';
 export const PROGRESS_CHANGED_EVENT = 'nammy:progress-changed';
 /** Fired for every credited second, without forcing a deep history reload. */
 export const LISTENING_CREDITED_EVENT = 'nammy:listening-credited';
+/** Fired when the server pays video minutes, so the feed can show the reward. */
+export const VIDEO_CREDITED_EVENT = 'nammy:video-credited';
+
+export interface VideoCreditEventDetail {
+  seconds: number;
+  xp: number;
+  totalMinutes: number;
+}
 
 export function notifyProgressChanged() {
   window.dispatchEvent(new Event(PROGRESS_CHANGED_EVENT));
@@ -11,6 +19,10 @@ export function notifyProgressChanged() {
 export function notifyListeningCredited(seconds: number) {
   if (seconds <= 0) return;
   window.dispatchEvent(new CustomEvent(LISTENING_CREDITED_EVENT, { detail: { seconds } }));
+}
+
+export function notifyVideoCredited(detail: VideoCreditEventDetail) {
+  window.dispatchEvent(new CustomEvent<VideoCreditEventDetail>(VIDEO_CREDITED_EVENT, { detail }));
 }
 
 /** A listening row with the relations needed to work out per-host progress. */

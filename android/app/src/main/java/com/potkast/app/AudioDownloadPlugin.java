@@ -1,10 +1,18 @@
 package com.potkast.app;
 
 import android.app.DownloadManager;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.Context;
 import android.database.Cursor;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Build;
 import android.os.Environment;
+import android.os.StatFs;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -105,9 +113,13 @@ public class AudioDownloadPlugin extends Plugin {
         request.setDescription("جارٍ الحفظ للاستماع بدون إنترنت");
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
         request.setDestinationInExternalFilesDir(getContext(), Environment.DIRECTORY_MUSIC, safeName(episodeId));
+        boolean automatic = call.getBoolean("automatic", false);
         request.setAllowedOverMetered(true);
-        request.setAllowedOverRoaming(true);
-        request.setRequiresCharging(false);
+        request.setAllowedOverRoaming(!automatic);
+        if (automatic) {
+            request.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI);
+        }
+        request.setRequiresCharging(automatic);
         request.setRequiresDeviceIdle(false);
 
         try {
@@ -120,6 +132,49 @@ public class AudioDownloadPlugin extends Plugin {
         } catch (Exception ex) {
             call.reject("Could not start episode download", ex);
         }
+    }
+
+    @PluginMethod
+    public void conditions(PluginCall call) {
+        boolean online = false;
+        boolean wifi = false;
+        ConnectivityManager connectivity = (ConnectivityManager) getContext()
+                .getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (connectivity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Network network = connectivity.getActiveNetwork();
+            NetworkCapabilities capabilities = network == null
+                    ? null
+                    : connectivity.getNetworkCapabilities(network);
+            if (capabilities != null) {
+                online = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+                wifi = online && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+            }
+        }
+
+        boolean charging = false;
+        Intent battery = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (battery != null) {
+            int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            charging = status == BatteryManager.BATTERY_STATUS_CHARGING
+                    || status == BatteryManager.BATTERY_STATUS_FULL;
+        }
+
+        long availableBytes = -1L;
+        File storage = getContext().getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        if (storage == null) storage = getContext().getFilesDir();
+        if (storage != null) {
+            StatFs stats = new StatFs(storage.getAbsolutePath());
+            availableBytes = stats.getAvailableBytes();
+        }
+
+        JSObject result = new JSObject();
+        result.put("online", online);
+        result.put("wifi", wifi);
+        result.put("charging", charging);
+        result.put("availableBytes", availableBytes);
+        result.put("supported", true);
+        call.resolve(result);
     }
 
     @PluginMethod

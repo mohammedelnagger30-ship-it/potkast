@@ -5,17 +5,17 @@
 | البند | الحالة | الدليل |
 |---|---|---|
 | روابط الصوت `http` | ✅ **مطبّق** | `episodes_http = 0` |
-| صلاحيات `service_role` | ✅ **مطبّق** | 39 جدولًا كلها قابلة للقراءة |
-| سجل الميجريشنز | ✅ **موثّق** | 107 ميجريشن مسجّلة في `schema_migrations` |
-| تدقيق المخطط | ✅ **نظيف** | 107 ميجريشن / 39 جدول / 61 دالة، كل الأجسام مطابقة |
+| صلاحيات `service_role` | ✅ **مطبّق** | 50 جدولًا كلها قابلة للقراءة |
+| سجل الميجريشنز | ✅ **موثّق** | 119 ميجريشن مسجّلة في `schema_migrations` |
+| تدقيق المخطط | ✅ **نظيف** | 119 ميجريشن / 50 جدول / 73 دالة، كل الأجسام مطابقة |
 | 43 بودكاست بدون حلقات | ✅ **مستبدَل** | 35 بودكاست حقيقي + 5,646 حلقة، والـ43 اتمسحوا |
 | تكرار الصوت داخل نفس البودكاست | ✅ **مطبّق** | 123 صف مكرر اتمسح |
 | بودكاست بدون تصنيف | ✅ **مطبّق** | `0` صف |
-| cron بيسأل دالة مش منشورة كل دقيقة | ✅ **موقوف** | `trigger_daily_digest()` بترجع `0` من غير أي طلب |
-| نشر `daily-digest` | ✅ **منشورة** | ترجّع `503 CRON_SECRET not configured` لحد ما السر يتظبط |
-| سر الـcron | ⏳ يدوي | `app_secrets` فاضي، والدالة مستنية `CRON_SECRET` |
-| أزواج VAPID / FCM | ⏳ يدوي | مفاتيح الدفع غير موجودة أصلًا (0 secrets) |
-| صور المقدمين والبودكاست | ✅ **مطبّق** | 227/227 مقدم و873/873 بودكاست بصور شغّالة |
+| cron بيسأل الدالة كل دقيقة | ✅ **شغّال** | `trigger_daily_digest()` بتبعت بالسر و`net._http_response` بترجع 200 |
+| نشر `daily-digest` | ✅ **نشطة** | بترفض الطلبات من غير السر (`401`) والـcron بيبعتها بالسر الصح |
+| سر الـcron | ✅ **مطبّق** | `CRON_SECRET` في أسرار الدالة + صف واحد في `app_secrets` |
+| أزواج VAPID / FCM | ✅ **مطبّق** | `VAPID_PRIVATE_KEY` و`FCM_SERVICE_ACCOUNT` موجودان من 2026-12-09 |
+| صور المقدمين والبودكاست | ✅ **مطبّق** | 229/229 مقدم و873/873 بودكاست بصور شغّالة |
 | إعادة نشر الويب | ✅ **منشور** | `sitemap.xml` و`robots.txt` بقوا 200 |
 
 ## 1) روابط الصوت http → https
@@ -205,56 +205,25 @@ authenticated → يستطيع تنفيذها
 تم التأكيد: آخر `net._http_response` عند `02:07`، والـcron لسه بينجح كل دقيقة
 في أقل من 10ms وبيرجّع `0`.
 
-## 9) الخطوات اليدوية المتبقية
+## 9) الـcron والإشعارات — مكتمل
 
-آخر فحص إنتاج (`npm run check:critical`): **8 من 10 ناجحة**. اللي فضل
-خطوتان بس:
+`npm run check:critical` بقى **10/10**، ومفيش خطوات يدوية متبقية هنا.
 
-1. `app_secrets.cron_secret` لسه فاضي.
-2. مفيش أي إشعار اتسجّل له `push_attempts > 0` (39 إشعار معلّق مستني).
+- `CRON_SECRET` اتولّد عشوائيًا (64 حرف hex) واتحط في المكانين: سر الـEdge
+  Function، وصف واحد في `app_secrets.cron_secret`. مش موجود في الكود ولا في
+  المستودع.
+- `daily-digest` منشورة ونشطة (`verify_jwt=false`)، وبترفض أي طلب من غير
+  السر (`401 Unauthorized`). الـcron بيبعتها بالسر الصح كل دقيقة.
+- `cron.job_run_details`: آخر تشغيلات `sada-daily-digest` كلها `succeeded`.
+- `net._http_response`: أول طلبات بعد ضبط السر رجّعت **200**.
+- `notifications`: 53 إشعار اتسجّل لهم `push_attempts > 0`، يعني الإرسال
+  الفعلي بقى شغّال بدل ما يفضل معلّق.
+- الأجهزة المسجّلة: `notification_settings` فيها صف مفعّل واحد عنده
+  `device_token` (جهاز واحد)، ومفيش اشتراكات Web Push.
 
-### أ) الوضع الحالي
-
-- `daily-digest` **منشورة** وترجّع `503 {"error":"CRON_SECRET not configured"}`،
-  يعني `CRON_SECRET` مش متظبط على الدالة.
-- `sitemap.xml` و`robots.txt` بقوا **200** على الإنتاج وفيهم سطر `Sitemap:`.
-- مفاتيح الدفع (`VAPID_PRIVATE_KEY` و`FCM_SERVICE_ACCOUNT`) لسه مش موجودة.
-  الـ`VAPID_PUBLIC_KEY` المثبّت في الكود مربوط بالمفتاح القديم، فتغييره
-  محتاج إعادة نشر الويب.
-
-**متحطّش `cron_secret` قبل ما مفاتيح الدفع تتظبط**: الـcron بيشتغل كل دقيقة،
-وأول ما الدالة تلاقي السر هتحاول تدفع الإشعارات المعلّقة، وتفشل بـ
-`vapid-private-key-missing` وتستهلك محاولاتها الخمس.
-
-### ب) المطلوب بالترتيب
-
-```bash
-supabase secrets set VAPID_PRIVATE_KEY=<المفتاح الخاص المطابق للـpublic key في index.ts>
-supabase secrets set FCM_SERVICE_ACCOUNT=<json>
-supabase secrets set CRON_SECRET=<secret-قوي-32-حرفًا-على-الأقل>
-supabase functions deploy daily-digest --no-verify-jwt
-```
-
-وبعدين نفس سر الـcron في قاعدة البيانات:
-
-```sql
-INSERT INTO public.app_secrets (name, value)
-VALUES ('cron_secret', '<نفس السر>')
-ON CONFLICT (name) DO UPDATE SET value = excluded.value, updated_at = now();
-```
-
-### ج) تأكيد الـcron
-
-الوظيفتان موجودتان وشغّالتان بالفعل:
-
-```sql
-SELECT jobname, schedule, active FROM cron.job WHERE jobname LIKE 'sada-%';
--- sada-assign-daily-missions | 5 * * * *  | t
--- sada-daily-digest          | * * * * *  | t
-```
-
-بعد أول تشغيل ناجح لازم تلاقي `push_attempts > 0` في `notifications`.
-
+مفاتيح الدفع (`VAPID_PRIVATE_KEY` و`FCM_SERVICE_ACCOUNT`) كانت متظبطة أصلًا
+كأسرار للـEdge Function من 2026-12-09، والـ`VAPID_PUBLIC_KEY` المثبّت في
+الكود هو المقابل للمفتاح الخاص.
 
 ## 10) صور المقدمين والبودكاست
 
@@ -277,6 +246,9 @@ SELECT jobname, schedule, active FROM cron.job WHERE jobname LIKE 'sada-%';
   للبودكاست: El Maher Mindset، ملعبنا، منّا وفينا، مغرب ستارز،
   The Viral Room، The Smashi Green Show.
 - 12 رابط فيهم `&amp;` اتنضفوا (`hosts` و`podcasts`).
+- صور المقدمين الشخصية اتظبطت كمان في 103 حالة كان فيها `cover_url` فاضي
+  أو `picsum` أو رابط ميت → غلاف أفضل بودكاست للمقدم ← صورته ← أفاتار.
+  دلوقتي 227/227 عندهم غلاف شغّال غير الصورة الشخصية.
 
 **الأدوات**:
 
@@ -293,14 +265,15 @@ npm run podcasts:covers         # استبدال غلاف بودكاست ميت 
 `scripts/lib/imageChecks.test.mjs`، وسكربتات الإصلاح في `scripts/fix-host-images.mjs`
 و`scripts/fix-podcast-covers.mjs`.
 
-**النتيجة الحالية**: 227/227 مقدم و873/873 بودكاست بصور قابلة للوصول.
-10 صور بترفض الفحص الآلي (403/429 حماية hotlink) لكنها موجودة، و6 روابط
-مكررة مقصودة (نفس المقدم/السلسلة).
+**النتيجة الحالية**: 229/229 مقدم و873/873 بودكاست بصور قابلة للوصول
+(صور المقدمين + أغلفتهم)، و0 مخالفة لقواعد الروابط. 12 صورة بترفض الفحص
+الآلي (401/403/429 حماية hotlink) لكنها موجودة، و6 روابط مكررة مقصودة
+(نفس المقدم/السلسلة).
 
 ## التحقق النهائي
 
 ```bash
-npm run check:critical   # 10 فحوصات إنتاج (8 ناجحة، 2 مستنيين الأسرار/الدفع)
+npm run check:critical   # 10 فحوصات إنتاج — كلها ناجحة
 npm run check:images     # كل مقدم وبودكاست عنده صورة قابلة للوصول
 npm run db:audit         # مطابقة المخطط + أجسام الدوال
 ```
@@ -310,24 +283,34 @@ npm run db:audit         # مطابقة المخطط + أجسام الدوال
 ```
 PASS  audio URLs upgraded to https — remaining=0
 PASS  service_role table privileges — all reachable
-FAIL  app_secrets.cron_secret present — rows=0
-PASS  daily-digest function deployed — 503 {"error":"CRON_SECRET not configured"}
-FAIL  push attempts recorded — recent=39
+PASS  app_secrets.cron_secret present — rows=1
+PASS  daily-digest function deployed — 401 {"error":"Unauthorized"}
+PASS  push attempts recorded — recent=50
 PASS  production sitemap.xml — 200 application/xml
 PASS  production robots.txt has Sitemap: — 200
 PASS  catalog: no episode-less podcasts — remaining=0
 PASS  catalog: podcasts have host and category — orphans=0
-PASS  catalog: hosts and podcasts have images — hosts=227 podcasts=873 broken=0
+PASS  catalog: hosts and podcasts have images — hosts=229 podcasts=873 broken=0
 ```
+
+آخر 12 ميجريشن محلية كانت لسه مش مطبقة واتطبقت في الإنتاج بتاريخ 2026-12-12:
+`episode_learning_reviews`، `flexible_weekly_goals`، `weekly_progress_reports`،
+`private_friend_challenges`، `adaptive_learning_diagnostics`،
+`episode_skip_markers`، `add_mostafa_mahmoud_catalog`،
+`episode_transcripts_and_player_sync`، `personal_review_and_guided_sessions`،
+`recommendation_feedback`، `smart_notification_controls`،
+`add_almuhajir_presenters`. وسجل الميجريشنز اتحدّث. `npm run db:audit`
+بيأكد: **119/119 ميجريشن مطبقة، 50 جدول، 73 دالة، وكل أجسام الدوال مطابقة
+للمستودع**.
 
 فحوصات الكود المحلي:
 
 ```
 npm run typecheck        ✅
-npm test                 ✅ 22/22
+npm test                 ✅ 57/57
 npm run build            ✅ + sitemap مولّد
 npx cap copy android     ✅
-npm run release:check    ✅ (7 ملفات، v1.10.7، versionCode 28)
+npm run release:check    ✅ (7 ملفات، v1.10.8، versionCode 29)
 ```
 
 ## ملاحظات
@@ -344,5 +327,5 @@ npm run release:check    ✅ (7 ملفات، v1.10.7، versionCode 28)
   `scripts/check-images.mjs` (فحص صور الكتالوج)،
   `scripts/fix-host-images.mjs` (إصلاح صور المقدمين)،
   `scripts/fix-podcast-covers.mjs` (تجديد أغلفة البودكاست الميتة).
-- الـPAT اللي اتستخدم في تشغيل الميجريشنز لازم يتلغى من
-  Supabase → Account → Access Tokens بعد ما تخلص كل الخطوات اليدوية.
+- الـPAT اللي اتستخدم في تشغيل الميجريشنز وضبط السر لازم يتلغى من
+  Supabase → Account → Access Tokens دلوقتي؛ كل الخطوات اليدوية خلصت.

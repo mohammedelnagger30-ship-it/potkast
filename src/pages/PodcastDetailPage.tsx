@@ -24,7 +24,7 @@ import {
 import { Layout } from '@/components/layout';
 import { Badge, Button, Percent } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
-import { useAudioPlayer } from '@/context/AudioPlayerContext';
+import { useAudioPlayer, useAudioProgress } from '@/context/AudioPlayerContext';
 import { DownloadButton, DownloadPodcastButton } from '@/components/DownloadButton';
 import { useVideoPlayer } from '@/context/VideoPlayerContext';
 import { youtubeIdForEpisode } from '@/lib/episodeYoutubeMap';
@@ -157,7 +157,8 @@ export default function PodcastDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const { currentEpisode, isPlaying, currentTime, duration, togglePlay, playEpisode } = useAudioPlayer();
+  const { currentEpisode, isPlaying, togglePlay, playEpisode } = useAudioPlayer();
+  const { currentTime, duration } = useAudioProgress();
   const { playVideo, currentVideo } = useVideoPlayer();
   const pathIntent = useMemo(
     () => getLearningPathPlaybackIntent(location.state),
@@ -534,8 +535,9 @@ export default function PodcastDetailPage() {
   if (loading) {
     return (
       <Layout title="البودكاست">
-        <div className="flex items-center justify-center py-20">
+        <div role="status" aria-live="polite" className="flex flex-col items-center justify-center gap-3 py-20">
           <div className="w-10 h-10 rounded-full border-4 border-primary-600 border-t-transparent animate-spin" />
+          <p className="text-sm font-semibold text-neutral-500 dark:text-neutral-400">جارٍ تحميل البودكاست والحلقات...</p>
         </div>
       </Layout>
     );

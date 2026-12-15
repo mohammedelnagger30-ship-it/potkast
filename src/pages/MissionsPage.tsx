@@ -5,10 +5,20 @@ import { Card, ProgressBar } from '@/components/ui';
 import { MissionCard } from '@/components/MissionCard';
 import { ConfettiLoader } from '@/components/Confetti';
 import { useAuth } from '@/context/AuthContext';
+import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { supabase } from '@/lib/supabase';
 import { localDateKey, localDateKeyFromIso, previousLocalDateKey } from '@/lib/appDate';
-import { AlertCircle, CheckCircle2, Clock, Flame, Plus, RefreshCw, ShieldCheck, Target, X, Zap } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Clock, Flame, Headphones, Plus, RefreshCw, ShieldCheck, Target, Trash2, X, Zap } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Badge, Button } from '@/components/ui';
+import {
+  readMomentTasks,
+  removeMomentTask,
+  toggleMomentTaskComplete,
+  type MomentTask,
+} from '@/lib/playerMoments';
+import { formatTime } from '@/types/podcast';
+import { buildGuidedSessionPlan, type GuidedSessionBudget } from '@/lib/guidedLearningSession';
 import {
   acceptMission,
   startMission,
@@ -41,6 +51,7 @@ const tabs: TabConfig[] = [
 
 export default function MissionsPage() {
   const { user, signOut } = useAuth();
+  const { playEpisode, setSleepTimer } = useAudioPlayer();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<TabKey>('daily');
@@ -54,6 +65,107 @@ export default function MissionsPage() {
   const [showAvailable, setShowAvailable] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [momentTasks, setMomentTasks] = useState<MomentTask[]>(() =>
+    user?.id ? readMomentTasks(user.id) : [],
+  );
+  const [guidedBudget, setGuidedBudget] = useState<GuidedSessionBudget>(15);
+  const [guidedLoading, setGuidedLoading] = useState(false);
+  const [guidedSaving, setGuidedSaving] = useState(false);
+  const [guidedEpisode, setGuidedEpisode] = useState<Mission['linked_episode'] | null>(null);
+  const [guidedMission, setGuidedMission] = useState<Mission | null>(null);
+  const [guidedPathTitle, setGuidedPathTitle] = useState<string | null>(null);
+  const [guidedPathId, setGuidedPathId] = useState<string | null>(null);
+  const [guidedSessionId, setGuidedSessionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMomentTasks(user?.id ? readMomentTasks(user.id) : []);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user) {
+      setGuidedEpisode(null);
+      setGuidedMission(null);
+      setGuidedPathTitle(null);
+      setGuidedPathId(null);
+      return;
+    }
+    let cancelled = false;
+    setGuidedLoading(true);
+    void (async () => {
+      const [enrollmentResult, progressResult, missionResult] = await Promise.all([
+        supabase
+          .from('user_path_enrollments')
+          .select('path_id,path:learning_paths(id,title)')
+          .eq('user_id', user.id)
+          .is('completed_at', null)
+          .limit(20),
+        supabase
+          .from('user_path_step_progress')
+          .select('step_id')
+          .eq('user_id', user.id),
+        supabase
+          .from('missions')
+          .select('*')
+          .in('type', ['daily', 'weekly'])
+          .lte('duration_minutes', guidedBudget)
+          .order('duration_minutes', { ascending: true })
+          .limit(20),
+      ]);
+
+      if (cancelled) return;
+      const completedStepIds = new Set(
+        ((progressResult.data || []) as Array<{ step_id: string }>).map((row) => row.step_id),
+      );
+      const enrollmentRows = (enrollmentResult.data || []) as Array<{
+        path_id: string;
+        path: { id: string; title: string } | Array<{ id: string; title: string }> | null;
+      }>;
+      const enrollment = enrollmentRows[0];
+      const path = Array.isArray(enrollment?.path) ? enrollment.path[0] : enrollment?.path;
+
+      let nextEpisode: Mission['linked_episode'] | null = null;
+      if (path) {
+        const { data: stepData } = await supabase
+          .from('learning_path_steps')
+          .select('id,linked_episode_id,step_order')
+          .eq('path_id', path.id)
+          .order('step_order', { ascending: true });
+        const steps = (stepData || []) as Array<{ id: string; linked_episode_id: string | null; step_order: number }>;
+        const nextStep = steps.find((step) => !completedStepIds.has(step.id) && step.linked_episode_id);
+        if (nextStep?.linked_episode_id) {
+          const { data: episodeData } = await supabase
+            .from('episodes')
+            .select('*')
+            .eq('id', nextStep.linked_episode_id)
+            .maybeSingle();
+          nextEpisode = (episodeData as Mission['linked_episode']) || null;
+        }
+      }
+
+      if (!nextEpisode) {
+        const { data: episodeData } = await supabase
+          .from('episodes')
+          .select('*')
+          .not('audio_url', 'is', null)
+          .neq('audio_url', '')
+          .order('published_at', { ascending: false })
+          .limit(1);
+        nextEpisode = ((episodeData || [])[0] as Mission['linked_episode']) || null;
+      }
+
+      const missions = (missionResult.data || []) as Mission[];
+      const mission = missions.find((item) => !nextEpisode?.id || item.linked_episode_id !== nextEpisode.id)
+        || missions[0]
+        || null;
+      setGuidedEpisode(nextEpisode);
+      setGuidedMission(mission);
+      setGuidedPathTitle(path?.title || null);
+      setGuidedPathId(path?.id || null);
+    })().finally(() => {
+      if (!cancelled) setGuidedLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [user, guidedBudget]);
 
   // Daily assignment is a server action now: it uses the user's local day,
   // enforces one mission per difficulty and cannot be forged from the browser.
@@ -271,6 +383,83 @@ export default function MissionsPage() {
     }
   };
 
+  const guidedPlan = buildGuidedSessionPlan(
+    guidedBudget,
+    guidedEpisode?.duration_seconds || 0,
+    guidedEpisode?.title || 'حلقة مختارة لك',
+    !!guidedMission,
+    guidedPathTitle,
+  );
+
+  const createGuidedSession = async () => {
+    if (!user) {
+      navigate('/auth');
+      return;
+    }
+    setGuidedSaving(true);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const payload = {
+        user_id: user.id,
+        planned_minutes: guidedPlan.plannedMinutes,
+        episode_id: guidedEpisode?.id || null,
+        mission_id: guidedMission?.id || null,
+        path_id: guidedPathId,
+        reflection_prompt: guidedPlan.reflectionPrompt,
+        planned_payload: {
+          listeningMinutes: guidedPlan.listeningMinutes,
+          partialListen: guidedPlan.partialListen,
+          missionMinutes: guidedPlan.missionMinutes,
+          reflectionMinutes: guidedPlan.reflectionMinutes,
+        },
+        status: 'started',
+        started_at: new Date().toISOString(),
+      };
+      const { data, error } = await supabase
+        .from('guided_learning_sessions')
+        .insert(payload)
+        .select('id')
+        .single();
+      if (error) throw error;
+      setGuidedSessionId((data as { id: string }).id);
+      setActionNotice('تم تجهيز جلسة التعلّم الموجهة. ابدأ الاستماع الآن.');
+      if (guidedEpisode?.id) {
+        playEpisode(guidedEpisode, guidedEpisode.podcast);
+        setSleepTimer(guidedPlan.listeningMinutes);
+        navigate('/player');
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'تعذّر إنشاء الجلسة الموجهة');
+    } finally {
+      setGuidedSaving(false);
+    }
+  };
+
+  const completeGuidedSession = async () => {
+    if (!user || !guidedSessionId) return;
+    setGuidedSaving(true);
+    setActionError(null);
+    try {
+      const { error } = await supabase
+        .from('guided_learning_sessions')
+        .update({
+          status: 'completed',
+          completed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', guidedSessionId)
+        .eq('user_id', user.id);
+      if (error) throw error;
+      setGuidedSessionId(null);
+      setActionNotice('تم تسجيل اكتمال جلسة التعلّم الموجهة.');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'تعذّر اكتمال الجلسة');
+    } finally {
+      setGuidedSaving(false);
+    }
+  };
+
   return (
     <Layout title="المهام">
       <ConfettiLoader />
@@ -318,6 +507,96 @@ export default function MissionsPage() {
           <p className="text-xs text-neutral-500 dark:text-neutral-400">أيام متتالية</p>
         </Card>
       </div>
+
+      <Card className="mb-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-2 text-sm font-extrabold text-neutral-900 dark:text-white">
+              <Target size={17} className="text-primary-600" />
+              جلسة تعلّم موجهة
+            </p>
+            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+              يرتب التطبيق حلقة ومهمة وتأملًا مناسبين للوقت ومسارك.
+            </p>
+          </div>
+          {guidedSessionId && (
+            <Badge variant="success" size="sm">الجلسة نشطة</Badge>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {([15, 30, 45, 60] as GuidedSessionBudget[]).map((minutes) => (
+            <button
+              key={minutes}
+              type="button"
+              onClick={() => setGuidedBudget(minutes)}
+              className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                guidedBudget === minutes
+                  ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+                  : 'border-neutral-200 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300'
+              }`}
+            >
+              {minutes} دقيقة
+            </button>
+          ))}
+        </div>
+
+        {guidedLoading ? (
+          <div className="mt-4 flex items-center gap-2 text-sm text-neutral-500">
+            <RefreshCw size={16} className="animate-spin" /> جارٍ ترتيب الجلسة…
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
+              <p className="text-[11px] text-neutral-400">الاستماع</p>
+              <p className="mt-1 text-sm font-bold text-neutral-800 dark:text-neutral-100">
+                {guidedEpisode?.title || 'حلقة توصية'}
+              </p>
+              <p className="mt-1 text-xs text-primary-600 dark:text-primary-400">
+                {guidedPlan.listeningMinutes} دقيقة{guidedPlan.partialListen ? ' من مقتطفات الحلقة' : ''}
+              </p>
+            </div>
+            <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
+              <p className="text-[11px] text-neutral-400">التطبيق العملي</p>
+              <p className="mt-1 text-sm font-bold text-neutral-800 dark:text-neutral-100">
+                {guidedMission?.title || 'مهمة قصيرة مقترحة'}
+              </p>
+              {guidedMission && <p className="mt-1 text-xs text-primary-600 dark:text-primary-400">{guidedPlan.missionMinutes} دقيقة</p>}
+            </div>
+            <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
+              <p className="text-[11px] text-neutral-400">التأمل</p>
+              <p className="mt-1 text-sm leading-5 text-neutral-700 dark:text-neutral-200">
+                {guidedPlan.reflectionPrompt}
+              </p>
+              <p className="mt-1 text-xs text-primary-600 dark:text-primary-400">{guidedPlan.reflectionMinutes} دقيقة</p>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {guidedSessionId ? (
+            <Button
+              size="sm"
+              variant="primary"
+              leftIcon={<CheckCircle2 size={16} />}
+              onClick={() => void completeGuidedSession()}
+              disabled={guidedSaving}
+            >
+              أكملت الجلسة
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="primary"
+              leftIcon={<Headphones size={16} />}
+              onClick={() => void createGuidedSession()}
+              disabled={guidedLoading || guidedSaving || !guidedEpisode}
+            >
+              ابدأ الجلسة
+            </Button>
+          )}
+        </div>
+      </Card>
 
       {/* Today's progress */}
       {todayStats.total > 0 && (
@@ -474,6 +753,77 @@ export default function MissionsPage() {
                 </Button>
               )}
             </div>
+          )}
+          {/* Listening-moment personal tasks created from PlayerPage */}
+          {momentTasks.length > 0 && (
+            <Card className="mt-6">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <Headphones size={18} className="text-primary-600 dark:text-primary-400" />
+                  <h2 className="text-base font-extrabold text-neutral-900 dark:text-white">
+                    مهام أنشأتها من لحظات الاستماع
+                  </h2>
+                </div>
+                <Badge variant="primary" size="sm">
+                  {momentTasks.filter((t) => t.completed).length}/{momentTasks.length}
+                </Badge>
+              </div>
+              <div className="space-y-2">
+                {momentTasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className={`flex items-start justify-between gap-3 rounded-2xl border p-3 transition ${
+                      task.completed
+                        ? 'border-success-200 bg-success-50/50 opacity-75 dark:border-success-900/40 dark:bg-success-900/10'
+                        : 'border-neutral-100 bg-neutral-50/70 dark:border-neutral-800 dark:bg-neutral-800/40'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => user?.id && setMomentTasks(toggleMomentTaskComplete(user.id, task.id))}
+                        aria-label={task.completed ? 'إلغاء الإكمال' : 'تحديد كمكتمل'}
+                        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition ${
+                          task.completed
+                            ? 'bg-success-500 text-white'
+                            : 'border-2 border-primary-400 text-transparent hover:border-primary-600'
+                        }`}
+                      >
+                        <Check size={13} strokeWidth={3} />
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <p className={`text-sm font-bold ${task.completed ? 'line-through text-neutral-500' : 'text-neutral-900 dark:text-white'}`}>
+                          {task.title}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+                          <span className="truncate max-w-xs">{task.episodeTitle}</span>
+                          <span>•</span>
+                          <span dir="ltr" className="font-bold tabular-nums text-primary-600 dark:text-primary-400">
+                            {formatTime(task.timestampSeconds)}
+                          </span>
+                          {task.podcastId && (
+                            <>
+                              <span>•</span>
+                              <Link to={`/podcasts/${task.podcastId}`} className="font-bold text-primary-600 hover:underline">
+                                افتح الحلقة
+                              </Link>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => user?.id && setMomentTasks(removeMomentTask(user.id, task.id))}
+                      aria-label="حذف المهمة"
+                      className="rounded-lg p-1.5 text-neutral-400 hover:bg-error-50 hover:text-error-500 dark:hover:bg-error-900/20 shrink-0"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </Card>
           )}
         </>
       )}

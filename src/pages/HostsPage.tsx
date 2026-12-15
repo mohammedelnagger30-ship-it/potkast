@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Search, X, ArrowUpDown, RotateCcw } from 'lucide-react';
 import { Layout } from '@/components/layout';
 import { HostCard } from '@/components/HostCard';
+import { PersonalizedRecommendations } from '@/components/PersonalizedRecommendations';
 import { loadHostCatalog, type HostCatalogRow } from '@/lib/hostCatalog';
 import { matchesAnyArabicSearch } from '@/lib/arabicSearch';
 import {
@@ -20,6 +21,12 @@ import {
   EBRAHIM_HEGAZY_PROGRAMS,
 } from '@/lib/ebrahimHegazy';
 import { HESHAM_ESMAT_HOST } from '@/lib/heshamEsmat';
+import { THE_IMMIGRANT_HOST } from '@/lib/theImmigrant';
+import { ABDULHAMID_ALMUHAJIR_HOST } from '@/lib/abdulhamidAlmuhajir';
+import {
+  MASHOOR_ALDUBAYAN_FALLBACK_HOST,
+  SAJA_ALJULAUD_FALLBACK_HOST,
+} from '@/lib/hostSharedAudio';
 import {
   HOST_FACETS,
   HOST_TOPICS,
@@ -166,6 +173,27 @@ export default function HostsPage() {
       podcasts_count: 0,
       episodes_count: 0,
       categories: [HESHAM_ESMAT_HOST.category?.name_ar || 'العلوم'],
+    });
+    // Both channels publish on YouTube only; no audio episodes are counted.
+    upsertCurated(THE_IMMIGRANT_HOST, {
+      podcasts_count: 0,
+      episodes_count: 0,
+      categories: [THE_IMMIGRANT_HOST.category?.name_ar || 'الشخصية القوية'],
+    });
+    upsertCurated(ABDULHAMID_ALMUHAJIR_HOST, {
+      podcasts_count: 0,
+      episodes_count: 0,
+      categories: [ABDULHAMID_ALMUHAJIR_HOST.category?.name_ar || 'روحاني / ديني'],
+    });
+    upsertCurated(MASHOOR_ALDUBAYAN_FALLBACK_HOST, {
+      podcasts_count: 1,
+      episodes_count: 183,
+      categories: [MASHOOR_ALDUBAYAN_FALLBACK_HOST.category?.name_ar || 'المال والاستثمار'],
+    });
+    upsertCurated(SAJA_ALJULAUD_FALLBACK_HOST, {
+      podcasts_count: 1,
+      episodes_count: 18,
+      categories: [SAJA_ALJULAUD_FALLBACK_HOST.category?.name_ar || 'التقنية'],
     });
 
     setHosts(mapped);
@@ -372,6 +400,8 @@ export default function HostsPage() {
           ))}
         </div>
       </div>
+
+      {!loading && !hasFilters && <PersonalizedRecommendations mode="hosts-only" />}
 
       {loading ? (
         <div className="flex items-center justify-center py-20">

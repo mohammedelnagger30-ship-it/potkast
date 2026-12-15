@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Play, Pause, Heart, BadgeCheck, Loader2 } from 'lucide-react';
 import type { Podcast, Episode } from '@/types/podcast';
 import { loadQuickPlayIndex, quickEpisodeFor, rememberEpisodes } from '@/lib/quickPlay';
@@ -47,7 +47,6 @@ function firstPlayable(podcastId: string): Episode | undefined {
 }
 
 export function PodcastCard({ podcast, onToggleFavorite, compact = false, episodeCover }: PodcastCardProps) {
-  const navigate = useNavigate();
   const { currentEpisode, isPlaying, togglePlay, currentPodcast, playEpisode, setCurrentQueue } = useAudioPlayer();
   const [starting, setStarting] = useState(false);
 
@@ -101,30 +100,25 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
   const fallbackHostPhoto = hostPhotoUrl(podcast.host);
   const artworkUrl = episodeCover || coverUrl || fallbackHostPhoto;
 
-  // The whole card is already a <Link>; nesting another <a> inside it is
-  // invalid HTML, so navigate in JS from a span that looks like a link.
-  const openHost = (e: React.MouseEvent | React.KeyboardEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (hostLink) navigate(hostLink);
-  };
-
   if (compact) {
     return (
-      <Link
-        to={`/podcasts/${podcast.id}`}
-        className="flex-shrink-0 w-40 lg:w-48 group"
-      >
+      <article className="group flex-shrink-0 w-40 lg:w-48">
         <div className="relative w-full aspect-square rounded-2xl overflow-hidden mb-2 bg-neutral-200 dark:bg-neutral-800">
-          {artworkUrl ? (
-            <OptimizedImage
-              src={artworkUrl}
-              fallbackSrc={fallbackHostPhoto || undefined}
-              alt={podcast.title}
-              width={320}
-              className="relative w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            />
-          ) : null}
+          <Link
+            to={`/podcasts/${podcast.id}`}
+            className="absolute inset-0"
+            aria-label={`فتح بودكاست ${podcast.title}`}
+          >
+            {artworkUrl ? (
+              <OptimizedImage
+                src={artworkUrl}
+                fallbackSrc={fallbackHostPhoto || undefined}
+                alt=""
+                width={320}
+                className="relative w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              />
+            ) : null}
+          </Link>
           <button
             onClick={handlePlay}
             onMouseEnter={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
@@ -132,7 +126,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
             onTouchStart={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
             disabled={starting}
             aria-label={isCurrentPodcast && isPlaying ? 'إيقاف مؤقت' : 'تشغيل البودكاست'}
-            className="absolute bottom-2 left-2 flex h-10 w-10 items-center justify-center rounded-full bg-primary-600 text-white opacity-100 shadow-lg transition-all duration-200 active:scale-90 disabled:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+            className="absolute bottom-2 left-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-white opacity-100 shadow-lg transition-all duration-200 active:scale-90 disabled:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
           >
             {starting ? (
               <Loader2 size={18} className="animate-spin" />
@@ -143,40 +137,45 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
             )}
           </button>
         </div>
-        <h3 className="text-sm font-bold text-neutral-900 dark:text-white truncate">{podcast.title}</h3>
+        <Link
+          to={`/podcasts/${podcast.id}`}
+          className="block truncate text-sm font-bold text-neutral-900 hover:text-primary-700 dark:text-white dark:hover:text-primary-300"
+        >
+          {podcast.title}
+        </Link>
         {hostLink ? (
-          <span
-            role="link"
-            tabIndex={0}
-            onClick={openHost}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHost(e); } }}
-            className="flex w-full min-w-0 items-center gap-0.5 text-xs text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer"
+          <Link
+            to={hostLink}
+            className="flex w-full min-w-0 items-center gap-0.5 text-xs text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
           >
             <span className="truncate">{hostName}</span>
             {podcast.host?.is_verified && <BadgeCheck size={11} className="text-primary-600 flex-shrink-0" />}
-          </span>
+          </Link>
         ) : (
           <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">{hostName}</p>
         )}
-      </Link>
+      </article>
     );
   }
 
   return (
-    <Link
-      to={`/podcasts/${podcast.id}`}
-      className="card-base p-4 card-hover group block"
-    >
+    <article className="card-base p-4 card-hover group block">
       <div className="relative w-full aspect-square rounded-xl overflow-hidden mb-3 bg-neutral-200 dark:bg-neutral-800">
-        {artworkUrl ? (
-          <OptimizedImage
-            src={artworkUrl}
-            fallbackSrc={fallbackHostPhoto || undefined}
-            alt={podcast.title}
-            width={400}
-            className="relative w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          />
-        ) : null}
+        <Link
+          to={`/podcasts/${podcast.id}`}
+          className="absolute inset-0"
+          aria-label={`فتح بودكاست ${podcast.title}`}
+        >
+          {artworkUrl ? (
+            <OptimizedImage
+              src={artworkUrl}
+              fallbackSrc={fallbackHostPhoto || undefined}
+              alt=""
+              width={400}
+              className="relative w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+          ) : null}
+        </Link>
         <button
           onClick={handlePlay}
           onMouseEnter={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
@@ -184,7 +183,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
           onTouchStart={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
           disabled={starting}
           aria-label={isCurrentPodcast && isPlaying ? 'إيقاف مؤقت' : 'تشغيل البودكاست'}
-          className="absolute bottom-2 left-2 flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-white opacity-100 shadow-lg transition-all duration-200 active:scale-90 disabled:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+          className="absolute bottom-2 left-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-white opacity-100 shadow-lg transition-all duration-200 active:scale-90 disabled:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
         >
           {starting ? (
             <Loader2 size={20} className="animate-spin" />
@@ -199,7 +198,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
             onClick={handleFavorite}
             aria-label={podcast.is_favorited ? `إزالة ${podcast.title} من المفضلة` : `إضافة ${podcast.title} إلى المفضلة`}
             aria-pressed={podcast.is_favorited}
-            className={`absolute top-2 left-2 w-9 h-9 rounded-full backdrop-blur-md flex items-center justify-center transition-all ${
+            className={`absolute top-2 left-2 z-10 w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all ${
               podcast.is_favorited
                 ? 'bg-error-500/90 text-white'
                 : 'bg-black/30 text-white opacity-0 group-hover:opacity-100'
@@ -216,21 +215,25 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
           <Badge variant="accent" size="sm">مكتبة المقدم</Badge>
         )}
       </div>
-      <h3 className="font-bold text-neutral-900 dark:text-white truncate">{podcast.title}</h3>
+      <h3 className="truncate">
+        <Link
+          to={`/podcasts/${podcast.id}`}
+          className="font-bold text-neutral-900 hover:text-primary-700 dark:text-white dark:hover:text-primary-300"
+        >
+          {podcast.title}
+        </Link>
+      </h3>
       {hostLink ? (
-        <span
-          role="link"
-          tabIndex={0}
-          onClick={openHost}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHost(e); } }}
-          className="flex w-full min-w-0 items-center gap-1 text-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer"
+        <Link
+          to={hostLink}
+          className="flex w-full min-w-0 items-center gap-1 text-sm text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
         >
           <span className="truncate">{hostName}</span>
           {podcast.host?.is_verified && <BadgeCheck size={13} className="text-primary-600 flex-shrink-0" />}
-        </span>
+        </Link>
       ) : (
         <p className="text-sm text-neutral-500 dark:text-neutral-400 truncate">{hostName}</p>
       )}
-    </Link>
+    </article>
   );
 }

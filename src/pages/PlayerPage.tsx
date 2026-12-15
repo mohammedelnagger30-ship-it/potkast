@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -19,13 +19,19 @@ import {
   Heart,
   Clock3,
   NotebookPen,
+  BookmarkPlus,
 } from 'lucide-react';
-import { useAudioPlayer, type RepeatMode } from '@/context/AudioPlayerContext';
+import { useAudioPlayer, useAudioProgress, type RepeatMode } from '@/context/AudioPlayerContext';
 import { useAuth } from '@/context/AuthContext';
 import { DownloadButton } from '@/components/DownloadButton';
 import { OptimizedImage } from '@/components/OptimizedImage';
+import { EpisodeLearningReview } from '@/components/EpisodeLearningReview';
+import { EpisodeTranscriptPanel } from '@/components/EpisodeTranscriptPanel';
+import { PlayerMomentsPanel, type PreviousEpisodeReview } from '@/components/PlayerMomentsPanel';
+import { readLocalBookmarks, readReviewBeforeNextPreference, sortBookmarksByTime } from '@/lib/playerMoments';
 import { supabase } from '@/lib/supabase';
-import { formatTime, formatDuration, type Episode } from '@/types/podcast';
+import type { EpisodeBookmark } from '@/types/features';
+import { formatTime, formatDuration, type Episode, type Podcast } from '@/types/podcast';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 import { formatCount } from '@/lib/formatNumber';
 import { baselSurahFallbackArtUrl } from '@/lib/quranArtwork';
@@ -40,8 +46,6 @@ export default function PlayerPage() {
   const {
     currentEpisode,
     currentPodcast,
-    currentTime,
-    duration,
     isPlaying,
     isBuffering,
     playbackError,
@@ -50,6 +54,8 @@ export default function PlayerPage() {
     repeatMode,
     queue,
     queueIndex,
+    queueLabel,
+    currentLearningPath,
     togglePlay,
     seek,
     skip,
@@ -60,19 +66,33 @@ export default function PlayerPage() {
     playPrev,
     playEpisode,
     sleepTimerEndAt,
-    sleepTimerRemainingSeconds,
     setSleepTimer,
     cancelSleepTimer,
   } = useAudioPlayer();
+  const { currentTime, duration, sleepTimerRemainingSeconds } = useAudioProgress();
 
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const [showSleepMenu, setShowSleepMenu] = useState(false);
+  const [customSleepMinutes, setCustomSleepMinutes] = useState('20');
   const [isEpisodeFavorited, setIsEpisodeFavorited] = useState(false);
+  const [bookmarks, setBookmarks] = useState<EpisodeBookmark[]>([]);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [capturedSeconds, setCapturedSeconds] = useState(0);
+  const [previousEpisodeReview, setPreviousEpisodeReview] = useState<PreviousEpisodeReview | null>(null);
+  const [pendingTransition, setPendingTransition] = useState<{ label: string; execute: () => void } | null>(null);
+
+  const prevSnapshotRef = useRef<{
+    episode: Episode;
+    podcast: Podcast | null;
+    bookmarks: EpisodeBookmark[];
+  } | null>(null);
+  const reviewedBeforeSwitchRef = useRef<Set<string>>(new Set());
+  const currentEpisodeId = currentEpisode?.id;
 
   useEffect(() => {
     let cancelled = false;
     // Curated/recitation IDs are synthetic and have no episode_favorites row.
-    if (!user || !currentEpisode || currentEpisode.id.includes(':')) {
+    if (!user || !currentEpisodeId || currentEpisodeId.includes(':')) {
       setIsEpisodeFavorited(false);
       return;
     }
@@ -81,12 +101,60 @@ export default function PlayerPage() {
         .from('episode_favorites')
         .select('episode_id')
         .eq('user_id', user.id)
-        .eq('episode_id', currentEpisode.id)
+        .eq('episode_id', currentEpisodeId)
         .maybeSingle();
       if (!cancelled) setIsEpisodeFavorited(!!data);
     })();
     return () => { cancelled = true; };
-  }, [user, currentEpisode?.id]);
+  }, [user, currentEpisodeId]);
+
+  useEffect(() => {
+    const prev = prevSnapshotRef.current;
+    if (prev && currentEpisodeId && prev.episode.id !== currentEpisodeId) {
+      if (prev.bookmarks.length > 0 && !reviewedBeforeSwitchRef.current.has(prev.episode.id)) {
+        setPreviousEpisodeReview({
+          episode: prev.episode,
+          podcast: prev.podcast,
+          bookmarks: prev.bookmarks,
+        });
+      }
+      setComposerOpen(false);
+      setPendingTransition(null);
+    }
+  }, [currentEpisodeId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!user || !currentEpisodeId) {
+      setBookmarks([]);
+      return;
+    }
+    if (currentEpisodeId.includes(':')) {
+      setBookmarks(readLocalBookmarks(user.id, currentEpisodeId));
+      return;
+    }
+    (async () => {
+      const { data } = await supabase
+        .from('episode_bookmarks')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('episode_id', currentEpisodeId)
+        .order('timestamp_seconds', { ascending: true });
+      if (!cancelled) {
+        setBookmarks(sortBookmarksByTime((data as EpisodeBookmark[]) || []));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user, currentEpisodeId]);
+
+  useEffect(() => {
+    if (!currentEpisode) return;
+    prevSnapshotRef.current = {
+      episode: currentEpisode,
+      podcast: currentPodcast,
+      bookmarks,
+    };
+  }, [currentEpisode, currentPodcast, bookmarks]);
 
   const toggleEpisodeFavorite = async () => {
     if (!user || !currentEpisode) return;
@@ -119,6 +187,39 @@ export default function PlayerPage() {
         },
       },
     });
+  };
+
+  const captureMoment = () => {
+    if (!currentEpisode) return;
+    if (!user) {
+      navigate('/auth');
+      return;
+    }
+    setCapturedSeconds(Math.floor(currentTime));
+    setComposerOpen(true);
+  };
+
+  const requestEpisodeTransition = (label: string, execute: () => void) => {
+    if (
+      currentEpisode
+      && bookmarks.length > 0
+      && readReviewBeforeNextPreference()
+      && !reviewedBeforeSwitchRef.current.has(currentEpisode.id)
+    ) {
+      setPendingTransition({ label, execute });
+      return;
+    }
+    execute();
+  };
+
+  const confirmPendingTransition = () => {
+    if (!pendingTransition) return;
+    if (currentEpisode) {
+      reviewedBeforeSwitchRef.current.add(currentEpisode.id);
+    }
+    const fn = pendingTransition.execute;
+    setPendingTransition(null);
+    fn();
   };
 
   if (!currentEpisode) {
@@ -297,11 +398,50 @@ export default function PlayerPage() {
             </div>
           </section>
 
+          {(currentEpisode.intro_end_seconds != null
+            && currentEpisode.intro_end_seconds > 0
+            && currentTime < currentEpisode.intro_end_seconds
+            && currentEpisode.intro_end_seconds < total)
+            || (currentEpisode.outro_start_seconds != null
+              && currentEpisode.outro_start_seconds > 0
+              && currentTime >= currentEpisode.outro_start_seconds
+              && currentTime < total) ? (
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {currentEpisode.intro_end_seconds != null
+                && currentEpisode.intro_end_seconds > 0
+                && currentTime < currentEpisode.intro_end_seconds
+                && currentEpisode.intro_end_seconds < total && (
+                  <button
+                    type="button"
+                    onClick={() => seek(currentEpisode.intro_end_seconds || 0)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-bold text-primary-700 hover:bg-primary-100 dark:border-primary-800 dark:bg-primary-900/20 dark:text-primary-300"
+                  >
+                    <FastForward size={14} /> تخطّي المقدمة
+                  </button>
+                )}
+              {currentEpisode.outro_start_seconds != null
+                && currentEpisode.outro_start_seconds > 0
+                && currentTime >= currentEpisode.outro_start_seconds
+                && currentTime < total && (
+                  <button
+                    type="button"
+                    onClick={() => seek(total)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-bold text-primary-700 hover:bg-primary-100 dark:border-primary-800 dark:bg-primary-900/20 dark:text-primary-300"
+                  >
+                    <FastForward size={14} /> تخطّي النهاية
+                  </button>
+                )}
+            </div>
+          ) : null}
+
           {/* 4 — Transport */}
           <section aria-label="أدوات التشغيل" className="mt-4">
             <div className="flex items-center justify-center gap-1 sm:gap-3" dir="rtl">
               <button
-                onClick={playPrev}
+                onClick={() => {
+                  const prevEp = queueIndex > 0 ? queue[queueIndex - 1] : null;
+                  requestEpisodeTransition(prevEp?.title || 'الحلقة السابقة', playPrev);
+                }}
                 disabled={queue.length <= 1}
                 aria-label="الحلقة السابقة"
                 title="الحلقة السابقة"
@@ -339,7 +479,10 @@ export default function PlayerPage() {
                 <FastForward size={24} />
               </button>
               <button
-                onClick={playNext}
+                onClick={() => {
+                  const nextEp = queue[queueIndex + 1] || (repeatMode === 'all' ? queue[0] : null);
+                  requestEpisodeTransition(nextEp?.title || 'الحلقة التالية', playNext);
+                }}
                 disabled={queue.length <= 1}
                 aria-label="الحلقة التالية"
                 title="الحلقة التالية"
@@ -413,6 +556,11 @@ export default function PlayerPage() {
                           {speed}x
                         </button>
                       ))}
+                      {currentLearningPath && (
+                        <p className="border-t border-neutral-100 px-2 py-2 text-center text-[10px] leading-relaxed text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
+                          تُحفظ السرعة تلقائيًا لمسار {currentLearningPath.title}
+                        </p>
+                      )}
                     </div>
                   </>
                 )}
@@ -450,6 +598,36 @@ export default function PlayerPage() {
                           {minutes >= 60 ? `${minutes / 60} ساعة` : `${minutes} دقيقة`}
                         </button>
                       ))}
+                      <form
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const minutes = Number(customSleepMinutes);
+                          if (!Number.isInteger(minutes) || minutes < 1 || minutes > 720) return;
+                          setSleepTimer(minutes);
+                          setShowSleepMenu(false);
+                        }}
+                        className="border-t border-neutral-100 p-2 dark:border-neutral-700"
+                      >
+                        <label className="block text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">
+                          مدة مخصصة (1–720 دقيقة)
+                          <input
+                            type="number"
+                            min={1}
+                            max={720}
+                            step={1}
+                            value={customSleepMinutes}
+                            onChange={(event) => setCustomSleepMinutes(event.target.value)}
+                            className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs text-neutral-800 outline-none focus:border-primary-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100"
+                          />
+                        </label>
+                        <button
+                          type="submit"
+                          disabled={!Number.isInteger(Number(customSleepMinutes)) || Number(customSleepMinutes) < 1 || Number(customSleepMinutes) > 720}
+                          className="mt-2 w-full rounded-lg bg-primary-600 px-2 py-1.5 text-xs font-bold text-white disabled:opacity-40"
+                        >
+                          بدء المؤقّت
+                        </button>
+                      </form>
                       {sleepTimerEndAt && (
                         <button
                           onClick={() => {
@@ -477,6 +655,15 @@ export default function PlayerPage() {
               >
                 {repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={16} />}
                 {repeatLabel(repeatMode)}
+              </button>
+
+              <button
+                onClick={captureMoment}
+                aria-label="حفظ علامة زمنية عند الوقت الحالي"
+                className="flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-bold shadow-sm text-primary-700 transition-colors hover:bg-primary-100 dark:border-primary-800 dark:bg-primary-900/30 dark:text-primary-300"
+              >
+                <BookmarkPlus size={16} />
+                احفظ لحظة
               </button>
 
               <button
@@ -535,13 +722,65 @@ export default function PlayerPage() {
             </div>
           </section>
 
+          <EpisodeTranscriptPanel
+            episodeId={currentEpisode.id}
+            currentTime={currentTime}
+            isPlaying={isPlaying}
+            onSeekTo={seek}
+            onStartPlayback={togglePlay}
+            onBookmarkCreated={(bookmark) => {
+              setBookmarks((current) => sortBookmarksByTime([...current, bookmark]));
+            }}
+          />
+
+          {/* 5b — Timestamped bookmarks, snippet sharing, learning/task creation, and pre-episode review */}
+          <PlayerMomentsPanel
+            currentEpisode={currentEpisode}
+            currentPodcast={currentPodcast}
+            currentTime={currentTime}
+            isPlaying={isPlaying}
+            onSeekTo={seek}
+            onStartPlayback={togglePlay}
+            bookmarks={bookmarks}
+            onBookmarksChange={setBookmarks}
+            previousEpisodeReview={previousEpisodeReview}
+            onDismissPreviousReview={() => setPreviousEpisodeReview(null)}
+            onJumpToPreviousEpisodeMoment={(review, seconds) => {
+              setPreviousEpisodeReview(null);
+              playEpisode(
+                review.episode,
+                review.podcast || review.episode.podcast,
+                queue.length > 0 ? queue : [review.episode],
+                seconds,
+              );
+            }}
+            composerOpen={composerOpen}
+            onComposerOpenChange={setComposerOpen}
+            capturedSeconds={capturedSeconds}
+            onCaptureCurrentTime={() => setCapturedSeconds(Math.floor(currentTime))}
+            pendingTransitionEpisodeLabel={pendingTransition?.label ?? null}
+            onConfirmTransition={confirmPendingTransition}
+            onCancelTransition={() => setPendingTransition(null)}
+          />
+
+          <EpisodeLearningReview
+            episodeId={currentEpisode.id}
+            currentTime={currentTime}
+            duration={total}
+          />
+
           {/* 6 — Ordered up-next queue */}
-          {queue.length > 1 && (
+          {(queue.length > 1 || queueLabel) && (
             <UpNext
               queue={queue}
               queueIndex={queueIndex}
               repeatMode={repeatMode}
-              onPlay={(episode) => playEpisode(episode, currentPodcast || episode.podcast, queue)}
+              queueLabel={queueLabel}
+              onPlay={(episode) =>
+                requestEpisodeTransition(episode.title, () =>
+                  playEpisode(episode, currentPodcast || episode.podcast, queue),
+                )
+              }
             />
           )}
         </main>
@@ -562,11 +801,13 @@ function UpNext({
   queue,
   queueIndex,
   repeatMode,
+  queueLabel,
   onPlay,
 }: {
   queue: Episode[];
   queueIndex: number;
   repeatMode: RepeatMode;
+  queueLabel: string | null;
   onPlay: (episode: Episode) => void;
 }) {
   const [resolvedDurations, setResolvedDurations] = useState<Record<string, number | null>>({});
@@ -647,6 +888,11 @@ function UpNext({
           <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-extrabold text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">
             {formatCount(queue.length)}
           </span>
+          {queueLabel && (
+            <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[10px] font-bold text-accent-700 dark:bg-accent-900/30 dark:text-accent-300">
+              {queueLabel}
+            </span>
+          )}
         </div>
         <span className="text-[11px] font-bold text-neutral-400">
           ينتقل تلقائياً للحلقة التالية عند الانتهاء

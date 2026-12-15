@@ -1,18 +1,3 @@
-import {
-  Radar,
-  RadarChart as RechartsRadarChart,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  Cell,
-} from 'recharts';
 import { formatPercent } from '@/lib/formatNumber';
 
 interface RadarDataItem {
@@ -21,43 +6,84 @@ interface RadarDataItem {
 }
 
 export function CategoryRadarChart({ data }: { data: RadarDataItem[] }) {
+  const center = 150;
+  const radius = 105;
+  const count = Math.max(data.length, 3);
+  const pointFor = (index: number, value: number) => {
+    const angle = -Math.PI / 2 + (index * Math.PI * 2) / count;
+    const distance = radius * (Math.max(0, Math.min(100, value)) / 100);
+    return {
+      x: center + Math.cos(angle) * distance,
+      y: center + Math.sin(angle) * distance,
+    };
+  };
+  const axisPointFor = (index: number) =>
+    pointFor(index, 100);
+  const polygon = data.map((item, index) => {
+    const point = pointFor(index, item.value);
+    return `${point.x},${point.y}`;
+  }).join(' ');
+
   return (
-    <ResponsiveContainer width="100%" height={300}>
-      <RechartsRadarChart data={data} outerRadius="70%">
-        <PolarGrid stroke="currentColor" className="text-neutral-200 dark:text-neutral-700" />
-        <PolarAngleAxis
-          dataKey="category"
-          tick={{ fontSize: 13, fill: 'currentColor' }}
-          className="text-neutral-700 dark:text-neutral-300"
+    <svg
+      viewBox="0 0 300 300"
+      role="img"
+      aria-label="خريطة التقدم في مجالات التطور"
+      className="mx-auto h-[300px] w-full max-w-[420px]"
+    >
+      {[25, 50, 75, 100].map((level) => (
+        <polygon
+          key={level}
+          points={Array.from({ length: count }, (_, index) => {
+            const point = pointFor(index, level);
+            return `${point.x},${point.y}`;
+          }).join(' ')}
+          fill="none"
+          stroke="currentColor"
+          className="text-neutral-200 dark:text-neutral-700"
         />
-        <PolarRadiusAxis
-          angle={90}
-          domain={[0, 100]}
-          tick={{ fontSize: 12, fill: 'currentColor' }}
-          className="text-neutral-600 dark:text-neutral-300"
-          tickCount={5}
+      ))}
+      {Array.from({ length: count }, (_, index) => {
+        const point = axisPointFor(index);
+        return (
+          <line
+            key={index}
+            x1={center}
+            y1={center}
+            x2={point.x}
+            y2={point.y}
+            stroke="currentColor"
+            className="text-neutral-200 dark:text-neutral-700"
+          />
+        );
+      })}
+      {polygon && (
+        <polygon
+          points={polygon}
+          fill="rgb(var(--primary-500) / 0.28)"
+          stroke="rgb(var(--primary-600) / 1)"
+          strokeWidth="2"
         />
-        <Radar
-          name="التقدّم"
-          dataKey="value"
-          stroke="#0F766E"
-          fill="#0F766E"
-          fillOpacity={0.3}
-          strokeWidth={2}
-        />
-        <Tooltip
-          contentStyle={{
-            backgroundColor: '#1e293b',
-            border: 'none',
-            borderRadius: '12px',
-            fontSize: '13px',
-            color: '#fff',
-          }}
-          labelStyle={{ color: '#94A3B8' }}
-          formatter={(value) => [formatPercent(Number(value)), 'التقدّم']}
-        />
-      </RechartsRadarChart>
-    </ResponsiveContainer>
+      )}
+      {data.map((item, index) => {
+        const labelRadius = radius + 24;
+        const angle = -Math.PI / 2 + (index * Math.PI * 2) / count;
+        const x = center + Math.cos(angle) * labelRadius;
+        const y = center + Math.sin(angle) * labelRadius;
+        return (
+          <text
+            key={item.category}
+            x={x}
+            y={y}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            className="fill-neutral-600 text-[11px] font-bold dark:fill-neutral-300"
+          >
+            {item.category} · {formatPercent(item.value)}
+          </text>
+        );
+      })}
+    </svg>
   );
 }
 
@@ -69,42 +95,60 @@ interface WeeklyDataItem {
 }
 
 export function WeeklyBarChart({ data }: { data: WeeklyDataItem[] }) {
+  const maxValue = Math.max(1, ...data.map((item) => item.missions));
+  const chartHeight = 150;
+  const chartWidth = 560;
+  const step = data.length > 0 ? chartWidth / data.length : chartWidth;
+  const barWidth = Math.min(32, step * 0.52);
+
   return (
-    <ResponsiveContainer width="100%" height={200}>
-      <BarChart data={data} barGap={2}>
-        <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-neutral-200 dark:text-neutral-700" vertical={false} />
-        <XAxis
-          dataKey="day"
-          tick={{ fontSize: 11, fill: 'currentColor' }}
-          className="text-neutral-500 dark:text-neutral-400"
-          axisLine={false}
-          tickLine={false}
-        />
-        <YAxis
-          tick={{ fontSize: 10, fill: 'currentColor' }}
-          className="text-neutral-400"
-          axisLine={false}
-          tickLine={false}
-          width={28}
-        />
-        <Tooltip
-          contentStyle={{
-            backgroundColor: '#1e293b',
-            border: 'none',
-            borderRadius: '12px',
-            fontSize: '13px',
-            color: '#fff',
-          }}
-          labelStyle={{ color: '#94A3B8' }}
-          cursor={{ fill: 'rgba(15, 118, 110, 0.05)' }}
-        />
-        <Bar dataKey="missions" name="مهام" radius={[6, 6, 0, 0]} maxBarSize={28}>
-          {data.map((_, i) => (
-            <Cell key={i} fill="#0F766E" />
-          ))}
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
+    <div className="overflow-x-auto">
+      <svg
+        viewBox={`0 0 ${chartWidth} ${chartHeight + 42}`}
+        role="img"
+        aria-label="نشاط المهام خلال آخر سبعة أيام"
+        className="h-[220px] min-w-[420px] w-full"
+      >
+        {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
+          <line
+            key={ratio}
+            x1="0"
+            x2={chartWidth}
+            y1={chartHeight - chartHeight * ratio}
+            y2={chartHeight - chartHeight * ratio}
+            stroke="currentColor"
+            strokeDasharray="3 3"
+            className="text-neutral-200 dark:text-neutral-700"
+          />
+        ))}
+        {data.map((item, index) => {
+          const height = (item.missions / maxValue) * chartHeight;
+          const x = index * step + (step - barWidth) / 2;
+          return (
+            <g key={item.day}>
+              <rect
+                x={x}
+                y={chartHeight - height}
+                width={barWidth}
+                height={height}
+                rx="6"
+                fill="rgb(var(--primary-600) / 1)"
+              >
+                <title>{item.day}: {item.missions} مهمة</title>
+              </rect>
+              <text
+                x={x + barWidth / 2}
+                y={chartHeight + 24}
+                textAnchor="middle"
+                className="fill-neutral-500 text-[11px] font-bold dark:fill-neutral-400"
+              >
+                {item.day}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
   );
 }
 
@@ -174,6 +218,96 @@ export function CalendarHeatmap({ days }: { days: HeatmapDay[] }) {
           <span>أكثر</span>
         </div>
       </div>
+    </div>
+  );
+}
+
+interface SimpleBarItem {
+  label: string;
+  count: number;
+}
+
+export function SimpleBarChart({ data, height = 208 }: { data: SimpleBarItem[]; height?: number }) {
+  const maxValue = Math.max(1, ...data.map((item) => item.count));
+  const chartHeight = height - 44;
+  const chartWidth = 560;
+  const step = data.length > 0 ? chartWidth / data.length : chartWidth;
+  const barWidth = Math.min(32, step * 0.55);
+
+  return (
+    <div className="overflow-x-auto" dir="ltr">
+      <svg viewBox={`0 0 ${chartWidth} ${height}`} role="img" aria-label="توزيع القيم" className="h-[208px] min-w-[420px] w-full">
+        {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
+          <line
+            key={ratio}
+            x1="0"
+            x2={chartWidth}
+            y1={chartHeight - chartHeight * ratio}
+            y2={chartHeight - chartHeight * ratio}
+            stroke="currentColor"
+            strokeDasharray="3 3"
+            className="text-neutral-200 dark:text-neutral-700"
+          />
+        ))}
+        {data.map((item, index) => {
+          const barHeight = (item.count / maxValue) * chartHeight;
+          const x = index * step + (step - barWidth) / 2;
+          return (
+            <g key={item.label}>
+              <rect x={x} y={chartHeight - barHeight} width={barWidth} height={barHeight} rx="5" fill="rgb(var(--primary-600) / 1)">
+                <title>{item.label}: {item.count}</title>
+              </rect>
+              <text x={x + barWidth / 2} y={height - 18} textAnchor="middle" className="fill-neutral-500 text-[11px] font-bold dark:fill-neutral-400">
+                {item.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+interface SimpleLineItem {
+  label: string;
+  value: number;
+}
+
+export function SimpleLineChart({ data, max = 100, height = 220 }: { data: SimpleLineItem[]; max?: number; height?: number }) {
+  const chartWidth = 560;
+  const chartHeight = height - 40;
+  const step = data.length > 1 ? chartWidth / (data.length - 1) : chartWidth;
+  const points = data.map((item, index) => ({
+    x: data.length > 1 ? index * step : chartWidth / 2,
+    y: chartHeight - (Math.max(0, Math.min(max, item.value)) / max) * chartHeight,
+  }));
+  const line = points.map((point) => `${point.x},${point.y}`).join(' ');
+
+  return (
+    <div className="overflow-x-auto" dir="ltr">
+      <svg viewBox={`0 0 ${chartWidth} ${height}`} role="img" aria-label="خط تطور القيم" className="h-[220px] min-w-[420px] w-full">
+        {[0, 25, 50, 75, 100].map((ratio) => (
+          <line
+            key={ratio}
+            x1="0"
+            x2={chartWidth}
+            y1={chartHeight - chartHeight * (ratio / 100)}
+            y2={chartHeight - chartHeight * (ratio / 100)}
+            stroke="currentColor"
+            strokeDasharray="3 3"
+            className="text-neutral-200 dark:text-neutral-700"
+          />
+        ))}
+        {points.length > 1 && <polyline points={line} fill="none" stroke="rgb(var(--primary-600) / 1)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />}
+        {points.map((point, index) => (
+          <g key={data[index].label}>
+            <circle cx={point.x} cy={point.y} r="4" fill="rgb(var(--primary-600) / 1)" />
+            <text x={point.x} y={height - 12} textAnchor="middle" className="fill-neutral-400 text-[10px]">
+              {data[index].label}
+            </text>
+          </g>
+        ))}
+      </svg>
     </div>
   );
 }

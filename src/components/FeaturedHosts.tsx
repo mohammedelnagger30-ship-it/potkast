@@ -16,7 +16,7 @@ function toHost(person: FeaturedPerson): Host {
     bio_ar: '',
     country: 'الوطن العربي',
     category_id: null,
-    is_verified: true,
+    is_verified: false,
     followers_count: 0,
     social_links: {},
     created_at: new Date(0).toISOString(),

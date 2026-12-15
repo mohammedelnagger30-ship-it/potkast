@@ -14,7 +14,7 @@ function MiniRank({ rank }: { rank: number }) {
   return <span className="text-xs font-extrabold text-neutral-400">{rank}</span>;
 }
 
-export function LeaderboardPreviewCard() {
+export function LeaderboardPreviewCard({ className = '' }: { className?: string } = {}) {
   const { user } = useAuth();
   const [board, setBoard] = useState<LeaderboardPayload | null>(null);
 
@@ -31,7 +31,7 @@ export function LeaderboardPreviewCard() {
   const me = board?.me;
 
   return (
-    <Card className="mb-6 overflow-hidden border-primary-200 bg-gradient-to-br from-primary-50 to-white dark:border-primary-900/40 dark:from-primary-950/30 dark:to-neutral-900">
+    <Card className={`overflow-hidden border-primary-200 bg-gradient-to-br from-primary-50 to-white dark:border-primary-900/40 dark:from-primary-950/30 dark:to-neutral-900 ${className}`.trim()}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-primary-600 text-white flex items-center justify-center flex-shrink-0">

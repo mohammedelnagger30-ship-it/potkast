@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { syncMyTimezone } from '@/lib/appDate';
 import { supabase } from '@/lib/supabase';
@@ -27,6 +27,7 @@ const PodcastDetailPage = lazy(() => import('@/pages/PodcastDetailPage'));
 const HostsPage = lazy(() => import('@/pages/HostsPage'));
 const HostProfilePage = lazy(() => import('@/pages/HostProfilePage'));
 const MissionsPage = lazy(() => import('@/pages/MissionsPage'));
+const PrivateChallengesPage = lazy(() => import('@/pages/PrivateChallengesPage'));
 const ProgressPage = lazy(() => import('@/pages/ProgressPage'));
 const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'));
 const ProfilePage = lazy(() => import('@/pages/ProfilePage'));
@@ -41,20 +42,31 @@ const DownloadsPage = lazy(() => import('@/pages/DownloadsPage'));
 const FavoritesPage = lazy(() => import('@/pages/FavoritesPage'));
 const UpdatesPage = lazy(() => import('@/pages/UpdatesPage'));
 const PlayerPage = lazy(() => import('@/pages/PlayerPage'));
+const ReelsPage = lazy(() => import('@/pages/ReelsPage'));
 const AdminPage = lazy(() => import('@/pages/AdminPage'));
 const FaqPage = lazy(() => import('@/pages/FaqPage'));
 const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'));
 const TermsPage = lazy(() => import('@/pages/TermsPage'));
 
-function OnboardingGuard({ children }: { children: ReactNode }) {
+function OnboardingGuard({
+  children,
+  preserveReturnTo = false,
+}: {
+  children: ReactNode;
+  preserveReturnTo?: boolean;
+}) {
   const { profile, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return <AppLoading fullScreen label="جارٍ تجهيز رحلتك..." />;
   }
 
   if (profile && !profile.onboarded) {
-    return <OnboardingPage />;
+    const returnTo = preserveReturnTo
+      ? `${location.pathname}${location.search}`
+      : undefined;
+    return <OnboardingPage returnTo={returnTo} />;
   }
 
   return <>{children}</>;
@@ -163,6 +175,9 @@ function App() {
         path="/podcasts/:id"
         element={<PodcastDetailPage />}
       />
+      {/* Public like the rest of the catalogue: watching is open to everyone,
+          points are only credited to a signed-in account. */}
+      <Route path="/reels" element={<ReelsPage />} />
       <Route
         path="/hosts"
         element={<HostsPage />}
@@ -177,6 +192,16 @@ function App() {
           <ProtectedRoute>
             <OnboardingGuard>
               <MissionsPage />
+            </OnboardingGuard>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/challenges"
+        element={
+          <ProtectedRoute preserveReturnTo>
+            <OnboardingGuard preserveReturnTo>
+              <PrivateChallengesPage />
             </OnboardingGuard>
           </ProtectedRoute>
         }

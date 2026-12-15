@@ -14,7 +14,12 @@ export type LandingEventName =
   | 'signup_form_view'
   | 'demo_task_revealed'
   | 'catalog_link_click'
-  | 'faq_open';
+  | 'faq_open'
+  | 'web_vital_lcp'
+  | 'web_vital_cls'
+  | 'web_vital_inp'
+  | 'web_vital_fcp'
+  | 'web_vital_ttfb';
 
 export interface LandingEvent {
   name: LandingEventName;

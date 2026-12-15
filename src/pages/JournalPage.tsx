@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  StickyNote,
   Target,
   Trash2,
   X,
@@ -23,6 +24,7 @@ import { supabase } from '@/lib/supabase';
 import { matchesArabicSearch } from '@/lib/arabicSearch';
 import { formatCount } from '@/lib/formatNumber';
 import { moodMeta, type JournalEntry } from '@/types/features';
+import type { EpisodeBookmark } from '@/types/features';
 
 type Mood = JournalEntry['mood'];
 type RangeKey = 'all' | 'week' | 'month';
@@ -33,6 +35,56 @@ type EpisodeRow = {
   podcast_id: string | null;
   podcast: { id: string; title: string } | { id: string; title: string }[] | null;
 };
+
+type EpisodeNoteRow = {
+  id: string;
+  episode_id: string;
+  content: string;
+  created_at: string;
+  updated_at: string;
+  episode: {
+    id: string;
+    title: string;
+    podcast_id: string | null;
+    podcast: { id: string; title: string; cover_url?: string | null } | { id: string; title: string; cover_url?: string | null }[] | null;
+  } | {
+    id: string;
+    title: string;
+    podcast_id: string | null;
+    podcast: { id: string; title: string; cover_url?: string | null } | { id: string; title: string; cover_url?: string | null }[] | null;
+  }[] | null;
+};
+
+type ReviewAttemptRow = {
+  id: string;
+  episode_id: string;
+  score: number;
+  answers: number[];
+  created_at: string;
+  episode?: {
+    id: string;
+    title: string;
+    podcast_id: string | null;
+  } | {
+    id: string;
+    title: string;
+    podcast_id: string | null;
+  }[] | null;
+};
+
+type BookmarkReviewRow = EpisodeBookmark & {
+  episode?: {
+    id: string;
+    title: string;
+    podcast_id: string | null;
+  } | {
+    id: string;
+    title: string;
+    podcast_id: string | null;
+  }[] | null;
+};
+
+type ReviewCategory = 'all' | 'journal' | 'note' | 'bookmark' | 'quiz';
 
 type FormState = {
   entry_date: string;
@@ -150,14 +202,26 @@ export default function JournalPage() {
 
   const [missions, setMissions] = useState<LinkOption[]>([]);
   const [episodes, setEpisodes] = useState<LinkOption[]>([]);
+  const [episodeNotes, setEpisodeNotes] = useState<EpisodeNoteRow[]>([]);
+  const [episodeNotesLoading, setEpisodeNotesLoading] = useState(false);
+  const [episodeNoteQuery, setEpisodeNoteQuery] = useState('');
+  const [editingEpisodeNoteId, setEditingEpisodeNoteId] = useState<string | null>(null);
+  const [episodeNoteDraft, setEpisodeNoteDraft] = useState('');
+  const [confirmDeleteEpisodeNoteId, setConfirmDeleteEpisodeNoteId] = useState<string | null>(null);
+  const [reviewQuery, setReviewQuery] = useState('');
+  const [reviewCategory, setReviewCategory] = useState<ReviewCategory>('all');
+  const [reviewAttempts, setReviewAttempts] = useState<ReviewAttemptRow[]>([]);
+  const [reviewBookmarks, setReviewBookmarks] = useState<BookmarkReviewRow[]>([]);
+  const [personalReviewLoading, setPersonalReviewLoading] = useState(false);
 
   useEffect(() => {
     const state = location.state as
-      | { journalCapture?: { episodeId?: unknown; timestamp?: unknown; text?: unknown } }
+      | { journalCapture?: { episodeId?: unknown; missionId?: unknown; timestamp?: unknown; text?: unknown } }
       | null;
     const capture = state?.journalCapture;
     if (!capture) return;
     const episodeId = typeof capture.episodeId === 'string' ? capture.episodeId : '';
+    const missionId = typeof capture.missionId === 'string' ? capture.missionId : '';
     const timestamp = typeof capture.timestamp === 'string' ? capture.timestamp : '';
     const text = typeof capture.text === 'string'
       ? capture.text
@@ -168,6 +232,7 @@ export default function JournalPage() {
     setForm({
       ...emptyForm(localDateKey()),
       content: text,
+      linked_mission_id: missionId,
       linked_episode_id: episodeId,
     });
     setShowForm(true);
@@ -196,6 +261,64 @@ export default function JournalPage() {
   useEffect(() => {
     loadEntries();
   }, [loadEntries]);
+
+  useEffect(() => {
+    if (!user) {
+      setEpisodeNotes([]);
+      setEpisodeNotesLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setEpisodeNotesLoading(true);
+    void (async () => {
+      const { data, error: loadError } = await supabase
+        .from('episode_notes')
+        .select('id,episode_id,content,created_at,updated_at,episode:episodes(id,title,podcast_id,podcast:podcasts(id,title,cover_url))')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(200);
+      if (!cancelled) {
+        if (loadError) setError('تعذّر تحميل ملاحظات الحلقات.');
+        setEpisodeNotes((data as unknown as EpisodeNoteRow[]) || []);
+        setEpisodeNotesLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) {
+      setReviewAttempts([]);
+      setReviewBookmarks([]);
+      setPersonalReviewLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setPersonalReviewLoading(true);
+    void (async () => {
+      const [attemptResult, bookmarkResult] = await Promise.all([
+        supabase
+          .from('episode_review_attempts')
+          .select('id,episode_id,score,answers,created_at,episode:episodes(id,title,podcast_id)')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(200),
+        supabase
+          .from('episode_bookmarks')
+          .select('id,user_id,episode_id,timestamp_seconds,note,created_at,episode:episodes(id,title,podcast_id)')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(200),
+      ]);
+      if (cancelled) return;
+      if (attemptResult.error) setError('تعذّر تحميل محاولات الاختبار.');
+      if (bookmarkResult.error) setError('تعذّر تحميل المقتطفات.');
+      setReviewAttempts((attemptResult.data as unknown as ReviewAttemptRow[]) || []);
+      setReviewBookmarks((bookmarkResult.data as unknown as BookmarkReviewRow[]) || []);
+      setPersonalReviewLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
 
   useEffect(() => {
     if (!user) {
@@ -443,6 +566,15 @@ export default function JournalPage() {
           String(b.created_at || '').localeCompare(String(a.created_at || '')),
       );
     });
+    if (!editing && form.linked_episode_id) {
+      await supabase
+        .from('episode_notes')
+        .insert({
+          user_id: user.id,
+          episode_id: form.linked_episode_id,
+          content,
+        });
+    }
     closeForm();
     setToast(editing ? 'تم تعديل المدخل بنجاح' : 'تم حفظ المدخل بنجاح');
     setSaving(false);
@@ -463,6 +595,47 @@ export default function JournalPage() {
     setEntries((current) => current.filter((entry) => entry.id !== id));
     setConfirmDeleteId(null);
     setToast('تم حذف المدخل');
+  };
+
+  const saveEpisodeNote = async (note: EpisodeNoteRow) => {
+    if (!user) return;
+    const content = episodeNoteDraft.trim();
+    if (!content) return;
+    setError(null);
+    const { data, error: updateError } = await supabase
+      .from('episode_notes')
+      .update({ content, updated_at: new Date().toISOString() })
+      .eq('id', note.id)
+      .eq('user_id', user.id)
+      .select('id,episode_id,content,created_at,updated_at')
+      .maybeSingle();
+    if (updateError || !data) {
+      setError('تعذّر تعديل الملاحظة. حاول مرة أخرى.');
+      return;
+    }
+    setEpisodeNotes((current) =>
+      current.map((item) => item.id === note.id ? { ...item, ...(data as unknown as EpisodeNoteRow) } : item),
+    );
+    setEditingEpisodeNoteId(null);
+    setEpisodeNoteDraft('');
+    setToast('تم تعديل الملاحظة بنجاح');
+  };
+
+  const deleteEpisodeNote = async (noteId: string) => {
+    if (!user) return;
+    setError(null);
+    const { error: deleteError } = await supabase
+      .from('episode_notes')
+      .delete()
+      .eq('id', noteId)
+      .eq('user_id', user.id);
+    if (deleteError) {
+      setError('تعذّر حذف الملاحظة. حاول مرة أخرى.');
+      return;
+    }
+    setEpisodeNotes((current) => current.filter((note) => note.id !== noteId));
+    setConfirmDeleteEpisodeNoteId(null);
+    setToast('تم حذف ملاحظة الحلقة');
   };
 
   const exportEntries = () => {
@@ -487,6 +660,79 @@ export default function JournalPage() {
     URL.revokeObjectURL(url);
     setToast('تم تصدير المذكرات المعروضة');
   };
+
+  const filteredEpisodeNotes = useMemo(() => {
+    const term = episodeNoteQuery.trim();
+    if (!term) return episodeNotes;
+    return episodeNotes.filter((note) => {
+      const episode = firstRelation(note.episode);
+      const podcast = firstRelation(episode?.podcast);
+      return matchesArabicSearch(
+        `${note.content} ${episode?.title || ''} ${podcast?.title || ''}`,
+        term,
+      );
+    });
+  }, [episodeNotes, episodeNoteQuery]);
+
+  const personalReviewItems = useMemo(() => {
+    const items: Array<{
+      id: string;
+      category: Exclude<ReviewCategory, 'all'>;
+      title: string;
+      text: string;
+      date: string;
+    }> = [];
+
+    entries.forEach((entry) => {
+      const episode = episodes.find((item) => item.id === entry.linked_episode_id);
+      const mission = missions.find((item) => item.id === entry.linked_mission_id);
+      items.push({
+        id: `journal-${entry.id}`,
+        category: 'journal',
+        title: episode?.title || mission?.title || 'تأمل شخصي',
+        text: entry.content,
+        date: entry.entry_date,
+      });
+    });
+    episodeNotes.forEach((note) => {
+      const episode = firstRelation(note.episode);
+      items.push({
+        id: `note-${note.id}`,
+        category: 'note',
+        title: episode?.title || 'ملاحظة حلقة',
+        text: note.content,
+        date: note.updated_at.slice(0, 10),
+      });
+    });
+    reviewBookmarks.forEach((bookmark) => {
+      const episode = firstRelation(bookmark.episode);
+      items.push({
+        id: `bookmark-${bookmark.id}`,
+        category: 'bookmark',
+        title: episode?.title || 'مقتطف من الحلقة',
+        text: bookmark.note,
+        date: bookmark.created_at.slice(0, 10),
+      });
+    });
+    reviewAttempts.forEach((attempt) => {
+      const episode = firstRelation(attempt.episode);
+      items.push({
+        id: `quiz-${attempt.id}`,
+        category: 'quiz',
+        title: episode?.title || 'اختبار حلقة',
+        text: `النتيجة ${attempt.score} من 3`,
+        date: attempt.created_at.slice(0, 10),
+      });
+    });
+    return items.sort((left, right) => right.date.localeCompare(left.date));
+  }, [entries, episodes, missions, episodeNotes, reviewBookmarks, reviewAttempts]);
+
+  const filteredPersonalReviewItems = useMemo(() =>
+    personalReviewItems.filter((item) => {
+      if (reviewCategory !== 'all' && item.category !== reviewCategory) return false;
+      return !reviewQuery.trim() || matchesArabicSearch(`${item.title} ${item.text}`, reviewQuery);
+    }),
+  [personalReviewItems, reviewCategory, reviewQuery]);
 
   return (
     <Layout title="مذكراتي">
@@ -603,6 +849,223 @@ export default function JournalPage() {
               })}
             </div>
           </div>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="مساحة المراجعة الشخصية"
+            subtitle="ملاحظاتك ومقتطفاتك وأسئلة تأملك ونتائج الاختبارات في مكان واحد"
+            action={<Badge variant="accent" size="sm">{formatCount(filteredPersonalReviewItems.length)} عنصر</Badge>}
+          />
+
+          <div className="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="relative">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" size={16} />
+              <input
+                value={reviewQuery}
+                onChange={(event) => setReviewQuery(event.target.value)}
+                placeholder="ابحث في المراجعة الشخصية..."
+                className="w-full rounded-xl border border-neutral-200 bg-neutral-50 py-2.5 pr-9 pl-3 text-sm outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100 dark:border-neutral-700 dark:bg-neutral-900"
+              />
+            </div>
+            <select
+              value={reviewCategory}
+              onChange={(event) => setReviewCategory(event.target.value as ReviewCategory)}
+              aria-label="تصنيف عناصر المراجعة"
+              className="rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm font-bold text-neutral-700 outline-none focus:border-primary-400 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+            >
+              <option value="all">كل التصنيفات</option>
+              <option value="journal">تأملات ومذكرات</option>
+              <option value="note">ملاحظات الحلقات</option>
+              <option value="bookmark">المقتطفات</option>
+              <option value="quiz">الاختبارات</option>
+            </select>
+          </div>
+
+          {personalReviewLoading ? (
+            <div className="flex justify-center py-8">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent" />
+            </div>
+          ) : filteredPersonalReviewItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-neutral-200 px-5 py-8 text-center dark:border-neutral-800">
+              <StickyNote size={28} className="mx-auto mb-2 text-neutral-300 dark:text-neutral-600" />
+              <p className="text-sm font-bold text-neutral-600 dark:text-neutral-300">
+                {reviewQuery || reviewCategory !== 'all' ? 'لا توجد عناصر مطابقة' : 'مساحة المراجعة فارغة بعد'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {filteredPersonalReviewItems.slice(0, 12).map((item) => {
+                const labels: Record<Exclude<ReviewCategory, 'all'>, string> = {
+                  journal: 'تأمل',
+                  note: 'ملاحظة حلقة',
+                  bookmark: 'مقتطف',
+                  quiz: 'اختبار',
+                };
+                return (
+                  <article key={item.id} className="rounded-xl border border-neutral-100 bg-neutral-50/70 p-3 dark:border-neutral-800 dark:bg-neutral-900/40">
+                    <div className="mb-2 flex items-start justify-between gap-2">
+                      <Badge variant="accent" size="sm">{labels[item.category]}</Badge>
+                      <time className="text-[10px] text-neutral-400">{item.date}</time>
+                    </div>
+                    <p className="mb-1 text-sm font-bold text-neutral-800 dark:text-neutral-100">{item.title}</p>
+                    <p className="line-clamp-3 whitespace-pre-wrap text-sm leading-6 text-neutral-600 dark:text-neutral-300">
+                      {item.text}
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="ملاحظات الحلقات"
+            subtitle="أفكارك المرتبطة بالبودكاست والحلقات التي استمعت إليها"
+            action={<Badge variant="accent" size="sm">{formatCount(episodeNotes.length)} ملاحظة</Badge>}
+          />
+
+          <div className="relative mb-4">
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" size={16} />
+            <input
+              value={episodeNoteQuery}
+              onChange={(event) => setEpisodeNoteQuery(event.target.value)}
+              placeholder="ابحث في ملاحظات الحلقات..."
+              className="w-full rounded-xl border border-neutral-200 bg-neutral-50 py-2.5 pr-9 pl-3 text-sm outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100 dark:border-neutral-700 dark:bg-neutral-900"
+            />
+          </div>
+
+          {episodeNotesLoading ? (
+            <div className="flex justify-center py-8">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-600 border-t-transparent" />
+            </div>
+          ) : filteredEpisodeNotes.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-neutral-200 px-5 py-8 text-center dark:border-neutral-800">
+              <StickyNote size={28} className="mx-auto mb-2 text-neutral-300 dark:text-neutral-600" />
+              <p className="text-sm font-bold text-neutral-600 dark:text-neutral-300">
+                {episodeNoteQuery ? 'لا توجد ملاحظات مطابقة للبحث' : 'لا توجد ملاحظات حلقات بعد'}
+              </p>
+              <p className="mt-1 text-xs text-neutral-400">
+                افتح أي حلقة واضغط «ملاحظاتي» لحفظ فكرة أو خلاصة من الاستماع
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {filteredEpisodeNotes.map((note) => {
+                const episode = firstRelation(note.episode);
+                const podcast = firstRelation(episode?.podcast);
+                const podcastId = podcast?.id || episode?.podcast_id;
+                const isEditing = editingEpisodeNoteId === note.id;
+                const confirmDelete = confirmDeleteEpisodeNoteId === note.id;
+                return (
+                  <article
+                    key={note.id}
+                    className="group rounded-2xl border border-neutral-100 bg-gradient-to-br from-white to-neutral-50 p-4 dark:border-neutral-800 dark:from-neutral-900 dark:to-neutral-900/60"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">
+                        <Mic size={18} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        {podcastId ? (
+                          <Link
+                            to={`/podcasts/${podcastId}`}
+                            className="text-xs font-bold text-primary-600 hover:underline dark:text-primary-400"
+                          >
+                            {podcast?.title || 'البودكاست'}
+                          </Link>
+                        ) : (
+                          <span className="text-xs font-bold text-neutral-500">حلقة صوتية</span>
+                        )}
+                        <p className="mt-0.5 truncate text-sm font-extrabold text-neutral-900 dark:text-white">
+                          {episode?.title || 'حلقة غير متاحة'}
+                        </p>
+                        <p className="mt-1 text-[11px] text-neutral-400">
+                          {new Date(note.updated_at || note.created_at).toLocaleDateString('ar-EG', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isEditing ? (
+                      <div className="mt-3 space-y-2">
+                        <textarea
+                          value={episodeNoteDraft}
+                          onChange={(event) => setEpisodeNoteDraft(event.target.value)}
+                          rows={4}
+                          className="w-full resize-none rounded-xl border border-primary-300 bg-white px-3 py-2 text-sm leading-6 outline-none focus:ring-2 focus:ring-primary-100 dark:border-primary-700 dark:bg-neutral-950"
+                        />
+                        <div className="flex gap-2">
+                          <Button size="sm" onClick={() => void saveEpisodeNote(note)} disabled={!episodeNoteDraft.trim()}>
+                            حفظ
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setEditingEpisodeNoteId(null);
+                              setEpisodeNoteDraft('');
+                            }}
+                          >
+                            إلغاء
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-neutral-700 dark:text-neutral-300">
+                          {note.content}
+                        </p>
+                        <div className="mt-3 flex items-center gap-2">
+                          {confirmDelete ? (
+                            <>
+                              <span className="text-xs font-semibold text-error-600 dark:text-error-400">تأكيد الحذف؟</span>
+                              <button
+                                onClick={() => void deleteEpisodeNote(note.id)}
+                                className="text-xs font-bold text-error-600 hover:underline dark:text-error-400"
+                              >
+                                حذف نهائي
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteEpisodeNoteId(null)}
+                                className="text-xs font-bold text-neutral-500 hover:underline"
+                              >
+                                تراجع
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => {
+                                  setEditingEpisodeNoteId(note.id);
+                                  setEpisodeNoteDraft(note.content);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
+                              >
+                                <Pencil size={13} />
+                                تعديل
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteEpisodeNoteId(note.id)}
+                                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20"
+                              >
+                                <Trash2 size={13} />
+                                حذف
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </Card>
 
         {showForm && (

@@ -21,13 +21,14 @@ export function BottomNav() {
             {({ isActive }) => (
               <>
                 <div
+                  aria-hidden="true"
                   className={`flex items-center justify-center w-9 h-7 rounded-full transition-all duration-200 ${
                     isActive ? 'bg-primary-100 dark:bg-primary-900/40' : ''
                   }`}
                 >
                   <item.icon size={20} />
                 </div>
-                <span className="text-[10px] font-semibold">{item.label}</span>
+                <span className="text-[11px] font-semibold">{item.label}</span>
               </>
             )}
           </NavLink>

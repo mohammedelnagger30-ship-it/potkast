@@ -18,7 +18,7 @@ const account = [
 export function WebFooter() {
   return (
     <footer className="mt-auto border-t border-neutral-200 bg-white/60 dark:border-neutral-800 dark:bg-neutral-950/60">
-      <div className="mx-auto max-w-[1400px] px-5 py-12 sm:px-8">
+      <div className="mx-auto w-full max-w-none px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-4">
           <div>
             <div className="flex items-center gap-2.5">

@@ -32,8 +32,27 @@ function friendlyError(message: string) {
   return message;
 }
 
+function getPostAuthDestination(search: string): string {
+  const returnTo = new URLSearchParams(search).get('returnTo');
+  if (!returnTo) return '/';
+  try {
+    const destination = new URL(returnTo, window.location.origin);
+    if (destination.origin !== window.location.origin || destination.pathname !== '/challenges') {
+      return '/';
+    }
+    const invite = destination.searchParams.get('invite');
+    if (!invite) return '/challenges';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invite)) {
+      return '/';
+    }
+    return `/challenges?invite=${encodeURIComponent(invite)}`;
+  } catch {
+    return '/';
+  }
+}
+
 export default function AuthPage() {
-  const { signIn, signUp, resetPassword, updatePassword } = useAuth();
+  const { signIn, signUp, resetPassword, updatePassword, session } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -53,6 +72,12 @@ export default function AuthPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   usePageMetadata(mode === 'signup' ? 'إنشاء حساب' : 'تسجيل الدخول', 'صدى — ابدأ رحلتك في تطوير الذات مع بودكاست ومهام حقيقية.');
+  const postAuthDestination = getPostAuthDestination(location.search);
+
+  useEffect(() => {
+    if (!session || mode === 'reset' || !new URLSearchParams(location.search).has('returnTo')) return;
+    navigate(postAuthDestination, { replace: true });
+  }, [location.search, mode, navigate, postAuthDestination, session]);
 
   useEffect(() => {
     if (mode === 'signup') trackEvent('signup_form_view');
@@ -91,7 +116,12 @@ export default function AuthPage() {
           return;
         }
         trackEvent('signup_start');
-        const { error: signUpError, needsConfirmation } = await signUp(email, password, name.trim());
+        const { error: signUpError, needsConfirmation } = await signUp(
+          email,
+          password,
+          name.trim(),
+          postAuthDestination === '/' ? undefined : postAuthDestination,
+        );
         if (signUpError) {
           setError(friendlyError(signUpError));
           if (isAlreadyRegistered(signUpError)) setMode('login');
@@ -101,14 +131,14 @@ export default function AuthPage() {
         } else {
           // Email confirmation is off: Supabase already signed the user in.
           // Go straight into the app (OnboardingGuard handles first-time setup).
-          navigate('/', { replace: true });
+          navigate(postAuthDestination, { replace: true });
         }
       } else {
         const { error: signInError } = await signIn(email, password);
         if (signInError) {
           setError(friendlyError(signInError));
         } else {
-          navigate('/', { replace: true });
+          navigate(postAuthDestination, { replace: true });
         }
       }
     } catch (submitError) {
@@ -127,14 +157,14 @@ export default function AuthPage() {
         <button
           type="button"
           onClick={() => navigate('/')}
-          className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          className="flex h-11 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           aria-label="العودة إلى الصفحة الرئيسية"
         >
           <BrandMark size="sm" />
         </button>
         <button
           onClick={toggleTheme}
-          className="w-10 h-10 rounded-xl flex items-center justify-center text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800 transition-all"
+          className="w-11 h-11 rounded-xl flex items-center justify-center text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800 transition-all"
           aria-label="تبديل الوضع"
         >
           {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
@@ -170,30 +200,35 @@ export default function AuthPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'signup' && (
                 <div>
-                  <label className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
+                  <label htmlFor="auth-name" className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                     الاسم
                   </label>
                   <div className="relative">
                     <UserIcon size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
                     <input
+                      id="auth-name"
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="أدخل اسمك"
                       className="w-full pr-11 pl-4 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
                       disabled={submitting}
+                      aria-required="true"
+                      aria-invalid={!!error}
+                      aria-describedby={error ? 'auth-form-error' : undefined}
                     />
                   </div>
                 </div>
               )}
 
               {mode !== 'reset' && <div>
-                <label className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
+                <label htmlFor="auth-email" className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                   البريد الإلكتروني
                 </label>
                 <div className="relative">
                   <Mail size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
                   <input
+                    id="auth-email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -202,16 +237,21 @@ export default function AuthPage() {
                     className="w-full pr-11 pl-4 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
                     disabled={submitting}
                     dir="ltr"
+                    autoComplete="email"
+                    aria-required="true"
+                    aria-invalid={!!error}
+                    aria-describedby={error ? 'auth-form-error' : undefined}
                   />
                 </div>
               </div>}
 
               {mode === 'reset' ? (
                 <div>
-                  <label className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
+                  <label htmlFor="auth-new-password" className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                     كلمة المرور الجديدة
                   </label>
                   <input
+                    id="auth-new-password"
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
@@ -221,15 +261,20 @@ export default function AuthPage() {
                     className="w-full px-4 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                     disabled={submitting}
                     dir="ltr"
+                    autoComplete="new-password"
+                    aria-required="true"
+                    aria-invalid={!!error}
+                    aria-describedby={error ? 'auth-form-error' : undefined}
                   />
                 </div>
               ) : mode !== 'forgot' && <div>
-                <label className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
+                <label htmlFor="auth-password" className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                   كلمة المرور
                 </label>
                 <div className="relative">
                   <Lock size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
                   <input
+                    id="auth-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -239,12 +284,16 @@ export default function AuthPage() {
                     className="w-full pr-11 pl-11 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
                     disabled={submitting}
                     dir="ltr"
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    aria-required="true"
+                    aria-invalid={!!error}
+                    aria-describedby={error ? 'auth-form-error' : undefined}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+                    className="absolute left-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
@@ -252,13 +301,13 @@ export default function AuthPage() {
               </div>}
 
               {notice && (
-                <div className="px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 text-sm font-medium leading-relaxed">
+                <div role="status" aria-live="polite" className="px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 text-sm font-medium leading-relaxed">
                   {notice}
                 </div>
               )}
 
               {error && (
-                <div className="px-4 py-3 rounded-xl bg-error-50 dark:bg-error-900/20 text-error-600 dark:text-error-400 text-sm font-medium">
+                <div id="auth-form-error" role="alert" aria-live="assertive" className="px-4 py-3 rounded-xl bg-error-50 dark:bg-error-900/20 text-error-600 dark:text-error-400 text-sm font-medium">
                   {error}
                 </div>
               )}

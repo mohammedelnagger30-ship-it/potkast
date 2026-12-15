@@ -5,7 +5,7 @@ import { FEATURED_HOSTS, type FeaturedPerson } from '@/lib/featuredHosts';
 import { trackEvent } from '@/lib/analytics';
 import type { Host } from '@/types/podcast';
 
-/** Present the already-curated presenters with their existing photos. */
+/** Present the curated presenters without claiming an unverified host status. */
 function toHost(person: FeaturedPerson): Host {
   return {
     id: person.slug,
@@ -18,7 +18,7 @@ function toHost(person: FeaturedPerson): Host {
     bio_ar: '',
     country: '',
     category_id: null,
-    is_verified: true,
+    is_verified: false,
     followers_count: 0,
     social_links: {},
     created_at: new Date(0).toISOString(),

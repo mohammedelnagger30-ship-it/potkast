@@ -90,6 +90,8 @@ export interface Episode {
   plays_count: number;
   published_at: string;
   image_url?: string;
+  intro_end_seconds?: number | null;
+  outro_start_seconds?: number | null;
   podcast?: Podcast;
   /** Present only on a presenter-feed fallback episode. */
   source_podcast_id?: string;

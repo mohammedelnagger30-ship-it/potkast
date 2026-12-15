@@ -24,20 +24,6 @@ import {
   GraduationCap,
   PartyPopper,
 } from 'lucide-react';
-import {
-  CartesianGrid,
-  Line,
-  LineChart as RechartsLineChart,
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart as RechartsRadarChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { Link } from 'react-router-dom';
 import { Layout } from '@/components/layout';
 import { Card, CardHeader, Badge, Button, Percent, ProgressBar } from '@/components/ui';
@@ -45,6 +31,7 @@ import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { lifeWheelAreas, type LifeWheelAssessment } from '@/types/features';
 import { formatPercent } from '@/lib/formatNumber';
+import { CategoryRadarChart, SimpleLineChart } from '@/components/Charts';
 
 type Recommendation = {
   type: 'podcast' | 'mission';
@@ -447,29 +434,9 @@ export default function LifeWheelPage() {
 
             <Card>
               <CardHeader title="خريطة المجالات الثمانية" subtitle="كل ضلع يمثل مجالاً من مجالات حياتك" />
-              <ResponsiveContainer width="100%" height={320}>
-                <RechartsRadarChart data={radarData} outerRadius="70%">
-                  <PolarGrid stroke="currentColor" className="text-neutral-200 dark:text-neutral-700" />
-                  <PolarAngleAxis
-                    dataKey="area"
-                    tick={{ fontSize: 11, fill: 'currentColor' }}
-                    className="text-neutral-600 dark:text-neutral-400"
-                  />
-                  <PolarRadiusAxis
-                    angle={90}
-                    domain={[0, 100]}
-                    tick={{ fontSize: 9, fill: 'currentColor' }}
-                    className="text-neutral-400"
-                    tickCount={5}
-                  />
-                  <Radar name="التقييم" dataKey="value" stroke="#0F766E" fill="#0F766E" fillOpacity={0.3} strokeWidth={2} />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '12px', fontSize: '13px', color: '#fff' }}
-                    labelStyle={{ color: '#94A3B8' }}
-                    formatter={(value) => [`${Math.round(Number(value) / 10)}/10`, 'التقييم']}
-                  />
-                </RechartsRadarChart>
-              </ResponsiveContainer>
+              <CategoryRadarChart
+                data={radarData.map((item) => ({ category: item.area, value: item.value }))}
+              />
               <div className="grid gap-2 sm:grid-cols-2 mt-4">
                 {lifeWheelAreas.map((area) => {
                   const score = scoreOf(latest, area.key);
@@ -538,18 +505,10 @@ export default function LifeWheelPage() {
             {assessments.length > 1 && (
               <Card>
                 <CardHeader title="تطور التوازن" subtitle={`${assessments.length} تقييمات مسجّلة`} />
-                <ResponsiveContainer width="100%" height={220}>
-                  <RechartsLineChart data={trendData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-neutral-200 dark:text-neutral-800" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'currentColor' }} className="text-neutral-400" />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-neutral-400" />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '12px', fontSize: '13px', color: '#fff' }}
-                      formatter={(value) => [formatPercent(Number(value)), 'متوسط التوازن']}
-                    />
-                    <Line type="monotone" dataKey="average" stroke="#0F766E" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-                  </RechartsLineChart>
-                </ResponsiveContainer>
+                <SimpleLineChart
+                  data={trendData.map((item) => ({ label: item.date, value: item.average }))}
+                  max={100}
+                />
               </Card>
             )}
 

@@ -7,6 +7,7 @@ import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
+  Clapperboard,
   ClipboardCheck,
   Clock,
   Download,
@@ -32,18 +33,9 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { Layout } from '@/components/layout';
+import { EpisodeReviewManager } from '@/components/admin/EpisodeReviewManager';
+import { EpisodeTranscriptManager } from '@/components/admin/EpisodeTranscriptManager';
 import { Badge, Button, Card, CardHeader, Percent, ProgressBar } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { formatListeningTime, formatListeningTimePrecise, getLevelInfo, xpProgressInLevel } from '@/lib/gamification';
@@ -58,6 +50,7 @@ import {
   type UserXpReport,
 } from '@/lib/admin';
 import type { MissionReviewItem, MissionReviewQueue } from '@/lib/missionReview';
+import { SimpleBarChart, SimpleLineChart } from '@/components/Charts';
 
 type Tab = 'overview' | 'users' | 'activity' | 'content' | 'missions' | 'tools';
 type UserFilter = 'all' | 'onboarded' | 'new' | 'active' | 'admins' | 'banned';
@@ -74,14 +67,6 @@ const dateTime = (value: string | null) =>
         day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
       })
     : '—';
-const tooltipStyle = {
-  backgroundColor: '#1e293b',
-  border: 'none',
-  borderRadius: '12px',
-  fontSize: '13px',
-  color: '#fff',
-};
-
 function StatCard({
   icon: Icon,
   label,
@@ -261,8 +246,14 @@ export default function AdminPage() {
     () => new Map((data?.listeningReport ?? []).map((r) => [r.userId, r])),
     [data]
   );
-  const reportFor = (u: AdminUser): ListeningSummary | undefined => listeningById.get(u.id);
-  const lifetimeSeconds = (u: AdminUser) => reportFor(u)?.lifetimeSeconds ?? u.listeningSeconds;
+  const reportFor = useCallback(
+    (u: AdminUser): ListeningSummary | undefined => listeningById.get(u.id),
+    [listeningById],
+  );
+  const lifetimeSeconds = useCallback(
+    (u: AdminUser) => reportFor(u)?.lifetimeSeconds ?? u.listeningSeconds,
+    [reportFor],
+  );
   const totalListeningSeconds = useMemo(
     () => (data?.listeningReport ?? []).reduce((sum, r) => sum + Math.max(0, r.lifetimeSeconds), 0),
     [data]
@@ -323,7 +314,7 @@ export default function AdminPage() {
       return b.xp - a.xp;
     });
     return list;
-  }, [users, query, filter, sort, listeningById]);
+  }, [users, query, filter, sort, lifetimeSeconds]);
 
   const exportCsv = () => {
     const cells = (value: string | number) => `"${String(value ?? '').replace(/"/g, '""')}"`;
@@ -459,26 +450,11 @@ export default function AdminPage() {
           <Card>
             <CardHeader title="نشاط آخر 30 يوماً" subtitle="استماع، مهام مكتملة، ومستخدمون نشطون" />
             <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={activityData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="listensFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0F766E" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#0F766E" stopOpacity={0.02} />
-                    </linearGradient>
-                    <linearGradient id="usersFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#D4A017" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#D4A017" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-neutral-200 dark:text-neutral-800" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} interval={4} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 10 }} allowDecimals={false} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: '#94A3B8' }} />
-                  <Area type="monotone" dataKey="listens" name="استماع" stroke="#0F766E" strokeWidth={2} fill="url(#listensFill)" />
-                  <Area type="monotone" dataKey="activeUsers" name="مستخدمون نشطون" stroke="#D4A017" strokeWidth={2} fill="url(#usersFill)" />
-                </AreaChart>
-              </ResponsiveContainer>
+              <SimpleLineChart
+                data={activityData.map((item) => ({ label: item.label, value: item.listens }))}
+                max={Math.max(1, ...activityData.map((item) => item.listens))}
+                height={224}
+              />
             </div>
           </Card>
 
@@ -486,15 +462,7 @@ export default function AdminPage() {
             <Card>
               <CardHeader title="توزيع المستويات" subtitle="عدد المستخدمين في كل مستوى" />
               <div className="h-52 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={levelData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-neutral-200 dark:text-neutral-800" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 10 }} allowDecimals={false} width={28} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: '#94A3B8' }} />
-                    <Bar dataKey="count" name="مستخدمون" fill="#0F766E" radius={[5, 5, 0, 0]} maxBarSize={30} />
-                  </BarChart>
-                </ResponsiveContainer>
+                <SimpleBarChart data={levelData} height={208} />
               </div>
             </Card>
 
@@ -674,17 +642,10 @@ export default function AdminPage() {
           <Card>
             <CardHeader title="النشاط اليومي" subtitle="آخر 30 يوماً — استماع ومهام ومستخدمون" />
             <div className="h-72 w-full overflow-hidden">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={activityData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-neutral-200 dark:text-neutral-800" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} interval={3} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 10 }} allowDecimals={false} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: '#94A3B8' }} />
-                  <Area type="monotone" dataKey="listens" name="حلقات مستمعة" stroke="#0F766E" strokeWidth={2} fill="#0F766E" fillOpacity={0.15} />
-                  <Area type="monotone" dataKey="missions" name="مهام مكتملة" stroke="#10B981" strokeWidth={2} fill="#10B981" fillOpacity={0.12} />
-                  <Area type="monotone" dataKey="activeUsers" name="مستخدمون نشطون" stroke="#D4A017" strokeWidth={2} fill="#D4A017" fillOpacity={0.1} />
-                </AreaChart>
-              </ResponsiveContainer>
+              <SimpleLineChart
+                data={activityData.map((item) => ({ label: item.label, value: item.listens }))}
+                max={Math.max(1, ...activityData.map((item) => item.listens))}
+              />
             </div>
           </Card>
 
@@ -773,6 +734,9 @@ export default function AdminPage() {
               ))}
             </div>
           </Card>
+
+          <EpisodeReviewManager />
+          <EpisodeTranscriptManager />
         </div>
       )}
 
@@ -1276,6 +1240,7 @@ function XpProvenanceModal({
     learning_step: BookOpen,
     wheel: Award,
     listening_hour: Headphones,
+    video_watch: Clapperboard,
     admin_adjustment: ShieldCheck,
     legacy_balance: Clock,
   }[type] ?? ActivityIcon);

@@ -4,7 +4,7 @@ import { useMediaQuery } from './useMediaQuery';
 /** Lightweight number animation; unknown values stay as null (shown as «—»). */
 export function useCountUp(value: number | null, duration = 850): number | null {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const [shown, setShown] = useState<number | null>(value);
+  const [shown, setShown] = useState<number | null>(value === null ? null : 0);
 
   useEffect(() => {
     if (value === null || reducedMotion) {

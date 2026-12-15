@@ -4,8 +4,9 @@ import { Card, CardHeader, Badge, Percent, ProgressBar } from '@/components/ui';
 import {
   Activity, Award, Calendar, Zap, Flame, Mic, Target,
   BookOpen, Footprints, CheckCircle, Sparkles, Trophy, Clock, Headphones,
-  AlertCircle, RefreshCw,
+  AlertCircle, RefreshCw, Clapperboard, ArrowLeft,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import {
@@ -13,7 +14,10 @@ import {
   formatListeningTime, type Achievement,
 } from '@/lib/gamification';
 import { CategoryRadarChart, WeeklyBarChart, CalendarHeatmap } from '@/components/Charts';
-import { LISTENING_CREDITED_EVENT } from '@/lib/progress';
+import { WeeklyGoalsCard } from '@/components/WeeklyGoalsCard';
+import { WeeklyProgressReport } from '@/components/WeeklyProgressReport';
+import { LISTENING_CREDITED_EVENT, VIDEO_CREDITED_EVENT } from '@/lib/progress';
+import { fetchMyVideoWatch } from '@/lib/videoStats';
 import { localDateKey, localDateKeyFromIso } from '@/lib/appDate';
 import { formatCount } from '@/lib/formatNumber';
 import { pluralArabic } from '@/lib/arabicPlural';
@@ -156,7 +160,36 @@ export default function ProgressPage() {
   const [weeklyActivity, setWeeklyActivity] = useState<WeeklyActivity[]>([]);
   const [heatmapDays, setHeatmapDays] = useState<HeatmapDay[]>([]);
   const [activity, setActivity] = useState<UserActivityEvent[]>([]);
+  const [videoMinutes, setVideoMinutes] = useState(0);
+  const [videoWatched, setVideoWatched] = useState(0);
   const todaySecondsRef = useRef(0);
+
+  // Video minutes are a separate server ledger, so they are read on their own
+  // and updated live when the player reports a credited batch.
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let cancelled = false;
+
+    const load = () => {
+      void fetchMyVideoWatch(200)
+        .then((summary) => {
+          if (cancelled) return;
+          setVideoMinutes(summary.totalMinutes);
+          setVideoWatched(summary.history.length);
+        })
+        .catch(() => {
+          // Cosmetic only; the page must render without it.
+        });
+    };
+
+    load();
+    const onCredited = () => load();
+    window.addEventListener(VIDEO_CREDITED_EVENT, onCredited);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(VIDEO_CREDITED_EVENT, onCredited);
+    };
+  }, [user?.id]);
 
   const loadProgress = useCallback(async () => {
     if (!user?.id) return;
@@ -412,6 +445,9 @@ export default function ProgressPage() {
         ))}
       </div>
 
+      <WeeklyGoalsCard />
+      <WeeklyProgressReport />
+
       {radarData.length >= 3 && (
         <Card className="mb-6">
           <CardHeader title="خريطة التطوّر" subtitle="تقدّمك في كل مجال تطويري" />
@@ -476,6 +512,53 @@ export default function ProgressPage() {
             </div>
           </div>
         </div>
+      </Card>
+
+      <Card className="mb-6">
+        <CardHeader title="نشاط الفيديو" subtitle="ريلز صدى — يُحتسب على الخادم" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400">
+              <Clapperboard size={26} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-extrabold text-neutral-900 dark:text-white break-words">
+                {pluralArabic(videoMinutes, {
+                  zero: 'دقيقة',
+                  one: 'دقيقة',
+                  two: 'دقيقتان',
+                  few: 'دقائق',
+                  many: 'دقيقة',
+                })}
+              </p>
+              <p className="text-sm text-neutral-500 dark:text-neutral-400">دقائق فيديو مُحتسبة</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-accent-100 dark:bg-accent-900/30 text-accent-600 dark:text-accent-400">
+              <Zap size={26} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-extrabold text-neutral-900 dark:text-white">
+                {pluralArabic(videoWatched, {
+                  zero: 'فيديو',
+                  one: 'فيديو واحد',
+                  two: 'فيديوهان',
+                  few: 'فيديوهات',
+                  many: 'فيديواً',
+                })}
+              </p>
+              <p className="text-sm text-neutral-500 dark:text-neutral-400">فيديوهات بدأت مشاهدتها</p>
+            </div>
+          </div>
+        </div>
+        <Link
+          to="/reels"
+          className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+        >
+          افتح ريلز صدى واجمع المزيد
+          <ArrowLeft size={15} />
+        </Link>
       </Card>
 
       <Card className="mb-6">

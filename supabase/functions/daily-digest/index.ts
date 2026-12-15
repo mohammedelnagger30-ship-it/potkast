@@ -101,6 +101,40 @@ function isEnabled(setting: { types_enabled?: string[] | null }, type: string): 
   return types.includes(type);
 }
 
+function isSmartReminderPaused(
+  setting: { paused_until?: string | null; snooze_until?: string | null },
+  now: Date,
+): boolean {
+  return [setting.paused_until, setting.snooze_until].some((value) => {
+    if (!value) return false;
+    const deadline = Date.parse(value);
+    return Number.isFinite(deadline) && deadline > now.getTime();
+  });
+}
+
+function isSmartReminderDue(
+  setting: {
+    reminder_time?: string | null;
+    flexible_reminders?: boolean | null;
+    flexible_window_minutes?: number | null;
+  },
+  localMinutes: number,
+  now: Date,
+): boolean {
+  if (isSmartReminderPaused(setting as { paused_until?: string | null; snooze_until?: string | null }, now)) {
+    return false;
+  }
+  const base = reminderMinutes(setting.reminder_time);
+  if (setting.flexible_reminders === false) {
+    return localMinutes >= base && localMinutes < base + 15;
+  }
+  const window = Math.min(
+    240,
+    Math.max(15, Number(setting.flexible_window_minutes) || 60),
+  );
+  return localMinutes >= base && localMinutes <= base + window;
+}
+
 // Arabic plural shapes keep factual counts natural: 1 مهمة، مهمتان، 3 مهام، 11 مهمة.
 function arabicCount(count: number, single: string, dual: string, plural: string): string {
   const n = Math.max(0, Math.floor(count));
@@ -140,8 +174,8 @@ function reminderCopy(count: number) {
 
 function streakCopy(gapDays: number, lastDay: string) {
   return {
-    title: 'استعد سلسلتك اليومية',
-    body: `آخر مهمة أكملتها كانت في ${lastDay}. مضى ${arabicCount(gapDays, 'يوم', 'يومان', 'أيام')} دون إكمال مهمة — ابدأ الآن من صفحة المهام.`,
+    title: 'تذكير لطيف للعودة',
+    body: `آخر إنجاز لك كان في ${lastDay}. مضى ${arabicCount(gapDays, 'يوم', 'يومان', 'أيام')} من غير نشاط؛ ابدأ بخطوة صغيرة متى تجهز، من غير ضغط على السلسلة.`,
     link: '/missions',
   };
 }
@@ -425,7 +459,7 @@ Deno.serve(async (req) => {
       const local = zonedParts(now, setting.timezone);
       // The ledger in enqueue_notification makes this idempotent, so a late or
       // retried cron run still delivers instead of silently skipping the day.
-      const atReminder = local.minutes >= reminderMinutes(setting.reminder_time);
+      const atReminder = isSmartReminderDue(setting, local.minutes, now);
 
       // Daily tip — one per user per local day.
       if (atReminder && isEnabled(setting, "tip")) {
@@ -488,7 +522,7 @@ Deno.serve(async (req) => {
       }
 
       // Streak encouragement — one per user per local day.
-      if (isEnabled(setting, "streak_lost")) {
+      if (atReminder && isEnabled(setting, "streak_lost")) {
         const { data: recent } = await supabase
           .from("user_missions")
           .select("completed_at")

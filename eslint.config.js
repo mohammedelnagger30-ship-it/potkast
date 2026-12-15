@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   // Generated Capacitor assets are build output, not source we lint.
-  { ignores: ['dist/**', 'android/**', 'node_modules/**'] },
+  { ignores: ['dist/**', 'android/**', 'node_modules/**', 'test-results/**', 'playwright-report/**'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],

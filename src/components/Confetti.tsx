@@ -36,7 +36,9 @@ function ensureLoaded() {
   loaded = true;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function fireConfetti() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   ensureLoaded();
 
   const fire = () => {

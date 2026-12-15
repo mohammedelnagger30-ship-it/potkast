@@ -54,6 +54,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       root.style.setProperty(`--primary-${shade}`, hexToChannels(activeTheme.primary[shade]));
       root.style.setProperty(`--accent-${shade}`, hexToChannels(activeTheme.accent[shade]));
     }
+    for (const shade of [500, 600, 700, 800, 900] as const) {
+      root.style.setProperty(
+        `--primary-contrast-${shade}`,
+        contrastOn(activeTheme.primary[shade]),
+      );
+      root.style.setProperty(
+        `--accent-contrast-${shade}`,
+        contrastOn(activeTheme.accent[shade]),
+      );
+    }
     root.style.setProperty('--primary-contrast', contrastOn(activeTheme.primary[600]));
     root.style.setProperty('--accent-contrast', contrastOn(activeTheme.accent[500]));
 

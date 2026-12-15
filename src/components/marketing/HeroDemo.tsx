@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Pause, Play, Sparkles } from 'lucide-react';
 import { trackEvent } from '@/lib/analytics';
 import { Percent } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
-import { useAudioPlayer } from '@/context/AudioPlayerContext';
+import { useAudioPlayer, useAudioProgress } from '@/context/AudioPlayerContext';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 import type { Episode, Podcast } from '@/types/podcast';
 
@@ -15,14 +15,20 @@ const PREVIEW_EPISODE_IDS = [
 ];
 
 export function HeroDemo() {
-  const { currentEpisode, isPlaying, currentTime, duration, togglePlay, playEpisode } = useAudioPlayer();
+  const { currentEpisode, isPlaying, togglePlay, playEpisode } = useAudioPlayer();
+  const { currentTime, duration } = useAudioProgress();
   const [previews, setPreviews] = useState<(Episode & { podcast?: Podcast })[]>([]);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [loadingPreview, setLoadingPreview] = useState(true);
+  const heroViewed = useRef(false);
+  const demoThresholdTracked = useRef(false);
   const preview = previews[previewIndex] || null;
 
   useEffect(() => {
-    trackEvent('hero_view');
+    if (!heroViewed.current) {
+      heroViewed.current = true;
+      trackEvent('hero_view');
+    }
     void (async () => {
       try {
         const { data, error } = await supabase
@@ -55,6 +61,13 @@ export function HeroDemo() {
     ? Math.min(100, (currentTime / duration) * 100)
     : 0;
   const done = progress >= THRESHOLD;
+
+  useEffect(() => {
+    if (done && !demoThresholdTracked.current) {
+      demoThresholdTracked.current = true;
+      trackEvent('demo_task_revealed', { threshold: THRESHOLD });
+    }
+  }, [done]);
 
   const togglePreview = () => {
     if (!preview) return;

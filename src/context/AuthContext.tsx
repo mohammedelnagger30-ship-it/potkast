@@ -20,7 +20,7 @@ interface AuthContextValue {
   user: User | null;
   profile: Profile | null;
   loading: boolean;
-  signUp: (email: string, password: string, name: string) => Promise<{ error: string | null; needsConfirmation: boolean }>;
+  signUp: (email: string, password: string, name: string, returnTo?: string) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signInWithGoogle: () => Promise<{ error: string | null }>;
   resetPassword: (email: string) => Promise<{ error: string | null }>;
@@ -325,13 +325,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', refreshOnResume);
       authListener.subscription.unsubscribe();
     };
+  // This provider owns one auth listener for its mounted lifetime.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const signUp = async (email: string, password: string, name: string) => {
+  const signUp = async (email: string, password: string, name: string, returnTo?: string) => {
+    const options: { data: { name: string }; emailRedirectTo?: string } = {
+      data: { name },
+    };
+    if (returnTo) {
+      const destination = new URL(returnTo, window.location.origin);
+      if (destination.origin === window.location.origin && destination.pathname === '/challenges') {
+        const redirectUrl = new URL('/auth', window.location.origin);
+        redirectUrl.searchParams.set('returnTo', `${destination.pathname}${destination.search}`);
+        options.emailRedirectTo = redirectUrl.toString();
+      }
+    }
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { name } },
+      options,
     });
     if (error) return { error: error.message, needsConfirmation: false };
 

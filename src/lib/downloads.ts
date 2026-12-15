@@ -27,6 +27,11 @@ export interface DownloadRecord {
   storage?: 'blob' | 'cache' | 'native';
   nativeId?: number;
   nativeUri?: string;
+  autoDownload?: boolean;
+  expectedBytes?: number;
+  learningPathIds?: string[];
+  protectedForPaths?: Array<{ id: string; title: string }>;
+  waitingReason?: string;
 }
 
 interface StoredFile {
@@ -198,7 +203,7 @@ export async function deleteDownload(episodeId: string): Promise<void> {
 export async function clearFinishedDownloads(): Promise<void> {
   const rows = await listDownloads();
   for (const row of rows) {
-    if (row.status === 'done') await deleteDownload(row.id);
+    if (row.status === 'done' && !row.protectedForPaths?.length) await deleteDownload(row.id);
   }
 }
 
@@ -403,6 +408,7 @@ export async function downloadAudioNative(
       url: record.audioUrl,
       episodeId: record.id,
       title: record.episodeTitle,
+      automatic: record.autoDownload,
     });
   }
   if (started.id > 0) {

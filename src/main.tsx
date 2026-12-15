@@ -8,6 +8,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { warmQuickPlayFromCache } from '@/lib/quickPlay';
 import { initializePushAutoResume } from '@/lib/notifications';
 import { startSilentWebUpdates } from '@/lib/webUpdate';
+import { startWebVitals } from '@/lib/webVitals';
 import './index.css';
 
 // The inline boot shell owns the very first paint. Hand over only after React
@@ -62,6 +63,7 @@ function cleanNativeServiceWorker(): void {
 }
 
 try {
+  startWebVitals();
   // One entry point for SW registration, FCM listeners, auth-driven token
   // repair and subscription renewal. No notification wiring depends on load.
   initializePushAutoResume();

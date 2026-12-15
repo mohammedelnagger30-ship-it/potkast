@@ -32,7 +32,7 @@ export const VERIFIED_FOLLOWERS: Readonly<Record<string, VerifiedFollowers>> = {
   },
   'bader-saleh': {
     count: 2600000,
-    sourceUrl: 'https://www.youtube.com/@BaderSaleh',
+    sourceUrl: 'https://www.youtube.com/@badersshow',
     sourceLabel: 'قناته الرسمية على يوتيوب',
     note: 'أكبر منصاته؛ لا تُجمع المنصات لتجنّب عدّ الشخص نفسه أكثر من مرة.',
   },
@@ -69,6 +69,16 @@ export const VERIFIED_FOLLOWERS: Readonly<Record<string, VerifiedFollowers>> = {
   'hesham-esmat': {
     count: 38600,
     sourceUrl: 'https://www.youtube.com/@DrHeshamEsmat',
+    sourceLabel: 'قناته الرسمية على يوتيوب',
+  },
+  'the-immigrant': {
+    count: 309000,
+    sourceUrl: 'https://www.youtube.com/@helfeki76',
+    sourceLabel: 'قناته الرسمية على يوتيوب',
+  },
+  'abdulhamid-almuhajir': {
+    count: 94800,
+    sourceUrl: 'https://www.youtube.com/@Al-muhajir',
     sourceLabel: 'قناته الرسمية على يوتيوب',
   },
 };
