@@ -410,8 +410,7 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     if (reelStallTimerRef.current) window.clearTimeout(reelStallTimerRef.current);
     reelStallTimerRef.current = window.setTimeout(() => {
       setIsReady(true);
-      setIsBuffering(false);
-    }, 12_000);
+    }, 4_500);
 
     const existing = playerRef.current;
     if (existing && playerReadyRef.current) {
@@ -419,14 +418,42 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
       try {
         existing.setVolume(Math.round(volumeRef.current * 100));
         existing.setPlaybackRate(playbackRateRef.current);
+        if (volumeRef.current > 0) existing.unMute();
+        else existing.mute();
       } catch {
         // ignore rate/volume sync errors before first frame
       }
       try {
         loadedVideoIdRef.current = targetId;
         existing.loadVideoById(targetId);
-        existing.mute();
+        if (volumeRef.current > 0) existing.unMute();
+        else existing.mute();
         existing.playVideo();
+        if (reelStartRetryRef.current) window.clearInterval(reelStartRetryRef.current);
+        let existingStartAttempts = 0;
+        reelStartRetryRef.current = window.setInterval(() => {
+          existingStartAttempts += 1;
+          try {
+            if (existing.getPlayerState() === PLAYER_STATE.PLAYING) {
+              if (volumeRef.current > 0) existing.unMute();
+              else existing.mute();
+              setIsPlaying(true);
+              setIsBuffering(false);
+              if (reelStartRetryRef.current) window.clearInterval(reelStartRetryRef.current);
+              reelStartRetryRef.current = null;
+              return;
+            }
+            if (volumeRef.current > 0) existing.unMute();
+            else existing.mute();
+            existing.playVideo();
+          } catch {
+            // Ignore until the existing iframe is ready.
+          }
+          if (existingStartAttempts >= 8) {
+            if (reelStartRetryRef.current) window.clearInterval(reelStartRetryRef.current);
+            reelStartRetryRef.current = null;
+          }
+        }, 750);
         return;
       } catch {
         // Fall through to recreating the player if the iframe was detached.
@@ -466,11 +493,13 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
             controls: 0,
             rel: 0,
             playsinline: 1,
-            mute: 1,
+            mute: volumeRef.current > 0 ? 0 : 1,
             modestbranding: 1,
             disablekb: 1,
             fs: 0,
             iv_load_policy: 3,
+            cc_load_policy: 0,
+            hl: 'ar',
             enablejsapi: 1,
             origin: window.location.origin,
           },
@@ -492,7 +521,8 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
               try {
                 event.target.setVolume(Math.round(volumeRef.current * 100));
                 event.target.setPlaybackRate(playbackRateRef.current);
-                event.target.mute();
+                if (volumeRef.current > 0) event.target.unMute();
+                else event.target.mute();
               } catch {
                 // Some WebViews reject rate changes before the first frame.
               }
@@ -510,11 +540,16 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
                   startAttempts += 1;
                   try {
                     if (event.target.getPlayerState() === PLAYER_STATE.PLAYING) {
+                      if (volumeRef.current > 0) event.target.unMute();
+                      else event.target.mute();
+                          setIsPlaying(true);
+                          setIsBuffering(false);
                       if (reelStartRetryRef.current) window.clearInterval(reelStartRetryRef.current);
                       reelStartRetryRef.current = null;
                       return;
                     }
-                    event.target.mute();
+                    if (volumeRef.current > 0) event.target.unMute();
+                    else event.target.mute();
                     event.target.playVideo();
                   } catch {
                     // Ignore until the iframe is ready.
@@ -534,6 +569,12 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
                 case PLAYER_STATE.PLAYING:
                   setIsPlaying(true);
                   setIsBuffering(false);
+                  try {
+                    if (volumeRef.current > 0) event.target.unMute();
+                    else event.target.mute();
+                  } catch {
+                    // ignore mute changes
+                  }
                   if (reelStallTimerRef.current) {
                     window.clearTimeout(reelStallTimerRef.current);
                     reelStallTimerRef.current = null;
@@ -810,7 +851,8 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
         try {
           if (playerReadyRef.current && playerRef.current) {
             playerRef.current.loadVideoById(video.id);
-            playerRef.current.mute();
+            if (volumeRef.current > 0) playerRef.current.unMute();
+            else playerRef.current.mute();
             playerRef.current.playVideo();
           } else {
             playerRef.current?.playVideo();
