@@ -355,7 +355,7 @@ export default function PlayerPage() {
               {currentPodcast?.host?.slug && (
                 <Link
                   to={`/hosts/${currentPodcast.host.slug}`}
-                  className="text-xs text-neutral-400 transition-colors hover:text-primary-600"
+                  className="text-xs text-neutral-500 dark:text-neutral-400 transition-colors hover:text-primary-600"
                 >
                   بصوت {currentPodcast.host.name_ar}
                 </Link>
@@ -392,7 +392,7 @@ export default function PlayerPage() {
               aria-label="موضع التشغيل"
               className="h-2 w-full cursor-pointer accent-primary-600"
             />
-            <div className="mt-2 flex items-center justify-between text-[11px] font-bold tabular-nums text-neutral-400" dir="ltr">
+            <div className="mt-2 flex items-center justify-between text-[11px] font-bold tabular-nums text-neutral-500 dark:text-neutral-400" dir="ltr">
               <span className="text-primary-600 dark:text-primary-400">{formatTime(currentTime)}</span>
               <span>{total > currentTime ? `-${formatTime(remaining)}` : formatTime(total)}</span>
             </div>
@@ -894,7 +894,7 @@ function UpNext({
             </span>
           )}
         </div>
-        <span className="text-[11px] font-bold text-neutral-400">
+        <span className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
           ينتقل تلقائياً للحلقة التالية عند الانتهاء
         </span>
       </div>
@@ -928,7 +928,7 @@ function UpNext({
                 <span className="block truncate text-sm font-bold text-neutral-800 dark:text-neutral-100">
                   {episode.title}
                 </span>
-                <span className="block text-[11px] text-neutral-400">
+                <span className="block text-[11px] text-neutral-500 dark:text-neutral-400">
                   {episode.duration_seconds > 0
                     ? formatDuration(episode.duration_seconds)
                     : !episode.audio_url || resolvedDuration === null
@@ -950,7 +950,7 @@ function UpNext({
       </div>
 
       {upcoming.length === 0 && (
-        <p className="mt-2 text-xs text-neutral-400">دي آخر حلقة في القائمة.</p>
+        <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">دي آخر حلقة في القائمة.</p>
       )}
     </section>
   );

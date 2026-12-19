@@ -9,7 +9,7 @@ export function ClosingCta() {
         <div className="pointer-events-none absolute -end-20 -top-20 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
         <div className="relative grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
           <div>
-            <p className="mb-3 text-sm font-extrabold text-primary-200">الخطوة الأولى</p>
+            <p className="mb-3 text-sm font-extrabold text-primary-100">الخطوة الأولى</p>
             <h2 className="font-display text-3xl font-extrabold leading-tight text-white sm:text-4xl">ابدأ من حيث أنت، اليوم</h2>
             <p className="mt-4 max-w-xl text-base leading-arabic text-neutral-100">
               حسابك يبدأ من الصفر، وكل نقطة تجنيها لاحقاً لها سبب مسجّل. لا تحتاج خطة كبيرة؛ حلقة واحدة ومهمة صغيرة تكفيان للبداية.

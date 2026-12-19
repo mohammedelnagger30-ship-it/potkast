@@ -569,7 +569,7 @@ export default function ProgressPage() {
       <Card className="mb-6">
         <CardHeader title="سجل نشاطك" subtitle="آخر 20 حدثاً — استماع ومهام ومفضلة ويوميات وأكثر" />
         {activity.length === 0 ? (
-          <p className="text-sm text-neutral-400 py-4 text-center">لا توجد نشاطات بعد.</p>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 py-4 text-center">لا توجد نشاطات بعد.</p>
         ) : (
           <div className="space-y-2">
             {activity.map((event, index) => (
@@ -581,12 +581,12 @@ export default function ProgressPage() {
                   <p className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">
                     {event.label}
                     {event.type === 'listen' && event.amount > 0 && (
-                      <span className="font-normal text-neutral-400"> · {formatListeningTime(event.amount)}</span>
+                      <span className="font-normal text-neutral-500 dark:text-neutral-400"> · {formatListeningTime(event.amount)}</span>
                     )}
                   </p>
-                  <p className="text-[11px] text-neutral-400 truncate">{event.item}</p>
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">{event.item}</p>
                 </div>
-                <span className="hidden text-[10px] text-neutral-400 sm:inline">
+                <span className="hidden text-[10px] text-neutral-500 dark:text-neutral-400 sm:inline">
                   {new Date(event.at).toLocaleDateString('ar-EG')}
                 </span>
               </div>
@@ -612,12 +612,12 @@ export default function ProgressPage() {
                 <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
                   ach.unlocked
                     ? 'bg-gradient-to-br from-accent-400 to-accent-600 text-white'
-                    : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-400'
+                    : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400'
                 }`}>
                   <Icon size={22} />
                 </div>
                 <span className={`text-xs font-semibold text-center ${
-                  ach.unlocked ? 'text-neutral-700 dark:text-neutral-300' : 'text-neutral-400'
+                  ach.unlocked ? 'text-neutral-700 dark:text-neutral-300' : 'text-neutral-500 dark:text-neutral-400'
                 }`}>
                   {ach.label}
                 </span>

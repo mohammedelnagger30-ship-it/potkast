@@ -45,7 +45,7 @@ export default function UpdatesPage() {
                       <Badge variant={isNew ? 'warning' : 'neutral'} size="sm">v{release.version}</Badge>
                       {isLatest && <Badge variant="success" size="sm">الأحدث</Badge>}
                     </div>
-                    <span className="text-[11px] text-neutral-400">{formatReleaseDate(release.publishedAt)}</span>
+                    <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{formatReleaseDate(release.publishedAt)}</span>
                   </div>
                   <p className="mt-2 text-sm font-bold text-neutral-800 dark:text-neutral-200">{release.name}</p>
                   {notes[0] && (

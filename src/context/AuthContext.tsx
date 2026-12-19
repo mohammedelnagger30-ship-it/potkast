@@ -32,15 +32,47 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const SESSION_BACKUP_KEY = 'nammy:auth-session';
-const MANUAL_SIGNOUT_KEY = 'nammy:manual-signout';
+const SESSION_BACKUP_KEY = 'sada:auth-session';
+const MANUAL_SIGNOUT_KEY = 'sada:manual-signout';
 const PROFILE_CACHE_KEY = 'sada:profile-cache';
+const LEGACY_SESSION_BACKUP_KEY = 'nammy:auth-session';
+const LEGACY_MANUAL_SIGNOUT_KEY = 'nammy:manual-signout';
+const LEGACY_PROFILE_CACHE_KEY = 'nammy:profile-cache';
 const MANUAL_SIGNOUT_WINDOW_MS = 15000;
+
+/**
+ * Light migration: prefer the new key; if it is absent, adopt the old value
+ * once and write it under the new name. The legacy key stays untouched as a
+ * fallback. Clearing data must remove BOTH keys, otherwise a signed-out user
+ * would be restored from the old copy on the next boot.
+ */
+function readStored(key: string, legacyKey: string): string | null {
+  try {
+    const current = localStorage.getItem(key);
+    if (current !== null) return current;
+    const legacy = localStorage.getItem(legacyKey);
+    if (legacy === null) return null;
+    localStorage.setItem(key, legacy);
+    return legacy;
+  } catch {
+    // Storage may be blocked; the in-memory session still works.
+    return null;
+  }
+}
+
+function removeStored(key: string, legacyKey: string) {
+  try {
+    localStorage.removeItem(key);
+    localStorage.removeItem(legacyKey);
+  } catch {
+    // Storage may be blocked; the in-memory session still works.
+  }
+}
 
 function saveSessionBackup(session: Session | null) {
   try {
     if (session) localStorage.setItem(SESSION_BACKUP_KEY, JSON.stringify(session));
-    else localStorage.removeItem(SESSION_BACKUP_KEY);
+    else removeStored(SESSION_BACKUP_KEY, LEGACY_SESSION_BACKUP_KEY);
   } catch {
     // Storage may be blocked; the in-memory session still works.
   }
@@ -48,7 +80,7 @@ function saveSessionBackup(session: Session | null) {
 
 function readSessionBackup(): Session | null {
   try {
-    const raw = localStorage.getItem(SESSION_BACKUP_KEY);
+    const raw = readStored(SESSION_BACKUP_KEY, LEGACY_SESSION_BACKUP_KEY);
     return raw ? (JSON.parse(raw) as Session) : null;
   } catch {
     return null;
@@ -57,7 +89,7 @@ function readSessionBackup(): Session | null {
 
 function readProfileCache(): Profile | null {
   try {
-    const raw = localStorage.getItem(PROFILE_CACHE_KEY);
+    const raw = readStored(PROFILE_CACHE_KEY, LEGACY_PROFILE_CACHE_KEY);
     return raw ? (JSON.parse(raw) as Profile) : null;
   } catch {
     return null;
@@ -67,7 +99,7 @@ function readProfileCache(): Profile | null {
 function saveProfileCache(profile: Profile | null) {
   try {
     if (profile) localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(profile));
-    else localStorage.removeItem(PROFILE_CACHE_KEY);
+    else removeStored(PROFILE_CACHE_KEY, LEGACY_PROFILE_CACHE_KEY);
   } catch {
     // Storage may be blocked — the in-memory profile still works.
   }
@@ -75,7 +107,7 @@ function saveProfileCache(profile: Profile | null) {
 
 function wasManualSignOut() {
   try {
-    const at = Number(localStorage.getItem(MANUAL_SIGNOUT_KEY) || 0);
+    const at = Number(readStored(MANUAL_SIGNOUT_KEY, LEGACY_MANUAL_SIGNOUT_KEY) || 0);
     return Date.now() - at < MANUAL_SIGNOUT_WINDOW_MS;
   } catch {
     return false;

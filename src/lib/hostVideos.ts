@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Verified YouTube video catalogues for Sada presenters and networks.
  *
  * These are VIDEOS, not Sada audio episodes. They are played through YouTube's
@@ -58,11 +58,11 @@ export const HOST_VIDEO_COLLECTIONS: Record<string, HostVideoCollection> = {
     ],
   },
   "sowt": {
-    channelName: "Sowt | صوت",
+    channelName: "Sowt | طµظˆطھ",
     channelHandle: "Sowtmedia",
     channelUrl: 'https://www.youtube.com/@Sowtmedia',
     videos: [
-      { id: "-TdCMQvnkg8", title: "ذكرى" },
+      { id: "-TdCMQvnkg8", title: "ط°ظƒط±ظ‰" },
       { id: "uAFkUM3-W8w", title: "في هذا الجزء، نسمع من سناء كيف بدأت قصة حبهما" },
       { id: "B5-LWlA01h8", title: "في 10 آب 1999، فُتحت بوابة سجن عسقلان" },
       { id: "rza2MgRcRAM", title: "وليد دقة" },
@@ -138,7 +138,7 @@ export const HOST_VIDEO_COLLECTIONS: Record<string, HostVideoCollection> = {
       { id: "oHSKvHa8JOc", title: "بودكاست كلام المال | الحلقة الخامسة: يعني إيه تضخم وإزاي تحمي فلوسك منه؟" },
       { id: "jbpiegV1RxA", title: "من صانع محتوى لصاحب شركة... مروان سري بيحكي عن أصعب جزء في المشوار ده!" },
       { id: "Zz6vOg5WkVg", title: "ريم عال كاربت مع Peugotegypt في CIFF مع TPP." },
-      { id: "tvhQ7LDgLcM", title: "What does Omar El Sahy rely on for a better night’s sleep?" },
+      { id: "tvhQ7LDgLcM", title: "What does Omar El Sahy rely on for a better nightâ€™s sleep?" },
       { id: "1ioW9Snb2KI", title: "الزومبيز ملوا البلد." },
       { id: "6beW5Q2SwNg", title: "بنك إيه بس؟ حطهم تحت البلاطة!." },
       { id: "89k0Np5X_Ak", title: "👀 هو كازينو الألعاب ممكن ييجي يوم ويقف؟" },
@@ -178,8 +178,8 @@ export const HOST_VIDEO_COLLECTIONS: Record<string, HostVideoCollection> = {
       { id: "wQYUzgUHHL4", title: "حقيقة الـ \"سوبر سيسترز\" | مع لانا ولين" },
       { id: "qUZzT5hPNTs", title: "Trailer | #ABtalks Music with Marwan Moussa | Vol. 24 | مع مروان موسى" },
       { id: "CLtNS-j03sc", title: "أنا ندمت إني رجعت للمزيكا | موسيقى مع مروان موسى | الجزء 25" },
-      { id: "cxP7cDXH-c4", title: "Trailer | #ABtalks with Halit Ergenç | Chapter 270" },
-      { id: "uOnJoq8Oq58", title: "“I Wish I Had Done More for My Mother” | #ABtalks with Halit Ergenç | Chapter 270" },
+      { id: "cxP7cDXH-c4", title: "Trailer | #ABtalks with Halit Ergenأ§ | Chapter 270" },
+      { id: "uOnJoq8Oq58", title: "â€œI Wish I Had Done More for My Motherâ€‌ | #ABtalks with Halit Ergenأ§ | Chapter 270" },
       { id: "ZQBn_w11qUc", title: "Anas Takes on A Dance Challenge! | #ABtalks Journal" },
       { id: "N7oMuAJxdgQ", title: "Trailer | #ABtalks with Brett Lee | Chapter 269 | مع بريت لي" },
       { id: "IcukOFVF4FU", title: "I Would Go Till My Bones Snapped in Half | #ABtalks with Brett Lee | Chapter 269" },
@@ -497,7 +497,7 @@ export const HOST_VIDEO_COLLECTIONS: Record<string, HostVideoCollection> = {
       { id: "pw5aVjV1JL0", title: "التمر ولا الشوكولاتة؟" },
     ],
   },
-  "tareq-alsuwaidan": {
+  "tareq-al-suwaidan": {
     channelName: "د. طارق السويدان",
     channelHandle: "DrAlSuwaidan",
     channelUrl: 'https://www.youtube.com/@DrAlSuwaidan',
@@ -580,7 +580,7 @@ export const HOST_VIDEO_COLLECTIONS: Record<string, HostVideoCollection> = {
       { id: "g6EcnbAwe3c", title: "سكينة | خمسة أسباب للخوف من الموت" },
       { id: "M_VWG_feTys", title: "قانون اللا تعلق  #احمد_الشقيري" },
       { id: "hUzEQlElI4Y", title: "الاهداف X العادات" },
-      { id: "_Ae50I5T9xE", title: "سكينة | قيمتك" },
+      { id: "_Ae50I5T9xE", title: "ط³ظƒظٹظ†ط© | ظ‚ظٹظ…طھظƒ" },
       { id: "5WSe0TrGAeU", title: "الحكمة  #احمد_الشقيري" },
       { id: "DXKkp6IGOqU", title: "نصيحة أب  #احمد_الشقيري" },
     ],
@@ -679,3 +679,4 @@ export function hostVideosFor(slug?: string | null): HostVideoCollection | undef
   if (!slug) return undefined;
   return FEATURED_HOST_VIDEO_COLLECTIONS[slug] || HOST_VIDEO_COLLECTIONS[slug];
 }
+

@@ -12,7 +12,6 @@ export interface FeaturedPerson {
   slug: string;
 }
 
-import { AHMED_ARABI_PHOTO } from './ahmedArabi';
 import { BASEL_MOUNES_PHOTO } from './baselMounes';
 
 export const FEATURED_HOSTS: FeaturedPerson[] = [
@@ -20,7 +19,9 @@ export const FEATURED_HOSTS: FeaturedPerson[] = [
     name: 'د. أحمد العربي',
     title: 'داعية ومحاضر',
     specialty: 'العبادات والتزكية',
-    photo: AHMED_ARABI_PHOTO,
+    // Marketing cards stay text/initials-only per SOURCES.md §3. The verified
+    // official photo is used on the presenter's own profile page instead.
+    photo: '',
     slug: 'ahmed-arabi',
   },
   {

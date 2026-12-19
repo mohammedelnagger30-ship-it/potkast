@@ -94,7 +94,7 @@ export function HowItWorks() {
         </div>
 
         <div className="mt-12 grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-          <div className="lg:sticky lg:top-28 lg:self-start">
+          <div className="hidden lg:sticky lg:top-28 lg:block lg:self-start">
             <div className="rounded-3xl border border-neutral-200 bg-neutral-50 p-6 shadow-card dark:border-neutral-800 dark:bg-neutral-900 sm:p-8">
               <p className="text-sm font-extrabold text-neutral-600 dark:text-neutral-400">المحطة {active + 1} من 3</p>
               <h3 className="mt-2 font-display text-2xl font-extrabold text-neutral-900 dark:text-white">{STEPS[active].title}</h3>
@@ -129,6 +129,13 @@ export function HowItWorks() {
                       <p className="mt-2 text-base leading-arabic text-neutral-700 dark:text-neutral-300">{step.body}</p>
                     </div>
                   </div>
+                  {/* On phones the sticky preview is off-screen, so show the
+                      active step's preview inline where the user is reading. */}
+                  {isActive && (
+                    <div className="mt-5 animate-fade-in lg:hidden">
+                      <StepPreview index={index} />
+                    </div>
+                  )}
                 </li>
               );
             })}

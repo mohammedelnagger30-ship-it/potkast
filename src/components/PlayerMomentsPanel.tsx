@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { localDateKey } from '@/lib/appDate';
 import {
   buildEpisodeShareUrl,
@@ -103,6 +104,12 @@ export function PlayerMomentsPanel({
   const [savingAction, setSavingAction] = useState(false);
 
   const [reviewBeforeNext, setReviewBeforeNext] = useState<boolean>(readReviewBeforeNextPreference);
+
+  // Trap focus in the pre-transition review dialog and restore it on close.
+  const dialogRef = useDialogFocus({
+    open: Boolean(pendingTransitionEpisodeLabel),
+    onEscape: onCancelTransition,
+  });
 
   useEffect(() => {
     if (!statusMessage) return;
@@ -640,6 +647,7 @@ export function PlayerMomentsPanel({
       {/* Pre-transition review modal before jumping to a new episode */}
       {pendingTransitionEpisodeLabel && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="مراجعة العلامات قبل الحلقة الجديدة"

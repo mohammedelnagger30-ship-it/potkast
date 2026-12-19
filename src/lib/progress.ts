@@ -1,10 +1,10 @@
 import { supabase } from '@/lib/supabase';
 
-export const PROGRESS_CHANGED_EVENT = 'nammy:progress-changed';
+export const PROGRESS_CHANGED_EVENT = 'sada:progress-changed';
 /** Fired for every credited second, without forcing a deep history reload. */
-export const LISTENING_CREDITED_EVENT = 'nammy:listening-credited';
+export const LISTENING_CREDITED_EVENT = 'sada:listening-credited';
 /** Fired when the server pays video minutes, so the feed can show the reward. */
-export const VIDEO_CREDITED_EVENT = 'nammy:video-credited';
+export const VIDEO_CREDITED_EVENT = 'sada:video-credited';
 
 export interface VideoCreditEventDetail {
   seconds: number;

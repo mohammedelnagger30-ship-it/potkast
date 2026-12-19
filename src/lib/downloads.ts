@@ -46,15 +46,19 @@ interface NammyOfflineDB extends DBSchema {
   meta: { key: string; value: DownloadRecord };
 }
 
+// Kept as `nammy-offline` on purpose: IndexedDB names cannot be renamed
+// without losing every downloaded episode already stored in this database.
 const DB_NAME = 'nammy-offline';
 const DB_VERSION = 1;
-const DOWNLOADS_EVENT = 'nammy:downloads-changed';
+const DOWNLOADS_EVENT = 'sada:downloads-changed';
 
 let dbPromise: Promise<IDBPDatabase<NammyOfflineDB>> | null = null;
 const localUrls = new Map<string, string>();
 const swCached = new Set<string>();
 
 export const OFFLINE_AUDIO_PREFIX = '/__offline_audio__/';
+// Must stay in sync with AUDIO_CACHE in public/sw.js — renaming only here
+// would orphan cached audio and break offline playback.
 const SW_CACHE = 'nammy-audio';
 
 /** CDNs that never send CORS headers — go straight to the service worker cache. */

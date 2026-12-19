@@ -526,7 +526,7 @@ export default function HostProfilePage() {
           if (ids.length > 0) {
             const { data: epData } = await supabase
               .from('episodes')
-              .select('*')
+              .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,source_podcast_id,source_podcast_title,source_podcast_cover')
               .in('podcast_id', ids)
               .order('title', { ascending: true })
               .range(0, PAGE_SIZE - 1);
@@ -595,7 +595,7 @@ export default function HostProfilePage() {
       const offset = state.items.filter((e) => podMap.has(e.podcast_id)).length;
       const { data } = await supabase
         .from('episodes')
-        .select('*')
+        .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,source_podcast_id,source_podcast_title,source_podcast_cover')
         .in('podcast_id', podIds)
         .order(order, { ascending: key === 'series' })
         .range(offset, offset + PAGE_SIZE - 1);
@@ -640,7 +640,7 @@ export default function HostProfilePage() {
       while (true) {
         const { data, error } = await supabase
           .from('episodes')
-          .select('*')
+          .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,source_podcast_id,source_podcast_title,source_podcast_cover')
           .in('podcast_id', podIds)
           .order(order, { ascending: key === 'series' })
           .range(offset, offset + BULK_PAGE_SIZE - 1);

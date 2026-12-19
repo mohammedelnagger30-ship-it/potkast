@@ -67,6 +67,22 @@ while (true) {
   if (pages > 200) throw new Error('Too many pages — aborting');
 }
 
-const outPath = path.join(ROOT, 'public', 'first-episodes.json');
+const publicDir = path.join(ROOT, 'public');
+const outPath = path.join(publicDir, 'first-episodes.json');
 fs.writeFileSync(outPath, JSON.stringify(Object.fromEntries(firstByPodcast)));
-console.log(`Wrote ${firstByPodcast.size} podcasts from ${pages} pages to public/first-episodes.json`);
+
+// Sharded index: the browser can fetch one small bucket (~1/16 of the full
+// file) only when a podcast has no cached/warmed episode yet. The full file
+// stays available for cache warmers and offline/legacy paths.
+const buckets = new Map();
+for (const [podcastId, row] of firstByPodcast) {
+  const key = podcastId.replace(/[^0-9a-f]/gi, '').slice(0, 1).toLowerCase() || 'x';
+  if (!buckets.has(key)) buckets.set(key, {});
+  buckets.get(key)[podcastId] = row;
+}
+const shardsDir = path.join(publicDir, 'quickplay');
+fs.mkdirSync(shardsDir, { recursive: true });
+for (const [key, rows] of buckets) {
+  fs.writeFileSync(path.join(shardsDir, `${key}.json`), JSON.stringify(rows));
+}
+console.log(`Wrote ${firstByPodcast.size} podcasts from ${pages} pages to public/first-episodes.json + ${buckets.size} shards`);

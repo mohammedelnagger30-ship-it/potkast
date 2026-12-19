@@ -42,8 +42,34 @@ public class AudioDownloadPlugin extends Plugin {
         return clean.endsWith(".mp3") ? clean : clean + ".mp3";
     }
 
+    private static boolean ensureDir(File dir) {
+        if (dir == null) return false;
+        if (dir.exists()) return dir.isDirectory();
+        return dir.mkdirs();
+    }
+
+    private File resolveDownloadsDir() {
+        File dir = null;
+        // Use the app's own external files root instead of the public Music
+        // directory: older devices (e.g. Android 8.1 tablets without an SD card)
+        // log "Failed to ensure /dev/null/.../Music" when asked for that dir.
+        if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
+            try {
+                File root = getContext().getExternalFilesDir(null);
+                if (root != null) dir = new File(root, "downloads");
+            } catch (Exception ignored) {
+                dir = null;
+            }
+        }
+        if (dir == null || !ensureDir(dir)) {
+            dir = new File(getContext().getFilesDir(), "downloads");
+        }
+        ensureDir(dir);
+        return dir;
+    }
+
     private File destination(String episodeId) {
-        File dir = getContext().getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        File dir = resolveDownloadsDir();
         return dir == null ? null : new File(dir, safeName(episodeId));
     }
 
@@ -108,11 +134,25 @@ public class AudioDownloadPlugin extends Plugin {
             return;
         }
 
+        File target = destination(episodeId);
+        if (target == null) {
+            call.reject("Download directory unavailable");
+            return;
+        }
+        File parent = target.getParentFile();
+        if (parent != null && !ensureDir(parent)) {
+            call.reject("Download directory unavailable");
+            return;
+        }
+        if (target.exists() && !target.delete()) {
+            // stale file; best effort
+        }
+
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-        request.setTitle(title);
-        request.setDescription("جارٍ الحفظ للاستماع بدون إنترنت");
+        request.setTitle((title == null || title.trim().isEmpty()) ? "تحميل حلقة" : title);
+        request.setDescription("جارٍ تنزيل الحلقة للاستماع بدون إنترنت");
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
-        request.setDestinationInExternalFilesDir(getContext(), Environment.DIRECTORY_MUSIC, safeName(episodeId));
+        request.setDestinationUri(Uri.fromFile(target));
         boolean automatic = call.getBoolean("automatic", false);
         request.setAllowedOverMetered(true);
         request.setAllowedOverRoaming(!automatic);
@@ -161,7 +201,7 @@ public class AudioDownloadPlugin extends Plugin {
         }
 
         long availableBytes = -1L;
-        File storage = getContext().getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        File storage = resolveDownloadsDir();
         if (storage == null) storage = getContext().getFilesDir();
         if (storage != null) {
             StatFs stats = new StatFs(storage.getAbsolutePath());

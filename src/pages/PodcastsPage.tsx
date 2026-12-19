@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+﻿import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, Headphones, X, SlidersHorizontal, ChevronLeft, ChevronRight, Sparkles, Play } from 'lucide-react';
 import { Layout } from '@/components/layout';
@@ -62,7 +62,7 @@ const isCommunicationPodcast = (podcast: Podcast): boolean =>
 
 function normalizePodcastTitle(value: string): string {
   return value.normalize('NFKC')
-    .replace(/[ًٌٍَُِّْـ]/g, '')
+    .replace(/[ظ‹ظŒظچظژظڈظگظ‘ظ’ظ€]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .toLocaleLowerCase('ar');
@@ -181,6 +181,9 @@ export default function PodcastsPage() {
     'communication-arts': [],
     influence: [],
   });
+  const [topicError, setTopicError] = useState(false);
+
+  const topicEpisodesLoadedRef = useRef(false);
   const [loading, setLoading] = useState(!cachedCatalog);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
@@ -190,7 +193,7 @@ export default function PodcastsPage() {
   const queryParam = searchParams.get('q') || '';
   const [searchQuery, setSearchQuery] = useState(queryParam);
   useEffect(() => { setSearchQuery(queryParam); }, [queryParam]);
-  // `all`, a category name, or `topic:<key>` — one selection drives the strip.
+  // `all`, a category name, or `topic:<key>` â€” one selection drives the strip.
   const [selection, setSelection] = useState<string>('all');
   const [filterType, setFilterType] = useState<string>('all');
   const [filterLevel, setFilterLevel] = useState<FilterLevel>('all');
@@ -246,7 +249,8 @@ export default function PodcastsPage() {
         supabase
           .from('podcasts')
           .select('id,title,cover_url,type,audience_level,host_name,created_at,category_id,host_id,episodes_count,category:categories(name_ar),host:hosts(id,name_ar,slug,is_verified,photo_url)')
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })
+          .limit(300),
         supabase.from('categories').select('*, podcasts(count)').order('name_ar'),
         user ? supabase.from('favorites').select('podcast_id').eq('user_id', user.id) : Promise.resolve({ data: null, error: null }),
       ]);
@@ -317,15 +321,25 @@ export default function PodcastsPage() {
   // Topic rails are built from real episode titles. A podcast is never
   // relabelled as "body language" just because it has one such episode.
   const fetchTopicEpisodes = useCallback(async () => {
+    if (topicEpisodesLoadedRef.current) return;
+    topicEpisodesLoadedRef.current = true;
+    // Keep these Deferred topics off the catalog/Quick Play path entirely:
+    // ILIKE across the full episodes table can hit the Supabase statement
+    // timeout on first load. Without ORDER BY the database can stop after the
+    // LIMIT instead of sorting every match.
     const select = 'id,title,podcast_id,audio_url,duration_seconds,image_url,published_at,podcast:podcasts(id,title,cover_url,host_name,host:hosts(id,name_ar,slug,photo_url,cover_url,is_verified))';
     const [body, bodyAlt, influence] = await Promise.all([
-      supabase.from('episodes').select(select).ilike('title', '%لغة الجسد%').order('published_at', { ascending: false }).limit(30),
-      supabase.from('episodes').select(select).ilike('title', '%لغة جسدك%').order('published_at', { ascending: false }).limit(20),
-      supabase.from('episodes').select(select).ilike('title', '%الإقناع%').order('published_at', { ascending: false }).limit(30),
+      supabase.from('episodes').select(select).ilike('title', '%لغة الجسد%').limit(30),
+      supabase.from('episodes').select(select).ilike('title', '%لغة جسدك%').limit(20),
+      supabase.from('episodes').select(select).ilike('title', '%الإقناع%').limit(30),
     ]);
-    [body, bodyAlt, influence].forEach((result) => {
-      if (result.error) console.warn('Loading curated podcast episodes failed:', result.error.message);
-    });
+    const failed = [body, bodyAlt, influence].some((result) => result.error);
+    setTopicError(failed);
+    if (failed) {
+      [body, bodyAlt, influence].forEach((result) => {
+        if (result.error) console.warn('Loading curated podcast episodes failed:', result.error.message);
+      });
+    }
     const merge = (...groups: (typeof body.data | null)[]) => {
       const seen = new Set<string>();
       const merged: TopicEpisode[] = [];
@@ -371,27 +385,7 @@ export default function PodcastsPage() {
   useEffect(() => {
     fetchPodcasts();
     fetchContinueListening();
-    let cancelled = false;
-    let idleId: number | undefined;
-    let timerId: number | undefined;
-    const loadTopics = () => {
-      if (!cancelled) void fetchTopicEpisodes();
-    };
-    const win = window as Window & {
-      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof win.requestIdleCallback === 'function') {
-      idleId = win.requestIdleCallback(loadTopics, { timeout: 5000 });
-    } else {
-      timerId = window.setTimeout(loadTopics, 1500);
-    }
-    return () => {
-      cancelled = true;
-      if (idleId !== undefined) win.cancelIdleCallback?.(idleId);
-      if (timerId !== undefined) window.clearTimeout(timerId);
-    };
-  }, [fetchPodcasts, fetchContinueListening, fetchTopicEpisodes]);
+  }, [fetchPodcasts, fetchContinueListening]);
 
   const toggleFavorite = useCallback(async (podcastId: string) => {
     if (!user) return;
@@ -414,7 +408,7 @@ export default function PodcastsPage() {
   }, [user, favorites]);
 
   // The DB holds several rows per category name. Merge the duplicates, then
-  // show the richest categories first — a useful order that stays correct as
+  // show the richest categories first â€” a useful order that stays correct as
   // the catalog grows instead of an arbitrary alphabetical list.
   const categoryOptions = useMemo(() => {
     const merged = new Map<string, CategoryWithCount>();
@@ -456,7 +450,7 @@ export default function PodcastsPage() {
 
   // Everything except the level filter. The level chips are built from this
   // set, so they only offer levels that actually exist for the current search,
-  // category and type — with the number of podcasts each one will show.
+  // category and type â€” with the number of podcasts each one will show.
   const podcastsBeforeLevelFilter = useMemo(
     () =>
       allPodcasts.filter((p) => {
@@ -548,6 +542,10 @@ export default function PodcastsPage() {
     setSelection(value);
     setFilterType('all');
     setFilterLevel('all');
+    if (value.startsWith('topic:')) {
+      setTopicError(false);
+      if (value !== 'topic:communication-arts') void fetchTopicEpisodes();
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -557,6 +555,7 @@ export default function PodcastsPage() {
     setFilterType('all');
     setFilterLevel('all');
     setSortBy('newest');
+    setTopicError(false);
   };
 
   const playTopicEpisode = (episode: TopicEpisode) => {
@@ -802,7 +801,7 @@ export default function PodcastsPage() {
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
             {activeTopic && activeTopic !== 'communication-arts'
               ? `${filteredTopicEpisodes.length} حلقة`
-              : `${filteredPodcasts.length} نتيجة`}
+              : `${filteredPodcasts.length} بودكاست`}
             {filterLevel !== 'all' && (
               <span className="font-bold text-primary-600 dark:text-primary-400">
                 {' · '}المستوى: {podcastLevelLabel(filterLevel)}
@@ -816,7 +815,22 @@ export default function PodcastsPage() {
                 <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
                   <Search size={28} />
                 </div>
-                <p className="text-neutral-500 dark:text-neutral-400 font-semibold">لا توجد حلقات مطابقة</p>
+                <p className="text-neutral-500 dark:text-neutral-400 font-semibold">
+                  {topicError ? 'تعذّر تحميل الحلقات. حاول مرة أخرى.' : 'لا توجد حلقات مطابقة'}
+                </p>
+                {topicError && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      topicEpisodesLoadedRef.current = false;
+                      setTopicError(false);
+                      void fetchTopicEpisodes();
+                    }}
+                    className="mt-3 rounded-xl bg-primary-600 px-4 py-2 text-sm font-bold text-white"
+                  >
+                    إعادة المحاولة
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -846,8 +860,8 @@ export default function PodcastsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-              {filteredPodcasts.slice(0, visibleCount).map((p) => (
-                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} />
+              {filteredPodcasts.slice(0, visibleCount).map((p, index) => (
+                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} priority={index < 4} />
               ))}
             </div>
           )}
@@ -911,13 +925,13 @@ export default function PodcastsPage() {
               title="موصى لك"
               subtitle="بناءً على اهتماماتك"
             >
-              {recommended.map((p) => (
-                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} compact />
+              {recommended.map((p, index) => (
+                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} compact priority={index < 4} />
               ))}
             </CarouselSection>
           ) : null}
 
-          {/* Curated topic rails — real episodes, never a relabelled podcast */}
+          {/* Curated topic rails â€” real episodes, never a relabelled podcast */}
           {topicEpisodes['body-language'].length > 0 && (
             <CarouselSection
               title="لغة الجسد"
@@ -950,8 +964,8 @@ export default function PodcastsPage() {
                 </button>
               }
             >
-              {communicationPodcasts.slice(0, 12).map((p) => (
-                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} compact />
+              {communicationPodcasts.slice(0, 12).map((p, index) => (
+                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} compact priority={index < 3} />
               ))}
             </CarouselSection>
           )}
@@ -971,8 +985,8 @@ export default function PodcastsPage() {
                 </button>
               }
             >
-              {group.podcasts.slice(0, SECTION_SIZE).map((p) => (
-                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} compact />
+              {group.podcasts.slice(0, SECTION_SIZE).map((p, index) => (
+                <PodcastCard key={p.id} podcast={p} onToggleFavorite={toggleFavorite} compact priority={index < 3} />
               ))}
             </CarouselSection>
           ))}
@@ -993,3 +1007,4 @@ export default function PodcastsPage() {
     </Layout>
   );
 }
+

@@ -8,6 +8,7 @@
 
 export interface YouTubePlayer {
   loadVideoById: (videoId: string) => void;
+  cueVideoById: (videoId: string) => void;
   playVideo: () => void;
   pauseVideo: () => void;
   stopVideo: () => void;
@@ -34,6 +35,7 @@ export interface YouTubeNamespace {
     element: HTMLElement,
     options: {
       videoId: string;
+      host?: string;
       playerVars?: Record<string, string | number>;
       events?: {
         onReady?: (event: YouTubePlayerEvent) => void;

@@ -38,6 +38,17 @@ export function PublicFooter() {
                   <Link to={item.to} className="text-base text-neutral-700 transition hover:text-primary-700 dark:text-neutral-300 dark:hover:text-primary-400">{item.label}</Link>
                 </li>
               ))}
+              <li>
+                <a
+                  href="https://github.com/mohammedelnagger30-ship-it/potkast/releases/latest"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-base text-neutral-700 transition hover:text-primary-700 dark:text-neutral-300 dark:hover:text-primary-400"
+                >
+                  <ArrowDownToLine size={15} aria-hidden="true" />
+                  تطبيق أندرويد
+                </a>
+              </li>
             </ul>
           </nav>
           <nav aria-label="روابط الدليل">

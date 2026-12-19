@@ -305,9 +305,4 @@
   .weekly-report-print-footer {
     margin-top: 7mm;
   }
-
-  .no-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
 }

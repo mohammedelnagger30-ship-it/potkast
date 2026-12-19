@@ -169,13 +169,17 @@ const thumbnailFor = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg
 export function VideoPlayerProvider({ children }: { children: ReactNode }) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const playerRef = useRef<YouTubePlayer | null>(null);
-  const playerReadyRef = useRef(false);
-  const creatingPlayerRef = useRef(false);
+  // مشغّلان بالتناوب: واحد يعرض الحالي والآخر يُهيّئ التالي مسبقاً،
+  // فيظهر المقطع التالي فوراً عند السحب بدل انتظار تحميل الشبكة.
+  const playersRef = useRef<[YouTubePlayer | null, YouTubePlayer | null]>([null, null]);
+  const readyRef = useRef<[boolean, boolean]>([false, false]);
+  const loadedIdRef = useRef<[string | null, string | null]>([null, null]);
+  const pendingIdRef = useRef<[string | null, string | null]>([null, null]);
+  const creatingPromiseRef = useRef<[Promise<YouTubePlayer> | null, Promise<YouTubePlayer> | null]>([null, null]);
+  const slotTargetsRef = useRef<[HTMLDivElement | null, HTMLDivElement | null]>([null, null]);
+  const activeSlotRef = useRef<0 | 1>(0);
+  const switchSeqRef = useRef(0);
   const reelStallTimerRef = useRef<number | null>(null);
-  const reelStartRetryRef = useRef<number | null>(null);
-  const pendingVideoIdRef = useRef<string | null>(null);
-  const loadedVideoIdRef = useRef<string | null>(null);
   const { user, refreshProfile } = useAuth();
 
   const [currentVideo, setCurrentVideo] = useState<PlayableVideo | null>(null);
@@ -234,6 +238,194 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => { stageFitRef.current = stageFit; }, [stageFit]);
   useEffect(() => { autoAdvanceRef.current = autoAdvance; }, [autoAdvance]);
   useEffect(() => { refreshProfileRef.current = refreshProfile; }, [refreshProfile]);
+
+  /* ------------------------------------------------------------------
+     نظام المشغّلين المتناوبين (Dual-player pre-cue):
+     المشغّل A يعرض الحالي، والمشغّل B يُهيّئ التالي عبر cueVideoById في
+     الخلفية. عند السحب نبدّل الأدوار فوراً — الفيديو التاليAlready محمّل،
+     فلا يوجد انتظار تحميل على الإطلاق.
+  ------------------------------------------------------------------ */
+  const activePlayer = useCallback(() => playersRef.current[activeSlotRef.current], []);
+
+  const applyVisibility = useCallback(() => {
+    const active = activeSlotRef.current;
+    ([0, 1] as const).forEach((slot) => {
+      const target = slotTargetsRef.current[slot];
+      if (!target) return;
+      const visible = slot === active;
+      target.style.visibility = visible ? 'visible' : 'hidden';
+      target.style.opacity = visible ? '1' : '0';
+      // منع لمس إطار يوتيوب في وضع الريلز حتى لا يفتح تطبيق منفصل.
+      target.style.pointerEvents = 'none';
+    });
+  }, []);
+
+  const applyVolumeAndRate = useCallback((player: YouTubePlayer) => {
+    try {
+      player.setVolume(Math.round(volumeRef.current * 100));
+      player.setPlaybackRate(playbackRateRef.current);
+      if (volumeRef.current > 0) player.unMute();
+      else player.mute();
+    } catch {
+      // بعض WebViews يرفض تغيير السرعة قبل أول إطار.
+    }
+  }, []);
+
+  const ensurePlayer = useCallback(async (slot: 0 | 1, videoId: string): Promise<YouTubePlayer> => {
+    const existing = playersRef.current[slot];
+    if (existing && readyRef.current[slot]) return existing;
+    const inflight = creatingPromiseRef.current[slot];
+    if (inflight) return inflight;
+
+    const promise = new Promise<YouTubePlayer>((resolve, reject) => {
+      const timeout = window.setTimeout(() => {
+        reject(new Error('YouTube player did not become ready in time'));
+      }, 15_000);
+      const finish = (player: YouTubePlayer) => {
+        window.clearTimeout(timeout);
+        resolve(player);
+      };
+      void (async () => {
+        try {
+          const YT = await loadYouTubeApi();
+          const host = mountRef.current;
+          if (!host) throw new Error('Player mount is not ready');
+
+          let target = slotTargetsRef.current[slot];
+          if (!target || !target.isConnected) {
+            target = document.createElement('div');
+            target.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+            host.appendChild(target);
+            slotTargetsRef.current[slot] = target;
+          }
+          pendingIdRef.current[slot] = videoId;
+
+          new YT.Player(target, {
+            videoId,
+            host: 'https://www.youtube-nocookie.com',
+            playerVars: {
+              autoplay: 0,
+              controls: 0,
+              rel: 0,
+              playsinline: 1,
+              mute: 1,
+              modestbranding: 1,
+              disablekb: 1,
+              fs: 0,
+              iv_load_policy: 3,
+              cc_load_policy: 0,
+              hl: 'ar',
+              enablejsapi: 1,
+              origin: window.location.origin,
+            },
+            events: {
+              onReady: (event) => {
+                playersRef.current[slot] = event.target;
+                readyRef.current[slot] = true;
+                loadedIdRef.current[slot] = pendingIdRef.current[slot] ?? videoId;
+                applyVolumeAndRate(event.target);
+                applyVisibility();
+                finish(event.target);
+              },
+              onStateChange: (event) => {
+                // المشغّل الخامل يُهيّأ فقط؛ تحديثات الواجهة للمشغّل النشط فقط.
+                if (activeSlotRef.current !== slot) return;
+                switch (event.data) {
+                  case PLAYER_STATE.PLAYING:
+                    setIsPlaying(true);
+                    setIsBuffering(false);
+                    applyVolumeAndRate(event.target);
+                    if (reelStallTimerRef.current) {
+                      window.clearTimeout(reelStallTimerRef.current);
+                      reelStallTimerRef.current = null;
+                    }
+                    announceVideoStarted();
+                    break;
+                  case PLAYER_STATE.PAUSED:
+                    setIsPlaying(false);
+                    setIsBuffering(false);
+                    break;
+                  case PLAYER_STATE.BUFFERING:
+                    setIsBuffering(true);
+                    break;
+                  case PLAYER_STATE.CUED:
+                    setIsBuffering(false);
+                    setIsPlaying(false);
+                    break;
+                  case PLAYER_STATE.ENDED:
+                    setIsPlaying(false);
+                    setIsBuffering(false);
+                    endedRef.current();
+                    break;
+                  default:
+                    break;
+                }
+              },
+              onError: (event) => {
+                if (activeSlotRef.current !== slot) return;
+                const code = event.data;
+                const unavailable = code === 100 || code === 101 || code === 150 || code === 153;
+                const message = code === 153
+                  ? 'الموقع غير مفعل للعرض المضمّن لهذا الفيديو.'
+                  : unavailable
+                    ? 'الفيديو غير متاح للتشغيل من هذا الجهاز.'
+                    : 'تعذّر تشغيل هذا الفيديو الآن.';
+                setError(`${message} جارٍ الانتقال للمقطع التالي…`);
+                setIsBuffering(false);
+                setIsPlaying(false);
+                if (unavailable) {
+                  window.setTimeout(() => { advanceRef.current(1); }, 900);
+                }
+              },
+            },
+          });
+        } catch (error) {
+          window.clearTimeout(timeout);
+          reject(error);
+        }
+      })();
+    });
+
+    creatingPromiseRef.current[slot] = promise;
+    const clear = () => {
+      if (creatingPromiseRef.current[slot] === promise) creatingPromiseRef.current[slot] = null;
+    };
+    promise.then(clear, clear);
+    return promise;
+  }, [applyVolumeAndRate, applyVisibility]);
+
+  // تحميل مقطع مسبقاً في المشغّل الخامل دون تشغيله — هذه هي مفاتيح السرعة.
+  const precueVideo = useCallback(async (slot: 0 | 1, id: string) => {
+    if (!id) return;
+    pendingIdRef.current[slot] = id;
+    if (readyRef.current[slot] && loadedIdRef.current[slot] === id) return;
+    try {
+      const player = await ensurePlayer(slot, id);
+      if (pendingIdRef.current[slot] !== id) return;
+      if (loadedIdRef.current[slot] === id) return;
+      player.mute();
+      player.cueVideoById(id);
+      loadedIdRef.current[slot] = id;
+    } catch {
+      // التحميل المسبق تحسين فقط؛ الفشل لا يوقف التشغيل الحالي.
+    }
+  }, [ensurePlayer]);
+
+  // تبديل فوري إلى مشغّل Already محمّل وتشغيله.
+  const activateSlot = useCallback((slot: 0 | 1, startPlaying: boolean) => {
+    activeSlotRef.current = slot;
+    applyVisibility();
+    const player = playersRef.current[slot];
+    if (!player) return;
+    const other: 0 | 1 = slot === 0 ? 1 : 0;
+    // كل عملية في try مستقل حتى لا يمنع فشل إحداها تشغيل الفيديو.
+    try { playersRef.current[other]?.mute(); } catch { /* ignore */ }
+    try { player.seekTo(0, true); } catch { /* ignore */ }
+    applyVolumeAndRate(player);
+    if (startPlaying) {
+      try { player.playVideo(); } catch { /* ignore */ }
+    }
+  }, [applyVisibility, applyVolumeAndRate]);
 
   // The stage is positioned in CSS variables so every WebView (including older
   // Android builds without `dvh`) gets the real visible viewport, and the feed
@@ -393,275 +585,81 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(interval);
   }, [user]);
 
-  // Reuse a single YouTube iframe for the whole session. Swapping videos via
-  // `loadVideoById` avoids destroying and re-bootstrapping the YouTube iframe
-  // on every reel swipe (~200-400ms instead of 2-4s).
+  // مشغّلان بالتناوب: أثناء عرض الحالي نُهيّئ التالي في المشغّل الآخر،
+  // وعند السحب نبدّل الأدوار — فيظهر المقطع التالي فوراً دون انتظار شبكة.
   useEffect(() => {
-    const mount = mountRef.current;
-    if (!mount || !currentVideo) return;
-
+    if (!currentVideo) return undefined;
     const targetId = currentVideo.id;
-    pendingVideoIdRef.current = targetId;
+    const seq = ++switchSeqRef.current;
+
     setError(null);
     setIsPlaying(false);
     setIsBuffering(true);
     setCurrentTime(0);
     setDuration(0);
     if (reelStallTimerRef.current) window.clearTimeout(reelStallTimerRef.current);
-    reelStallTimerRef.current = window.setTimeout(() => {
-      setIsReady(true);
-    }, 4_500);
+    reelStallTimerRef.current = window.setTimeout(() => setIsReady(true), 2_500);
 
-    const existing = playerRef.current;
-    if (existing && playerReadyRef.current) {
-      setIsReady(true);
-      try {
-        existing.setVolume(Math.round(volumeRef.current * 100));
-        existing.setPlaybackRate(playbackRateRef.current);
-        if (volumeRef.current > 0) existing.unMute();
-        else existing.mute();
-      } catch {
-        // ignore rate/volume sync errors before first frame
-      }
-      try {
-        loadedVideoIdRef.current = targetId;
-        existing.loadVideoById(targetId);
-        if (volumeRef.current > 0) existing.unMute();
-        else existing.mute();
-        existing.playVideo();
-        if (reelStartRetryRef.current) window.clearInterval(reelStartRetryRef.current);
-        let existingStartAttempts = 0;
-        reelStartRetryRef.current = window.setInterval(() => {
-          existingStartAttempts += 1;
-          try {
-            if (existing.getPlayerState() === PLAYER_STATE.PLAYING) {
-              if (volumeRef.current > 0) existing.unMute();
-              else existing.mute();
-              setIsPlaying(true);
-              setIsBuffering(false);
-              if (reelStartRetryRef.current) window.clearInterval(reelStartRetryRef.current);
-              reelStartRetryRef.current = null;
-              return;
-            }
-            if (volumeRef.current > 0) existing.unMute();
-            else existing.mute();
-            existing.playVideo();
-          } catch {
-            // Ignore until the existing iframe is ready.
-          }
-          if (existingStartAttempts >= 8) {
-            if (reelStartRetryRef.current) window.clearInterval(reelStartRetryRef.current);
-            reelStartRetryRef.current = null;
-          }
-        }, 750);
+    const active: 0 | 1 = activeSlotRef.current;
+    const inactive: 0 | 1 = active === 0 ? 1 : 0;
+    const nextVideo = queueRef.current[queueIndexRef.current + 1];
+
+    const run = async () => {
+      // 1) المقطع مُهيّأ Already في المشغّل الخامل → تبديل فوري صفر تأخير.
+      if (readyRef.current[inactive] && loadedIdRef.current[inactive] === targetId) {
+        if (seq !== switchSeqRef.current) return;
+        activateSlot(inactive, true);
+        setIsReady(true);
+        if (nextVideo) void precueVideo(active, nextVideo.id);
         return;
-      } catch {
-        // Fall through to recreating the player if the iframe was detached.
-        try { existing.destroy(); } catch { /* ignore */ }
-        playerRef.current = null;
-        playerReadyRef.current = false;
       }
-    }
-
-    if (creatingPlayerRef.current) return;
-
-    let cancelled = false;
-    creatingPlayerRef.current = true;
-    setIsReady(false);
-
-    const create = async () => {
+      // 2) إعادة تشغيل نفس المقطع في المشغّل النشط.
+      if (readyRef.current[active] && loadedIdRef.current[active] === targetId) {
+        if (seq !== switchSeqRef.current) return;
+        activateSlot(active, true);
+        setIsReady(true);
+        if (nextVideo) void precueVideo(inactive, nextVideo.id);
+        return;
+      }
+      // 3) المسار الاحتياطي: تحميل عادي عند أول تشغيل أو بعد قفزة كبيرة.
       try {
-        const YT = await loadYouTubeApi();
-        if (cancelled || !mountRef.current || !pendingVideoIdRef.current) {
-          creatingPlayerRef.current = false;
-          return;
-        }
-
-        const initialVideoId = pendingVideoIdRef.current;
-        loadedVideoIdRef.current = initialVideoId;
-        const host = mountRef.current;
-        host.innerHTML = '';
-        const target = document.createElement('div');
-        target.style.width = '100%';
-        target.style.height = '100%';
-        host.appendChild(target);
-
-        playerRef.current = new YT.Player(target, {
-          videoId: initialVideoId,
-          playerVars: {
-            autoplay: 1,
-            controls: 0,
-            rel: 0,
-            playsinline: 1,
-            mute: volumeRef.current > 0 ? 0 : 1,
-            modestbranding: 1,
-            disablekb: 1,
-            fs: 0,
-            iv_load_policy: 3,
-            cc_load_policy: 0,
-            hl: 'ar',
-            enablejsapi: 1,
-            origin: window.location.origin,
-          },
-          events: {
-            onReady: (event) => {
-              creatingPlayerRef.current = false;
-              if (cancelled) return;
-              playerRef.current = event.target;
-              playerReadyRef.current = true;
-              setIsReady(true);
-              if (reelStallTimerRef.current) {
-                window.clearTimeout(reelStallTimerRef.current);
-                reelStallTimerRef.current = null;
-              }
-              if (reelStartRetryRef.current) {
-                window.clearInterval(reelStartRetryRef.current);
-                reelStartRetryRef.current = null;
-              }
-              try {
-                event.target.setVolume(Math.round(volumeRef.current * 100));
-                event.target.setPlaybackRate(playbackRateRef.current);
-                if (volumeRef.current > 0) event.target.unMute();
-                else event.target.mute();
-              } catch {
-                // Some WebViews reject rate changes before the first frame.
-              }
-              const latestId = pendingVideoIdRef.current;
-              try {
-                if (latestId && latestId !== loadedVideoIdRef.current) {
-                  loadedVideoIdRef.current = latestId;
-                  event.target.loadVideoById(latestId);
-                } else if (latestId) {
-                  event.target.playVideo();
-                }
-                if (reelStartRetryRef.current) window.clearInterval(reelStartRetryRef.current);
-                let startAttempts = 0;
-                reelStartRetryRef.current = window.setInterval(() => {
-                  startAttempts += 1;
-                  try {
-                    if (event.target.getPlayerState() === PLAYER_STATE.PLAYING) {
-                      if (volumeRef.current > 0) event.target.unMute();
-                      else event.target.mute();
-                          setIsPlaying(true);
-                          setIsBuffering(false);
-                      if (reelStartRetryRef.current) window.clearInterval(reelStartRetryRef.current);
-                      reelStartRetryRef.current = null;
-                      return;
-                    }
-                    if (volumeRef.current > 0) event.target.unMute();
-                    else event.target.mute();
-                    event.target.playVideo();
-                  } catch {
-                    // Ignore until the iframe is ready.
-                  }
-                  if (startAttempts >= 8) {
-                    if (reelStartRetryRef.current) window.clearInterval(reelStartRetryRef.current);
-                    reelStartRetryRef.current = null;
-                  }
-                }, 750);
-              } catch {
-                // Autoplay can be blocked; the player still shows a play button.
-              }
-            },
-            onStateChange: (event) => {
-              if (cancelled || !currentVideoRef.current) return;
-              switch (event.data) {
-                case PLAYER_STATE.PLAYING:
-                  setIsPlaying(true);
-                  setIsBuffering(false);
-                  try {
-                    if (volumeRef.current > 0) event.target.unMute();
-                    else event.target.mute();
-                  } catch {
-                    // ignore mute changes
-                  }
-                  if (reelStallTimerRef.current) {
-                    window.clearTimeout(reelStallTimerRef.current);
-                    reelStallTimerRef.current = null;
-                  }
-                  announceVideoStarted();
-                  break;
-                case PLAYER_STATE.PAUSED:
-                  setIsPlaying(false);
-                  setIsBuffering(false);
-                  break;
-                case PLAYER_STATE.BUFFERING:
-                  setIsBuffering(true);
-                  break;
-                case PLAYER_STATE.CUED:
-                  setIsBuffering(false);
-                  setIsPlaying(false);
-                  break;
-                case PLAYER_STATE.ENDED:
-                  setIsPlaying(false);
-                  setIsBuffering(false);
-                  endedRef.current();
-                  break;
-                default:
-                  break;
-              }
-            },
-            onError: (event) => {
-              creatingPlayerRef.current = false;
-              if (!cancelled && currentVideoRef.current) {
-                const code = event.data;
-                const unavailable =
-                  code === 100 ||
-                  code === 101 ||
-                  code === 150 ||
-                  code === 153;
-                const message =
-                  code === 153
-                    ? 'الموقع غير مفعل للعرض المضمّن لهذا الفيديو.'
-                    : unavailable
-                      ? 'الفيديو غير متاح للتشغيل من هذا الجهاز.'
-                      : 'تعذّر تشغيل هذا الفيديو الآن.';
-                setError(`${message} جارٍ الانتقال للمقطع التالي…`);
-                setIsBuffering(false);
-                setIsPlaying(false);
-                if (unavailable) {
-                  window.setTimeout(() => {
-                    if (!cancelled) advanceRef.current(1);
-                  }, 900);
-                }
-              }
-            },
-          },
-        });
+        const player = await ensurePlayer(active, targetId);
+        if (seq !== switchSeqRef.current) return;
+        pendingIdRef.current[active] = targetId;
+        try { player.mute(); } catch { /* ignore */ }
+        player.loadVideoById(targetId);
+        loadedIdRef.current[active] = targetId;
+        setIsReady(true);
+        if (nextVideo) void precueVideo(inactive, nextVideo.id);
       } catch {
-        creatingPlayerRef.current = false;
-        if (!cancelled) {
-          setError('تعذّر تحميل مشغّل يوتيوب. تأكد من اتصال الإنترنت وحاول مرة أخرى.');
-          setIsBuffering(false);
-          setIsPlaying(false);
-        }
+        if (seq !== switchSeqRef.current) return;
+        setError('تعذّر تحميل مشغّل الفيديو. تحقق من اتصال الإنترنت وحاول مرة أخرى.');
+        setIsBuffering(false);
+        setIsPlaying(false);
       }
     };
-
-    void create();
+    void run();
 
     return () => {
-      // Only mark cancelled if creating hadn't attached yet; once ready, the
-      // persistent player stays alive across video changes.
-      if (!playerReadyRef.current) {
-        cancelled = true;
-        creatingPlayerRef.current = false;
-      }
       if (reelStallTimerRef.current) {
         window.clearTimeout(reelStallTimerRef.current);
         reelStallTimerRef.current = null;
       }
     };
-  }, [currentVideo]);
+  }, [currentVideo, activateSlot, ensurePlayer, precueVideo]);
 
   useEffect(() => () => {
-    try {
-      playerRef.current?.destroy();
-    } catch {
-      // ignore
-    }
-    playerRef.current = null;
-    playerReadyRef.current = false;
+    ([0, 1] as const).forEach((slot) => {
+      try {
+        playersRef.current[slot]?.destroy();
+      } catch {
+        // ignore
+      }
+      playersRef.current[slot] = null;
+      readyRef.current[slot] = false;
+      loadedIdRef.current[slot] = null;
+      pendingIdRef.current[slot] = null;
+    });
   }, []);
 
   // A smooth local clock for the progress bar. YouTube does not emit a
@@ -669,7 +667,7 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!currentVideo || (!isPlaying && !isBuffering)) return undefined;
     const interval = window.setInterval(() => {
-      const player = playerRef.current;
+      const player = activePlayer();
       if (!player) return;
       try {
         const position = player.getCurrentTime();
@@ -687,7 +685,7 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
       }
     }, 500);
     return () => window.clearInterval(interval);
-  }, [currentVideo, isPlaying, isBuffering]);
+  }, [currentVideo, isPlaying, isBuffering, activePlayer]);
 
   // Measure what the video clock actually advanced. Fractional seconds stay in
   // the pending batch, and a jump (seek, resume, buffer catch-up) is ignored.
@@ -701,7 +699,7 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     lastSampleRef.current = { at: performance.now(), position: currentTimeRef.current };
 
     const interval = window.setInterval(() => {
-      const player = playerRef.current;
+      const player = activePlayer();
       if (!player) return;
       let position: number;
       try {
@@ -747,7 +745,7 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
       window.clearInterval(interval);
       lastSampleRef.current = null;
     };
-  }, [user, currentVideo, isPlaying, totalPendingSeconds]);
+  }, [user, currentVideo, isPlaying, totalPendingSeconds, activePlayer]);
 
   // Flush the outgoing video before its metadata disappears, and flush the
   // current one at a steady cadence while it plays.
@@ -795,7 +793,7 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     const onAudioStarted = () => {
       void flushVideoRef.current(currentVideoRef.current?.id);
       try {
-        playerRef.current?.pauseVideo();
+        ([0, 1] as const).forEach((slot) => playersRef.current[slot]?.pauseVideo());
       } catch {
         // ignore
       }
@@ -849,13 +847,11 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
       if (previous?.id === video.id) {
         setError(null);
         try {
-          if (playerReadyRef.current && playerRef.current) {
-            playerRef.current.loadVideoById(video.id);
-            if (volumeRef.current > 0) playerRef.current.unMute();
-            else playerRef.current.mute();
-            playerRef.current.playVideo();
-          } else {
-            playerRef.current?.playVideo();
+          const player = activePlayer();
+          if (player) {
+            player.seekTo(0, true);
+            applyVolumeAndRate(player);
+            player.playVideo();
           }
         } catch {
           // The player may still be loading; onReady will start it.
@@ -864,10 +860,10 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
       }
       return video;
     });
-  }, []);
+  }, [activePlayer, applyVolumeAndRate]);
 
   const togglePlay = useCallback(() => {
-    const player = playerRef.current;
+    const player = activePlayer();
     if (!player) return;
     try {
       if (isPlayingRef.current) {
@@ -884,10 +880,10 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     } catch {
       setError('تعذّر التحكم في الفيديو. اضغط لإعادة المحاولة.');
     }
-  }, []);
+  }, [activePlayer]);
 
   const seek = useCallback((time: number) => {
-    const player = playerRef.current;
+    const player = activePlayer();
     const total = durationRef.current;
     const next = Math.max(0, total > 0 ? Math.min(total, time) : time);
     try {
@@ -899,7 +895,7 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     lastSampleRef.current = { at: performance.now(), position: next };
     currentTimeRef.current = next;
     setCurrentTime(next);
-  }, []);
+  }, [activePlayer]);
 
   const skip = useCallback((seconds: number) => {
     seek(currentTimeRef.current + seconds);
@@ -910,9 +906,13 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     volumeRef.current = clamped;
     setVolumeState(clamped);
     try {
-      playerRef.current?.setVolume(Math.round(clamped * 100));
-      if (clamped === 0) playerRef.current?.mute();
-      else playerRef.current?.unMute();
+      ([0, 1] as const).forEach((slot) => {
+        const player = playersRef.current[slot];
+        if (!player) return;
+        player.setVolume(Math.round(clamped * 100));
+        if (clamped === 0) player.mute();
+        else player.unMute();
+      });
     } catch {
       // ignore
     }
@@ -922,7 +922,7 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     playbackRateRef.current = rate;
     setPlaybackRateState(rate);
     try {
-      playerRef.current?.setPlaybackRate(rate);
+      ([0, 1] as const).forEach((slot) => playersRef.current[slot]?.setPlaybackRate(rate));
     } catch {
       // The player may not be ready yet; onReady applies the stored rate.
     }
@@ -1010,11 +1010,75 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
   const playNext = useCallback(() => advance(1), [advance]);
   const playPrev = useCallback(() => advance(-1), [advance]);
 
+  useEffect(() => {
+    if (mode !== 'audio' || !currentVideo || !('mediaSession' in navigator)) return undefined;
+    const session = navigator.mediaSession;
+    if (!session) return undefined;
+
+    if (typeof MediaMetadata !== 'undefined') {
+      session.metadata = new MediaMetadata({
+        title: currentVideo.title,
+        artist: currentVideo.channelName || 'فيديو',
+        album: 'صوت من الريلز',
+        artwork: [{
+          src: `https://i.ytimg.com/vi/${currentVideo.id}/hqdefault.jpg`,
+          sizes: '480x360',
+          type: 'image/jpeg',
+        }],
+      });
+    }
+
+    const actions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+      ['play', () => { if (!isPlayingRef.current) togglePlay(); }],
+      ['pause', () => { if (isPlayingRef.current) togglePlay(); }],
+      ['nexttrack', () => playNext()],
+      ['previoustrack', () => playPrev()],
+      ['seekbackward', (details) => skip(-(details.seekOffset || 10))],
+      ['seekforward', (details) => skip(details.seekOffset || 10)],
+      ['seekto', (details) => {
+        if (typeof details.seekTime === 'number') seek(details.seekTime);
+      }],
+    ];
+
+    for (const [action, handler] of actions) {
+      try {
+        session.setActionHandler(action, handler);
+      } catch {
+        // Some WebViews expose Media Session but do not support every action.
+      }
+    }
+
+    return () => {
+      for (const [action] of actions) {
+        try {
+          session.setActionHandler(action, null);
+        } catch {
+          // Ignore unsupported action cleanup.
+        }
+      }
+      session.metadata = null;
+    };
+  }, [currentVideo, mode, playNext, playPrev, seek, skip, togglePlay]);
+
+  useEffect(() => {
+    if (mode !== 'audio' || !currentVideo || !('mediaSession' in navigator)) return;
+    try {
+      const duration = durationRef.current;
+      if (duration <= 0) return;
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: playbackRateRef.current,
+        position: Math.min(currentTimeRef.current, duration),
+      });
+    } catch {
+      // Position state is optional in embedded browsers.
+    }
+  }, [currentTime, currentVideo, mode]);
+
   const stop = useCallback(() => {
     void flushVideoRef.current(currentVideoRef.current?.id);
-    pendingVideoIdRef.current = null;
     try {
-      playerRef.current?.stopVideo();
+      ([0, 1] as const).forEach((slot) => playersRef.current[slot]?.stopVideo());
     } catch {
       // ignore
     }
@@ -1023,7 +1087,7 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     setQueueIndex(0);
     setIsPlaying(false);
     setIsBuffering(false);
-    setIsReady(playerReadyRef.current);
+    setIsReady(false);
     setCurrentTime(0);
     setDuration(0);
     setError(null);
@@ -1125,7 +1189,11 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
         aria-hidden={!stageVisible}
         className={
           stageVisible
-            ? `fixed inset-0 z-[80] overflow-hidden ${immersive ? '' : 'bg-black'}`
+            ? `fixed inset-0 z-[80] overflow-hidden ${
+                // في وضع الريلز نمنع لمس إطار يوتيوب حتى لا يفتح تطبيق
+                // يوتيوب منفصلاً — كل التحكم يتم عبر أزرار التطبيق فوقه.
+                immersive ? 'pointer-events-none' : 'bg-black'
+              }`
             : 'pointer-events-none fixed left-0 top-0 z-0 h-px w-px overflow-hidden opacity-0'
         }
       >
@@ -1187,11 +1255,25 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
             }
           >
             <div ref={mountRef} className="h-full w-full" />
+            {/* ظل سينمائيAround المسرح يعطي عمقاً ويجعل الفيديو يبدو أفخم */}
+            {stageVisible && immersive && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-[1]"
+                style={{
+                  background:
+                    'radial-gradient(ellipse at center, transparent 48%, rgba(0,0,0,0.28) 78%, rgba(0,0,0,0.6) 100%)',
+                }}
+              />
+            )}
             {stageVisible && currentVideo && (!isPlaying || isBuffering) && !error && (
               <img
                 src={thumbnailFor(currentVideo.id)}
                 alt=""
                 referrerPolicy="no-referrer"
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-150"
               />
             )}

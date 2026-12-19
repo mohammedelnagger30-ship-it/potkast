@@ -183,6 +183,10 @@ export default function PodcastDetailPage() {
   const [bookmarkNote, setBookmarkNote] = useState('');
   const [bookmarkTime, setBookmarkTime] = useState('0:00');
   const [visibleEpisodes, setVisibleEpisodes] = useState(EPISODES_PER_PAGE);
+  const [hasMoreServerEpisodes, setHasMoreServerEpisodes] = useState(false);
+  const serverOffsetRef = useRef(100);
+  const loadingMoreServerRef = useRef(false);
+  const [loadingMoreEpisodes, setLoadingMoreEpisodes] = useState(false);
   const [episodeSort, setEpisodeSort] = useState<EpisodeSort>('series');
   const [episodeSearch, setEpisodeSearch] = useState('');
   const [seasonFilter, setSeasonFilter] = useState<SeasonFilter>('all');
@@ -198,6 +202,10 @@ export default function PodcastDetailPage() {
     setEpisodeSearch('');
     setSeasonFilter('all');
     setEpisodeSort('series');
+    setVisibleEpisodes(EPISODES_PER_PAGE);
+    setHasMoreServerEpisodes(false);
+    serverOffsetRef.current = 100;
+    loadingMoreServerRef.current = false;
     const fetchData = async () => {
       const cached = readDetailCache(id);
       if (cached) {
@@ -205,6 +213,8 @@ export default function PodcastDetailPage() {
         setEpisodes(cached.episodes);
         setUsesHostFeed(!!cached.usesHostFeed);
         setVisibleEpisodes(EPISODES_PER_PAGE);
+        serverOffsetRef.current = cached.episodes.length;
+        setHasMoreServerEpisodes(!cached.usesHostFeed && cached.episodes.length >= 100);
         setDescExpanded(false);
         setLoading(false);
       } else {
@@ -240,40 +250,72 @@ export default function PodcastDetailPage() {
 
       void (async () => {
         const allEpisodes = [...firstBatch.episodes];
-        if (!firstBatch.usesHostFeed) {
-          for (let offset = 100; firstBatch.episodes.length === 100; offset += 100) {
-            const { data } = await supabase
-              .from('episodes')
-              .select('*')
-              .eq('podcast_id', id)
-              .order('title', { ascending: true })
-              .range(offset, offset + 99);
-            const batch = (data || []) as Episode[];
-            allEpisodes.push(...batch);
-            if (batch.length < 100) break;
-            if (cancelled) return;
-          }
-        }
-        if (!cancelled) setEpisodes(allEpisodes);
+        serverOffsetRef.current = firstBatch.episodes.length;
+        setHasMoreServerEpisodes(!firstBatch.usesHostFeed && firstBatch.episodes.length === 100);
 
-        if (user && allEpisodes.length > 0) {
-          const ids = allEpisodes.slice(0, 1000).map((e) => e.id);
+        const loadUserState = async (episodeIds: string[]) => {
+          if (!user || episodeIds.length === 0) return;
+          const ids = episodeIds.slice(0, 1000);
           const [favResult, epFavResult, histResult, bmResult, notesResult] = await Promise.all([
             supabase.from('favorites').select('podcast_id').eq('user_id', user.id).eq('podcast_id', id).maybeSingle(),
             supabase.from('episode_favorites').select('episode_id').eq('user_id', user.id).in('episode_id', ids),
-            supabase.from('listening_history').select('*').eq('user_id', user.id).in('episode_id', ids),
-            supabase.from('episode_bookmarks').select('*').eq('user_id', user.id).in('episode_id', ids),
-            supabase.from('episode_notes').select('*').eq('user_id', user.id).in('episode_id', ids),
+            supabase.from('listening_history').select('user_id,episode_id,progress_seconds,completed,updated_at').eq('user_id', user.id).in('episode_id', ids),
+            supabase.from('episode_bookmarks').select('id,episode_id,user_id,timestamp_seconds,note,created_at').eq('user_id', user.id).in('episode_id', ids),
+            supabase.from('episode_notes').select('id,episode_id,user_id,content,created_at,updated_at').eq('user_id', user.id).in('episode_id', ids),
           ]);
           if (cancelled) return;
 
           setIsFavorited(!!favResult.data);
           setFavoriteEpisodeIds(new Set((epFavResult.data || []).map((r: { episode_id: string }) => r.episode_id)));
           const hMap = new Map<string, ListeningHistory>();
-          (histResult.data || []).forEach((h: ListeningHistory) => hMap.set(h.episode_id, h));
+          ((histResult.data || []) as Array<Pick<ListeningHistory, 'episode_id' | 'progress_seconds' | 'completed' | 'updated_at'>>).forEach((h) => {
+            hMap.set(h.episode_id, {
+              user_id: user.id,
+              episode_id: h.episode_id,
+              progress_seconds: h.progress_seconds ?? 0,
+              completed: !!h.completed,
+              updated_at: h.updated_at,
+            } as ListeningHistory);
+          });
           setHistoryMap(hMap);
-          setBookmarks((bmResult.data as EpisodeBookmark[]) || []);
-          setNotes((notesResult.data as EpisodeNote[]) || []);
+          setBookmarks(((bmResult.data || []) as EpisodeBookmark[]));
+          setNotes(((notesResult.data || []) as EpisodeNote[]));
+        };
+
+        // Load per-user state for the first visible batch immediately.
+        void loadUserState(allEpisodes.map((e) => e.id));
+
+        if (!firstBatch.usesHostFeed && firstBatch.episodes.length === 100) {
+          // Prefetch only a small amount automatically to keep open fast.
+          // Remaining episodes are fetched on demand ("show more").
+          const AUTO_PREFETCH_BATCHES = 2; // +200 episodes max
+          for (let i = 0; i < AUTO_PREFETCH_BATCHES; i += 1) {
+            const offset = serverOffsetRef.current;
+            const { data } = await supabase
+              .from('episodes')
+              .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,source_podcast_id,source_podcast_title,source_podcast_cover')
+              .eq('podcast_id', id)
+              .order('title', { ascending: true })
+              .range(offset, offset + 99);
+            const batch = (data || []) as Episode[];
+            if (batch.length === 0) {
+              if (!cancelled) setHasMoreServerEpisodes(false);
+              break;
+            }
+            const existing = new Set(allEpisodes.map((e) => e.id));
+            batch.forEach((ep) => { if (!existing.has(ep.id)) allEpisodes.push(ep); });
+            serverOffsetRef.current = offset + batch.length;
+            if (!cancelled) {
+              setEpisodes([...allEpisodes]);
+              setHasMoreServerEpisodes(batch.length === 100);
+            }
+            if (batch.length < 100) break;
+            if (cancelled) return;
+          }
+          if (!cancelled) void loadUserState(allEpisodes.map((e) => e.id));
+        } else if (!cancelled) {
+          setEpisodes(allEpisodes);
+          setHasMoreServerEpisodes(false);
         }
       })();
     };
@@ -498,7 +540,7 @@ export default function PodcastDetailPage() {
     const { data } = await supabase
       .from('episode_bookmarks')
       .insert({ user_id: user.id, episode_id: episodeId, timestamp_seconds: seconds, note: bookmarkNote.trim() })
-      .select('*')
+      .select('id,episode_id,user_id,timestamp_seconds,note,created_at')
       .maybeSingle();
     if (data) setBookmarks([...bookmarks, data as EpisodeBookmark]);
     setBookmarkNote('');
@@ -520,7 +562,7 @@ export default function PodcastDetailPage() {
       const { data } = await supabase
         .from('episode_notes')
         .insert({ user_id: user.id, episode_id: episodeId, content: noteText.trim() })
-        .select('*')
+        .select('id,episode_id,user_id,content,created_at,updated_at')
         .maybeSingle();
       if (data) setNotes([...notes, data as EpisodeNote]);
     }
@@ -1195,13 +1237,92 @@ export default function PodcastDetailPage() {
         })}
       </div>
 
-      {seasonFilteredEpisodes.length > visibleEpisodes && (
+      {(seasonFilteredEpisodes.length > visibleEpisodes || hasMoreServerEpisodes) && (
         <button
-          onClick={() => setVisibleEpisodes((v) => v + EPISODES_PER_PAGE)}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-200 bg-primary-50/60 py-3 text-sm font-bold text-primary-700 transition-all hover:border-primary-400 hover:bg-primary-100 dark:border-primary-900 dark:bg-primary-950/20 dark:text-primary-300 dark:hover:bg-primary-900/30"
+          onClick={async () => {
+            const canRevealLocal = seasonFilteredEpisodes.length > visibleEpisodes;
+            if (canRevealLocal) {
+              setVisibleEpisodes((v) => v + EPISODES_PER_PAGE);
+            }
+            const nearEnd = (canRevealLocal ? (visibleEpisodes + EPISODES_PER_PAGE) : visibleEpisodes) >= episodes.length - 10;
+            if (id && hasMoreServerEpisodes && nearEnd && !loadingMoreServerRef.current && !usesHostFeed) {
+              loadingMoreServerRef.current = true;
+              setLoadingMoreEpisodes(true);
+              try {
+                const offset = serverOffsetRef.current;
+                const { data } = await supabase
+                  .from('episodes')
+                  .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,source_podcast_id,source_podcast_title,source_podcast_cover')
+                  .eq('podcast_id', id)
+                  .order('title', { ascending: true })
+                  .range(offset, offset + 99);
+                const batch = (data || []) as Episode[];
+                if (batch.length > 0) {
+                  serverOffsetRef.current = offset + batch.length;
+                  setEpisodes((prev) => [...prev, ...batch]);
+                  setHasMoreServerEpisodes(batch.length === 100);
+                  // If there was nothing more to reveal locally, reveal the newly loaded batch.
+                  if (!canRevealLocal) {
+                    setVisibleEpisodes((v) => v + EPISODES_PER_PAGE);
+                  }
+                  // Refresh per-user state for the newly loaded batch.
+                  if (user) {
+                    const newIds = batch.map((e) => e.id);
+                    const [epFavResult, histResult, bmResult, notesResult] = await Promise.all([
+                      supabase.from('episode_favorites').select('episode_id').eq('user_id', user.id).in('episode_id', newIds),
+                      supabase.from('listening_history').select('user_id,episode_id,progress_seconds,completed,updated_at').eq('user_id', user.id).in('episode_id', newIds),
+                      supabase.from('episode_bookmarks').select('id,episode_id,user_id,timestamp_seconds,note,created_at').eq('user_id', user.id).in('episode_id', newIds),
+                      supabase.from('episode_notes').select('id,episode_id,user_id,content,created_at,updated_at').eq('user_id', user.id).in('episode_id', newIds),
+                    ]);
+                    setFavoriteEpisodeIds((prev) => {
+                      const next = new Set(prev);
+                      ((epFavResult.data || []) as Array<{ episode_id: string }>).forEach((r) => next.add(r.episode_id));
+                      return next;
+                    });
+                    setHistoryMap((prev) => {
+                      const next = new Map(prev);
+                      ((histResult.data || []) as Array<Pick<ListeningHistory, 'episode_id' | 'progress_seconds' | 'completed' | 'updated_at'>>).forEach((h) => {
+                        next.set(h.episode_id, {
+                          user_id: user.id,
+                          episode_id: h.episode_id,
+                          progress_seconds: h.progress_seconds ?? 0,
+                          completed: !!h.completed,
+                          updated_at: h.updated_at,
+                        } as ListeningHistory);
+                      });
+                      return next;
+                    });
+                    setBookmarks((prev) => {
+                      const seen = new Set(prev.map((b) => b.id));
+                      const merged = [...prev];
+                      ((bmResult.data || []) as EpisodeBookmark[]).forEach((b) => { if (!seen.has(b.id)) merged.push(b); });
+                      return merged;
+                    });
+                    setNotes((prev) => {
+                      const seen = new Set(prev.map((n) => n.id));
+                      const merged = [...prev];
+                      ((notesResult.data || []) as EpisodeNote[]).forEach((n) => { if (!seen.has(n.id)) merged.push(n); });
+                      return merged;
+                    });
+                  }
+                } else {
+                  setHasMoreServerEpisodes(false);
+                }
+              } finally {
+                loadingMoreServerRef.current = false;
+                setLoadingMoreEpisodes(false);
+              }
+            }
+          }}
+          disabled={loadingMoreEpisodes}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-200 bg-primary-50/60 py-3 text-sm font-bold text-primary-700 transition-all hover:border-primary-400 hover:bg-primary-100 disabled:opacity-60 dark:border-primary-900 dark:bg-primary-950/20 dark:text-primary-300 dark:hover:bg-primary-900/30"
         >
-          <ChevronDown size={16} />
-          عرض المزيد ({seasonFilteredEpisodes.length - visibleEpisodes} حلقة متبقية)
+          <ChevronDown size={16} className={loadingMoreEpisodes ? 'animate-pulse' : ''} />
+          {loadingMoreEpisodes
+            ? 'جارٍ تحميل المزيد...'
+            : (seasonFilteredEpisodes.length > visibleEpisodes
+              ? `عرض المزيد (${Math.max(0, seasonFilteredEpisodes.length - visibleEpisodes)} حلقة متبقية)`
+              : 'تحميل المزيد من الحلقات')}
         </button>
       )}
 

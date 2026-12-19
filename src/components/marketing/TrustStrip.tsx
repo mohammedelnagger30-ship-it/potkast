@@ -9,16 +9,20 @@ interface CatalogStats {
   hosts: number | null;
 }
 
-function Stat({ label, value }: { label: string; value: number | null }) {
+function Stat({ label, value, loading }: { label: string; value: number | null; loading: boolean }) {
   const animated = useCountUp(value);
   return (
     <div className="text-center">
       <p className="font-display text-3xl font-extrabold tabular-nums text-neutral-900 dark:text-white sm:text-4xl" dir="ltr">
         {value === null ? (
-          <span
-            aria-label="جارٍ تحميل العدد"
-            className="mx-auto block h-9 w-20 animate-pulse rounded-lg bg-neutral-200 dark:bg-neutral-800"
-          />
+          loading ? (
+            <span
+              aria-label="جارٍ تحميل العدد"
+              className="mx-auto block h-9 w-20 animate-pulse rounded-lg bg-neutral-200 dark:bg-neutral-800"
+            />
+          ) : (
+            <span aria-label="العدد غير متاح">—</span>
+          )
         ) : formatCount(animated)}
       </p>
       <p className="mt-1 text-sm font-bold text-neutral-700 dark:text-neutral-300">{label}</p>
@@ -29,6 +33,7 @@ function Stat({ label, value }: { label: string; value: number | null }) {
 /** Live, honest catalogue numbers — moved out of the hero into a slim band. */
 export function TrustStrip() {
   const [stats, setStats] = useState<CatalogStats>({ episodes: null, podcasts: null, hosts: null });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -47,6 +52,10 @@ export function TrustStrip() {
         podcasts: podcasts.error ? null : podcasts.count,
         hosts,
       });
+    }).finally(() => {
+      // Only after the attempt settles does a remaining null mean failure,
+      // not a still-loading number — that case gets the «—» fallback.
+      if (active) setLoading(false);
     });
     return () => { active = false; };
   }, []);
@@ -54,13 +63,13 @@ export function TrustStrip() {
   return (
     <section
       aria-label="أرقام الكتالوج الحية"
-      aria-busy={stats.episodes === null || stats.podcasts === null || stats.hosts === null}
+      aria-busy={loading}
       className="border-y border-neutral-200 bg-white/60 dark:border-neutral-800 dark:bg-neutral-900/40"
     >
       <div className="mx-auto grid max-w-[1280px] grid-cols-3 gap-4 px-5 py-7 sm:px-8 sm:py-8">
-        <Stat label="حلقة" value={stats.episodes} />
-        <Stat label="بودكاست" value={stats.podcasts} />
-        <Stat label="مقدم" value={stats.hosts} />
+        <Stat label="حلقة" value={stats.episodes} loading={loading} />
+        <Stat label="بودكاست" value={stats.podcasts} loading={loading} />
+        <Stat label="مقدم" value={stats.hosts} loading={loading} />
       </div>
     </section>
   );

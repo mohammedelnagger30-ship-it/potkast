@@ -12,27 +12,22 @@ import {
   RotateCcw,
   SkipBack,
   SkipForward,
-  Video,
   Volume2,
   VolumeX,
   X,
-  Youtube,
   Zap,
 } from 'lucide-react';
 import { useVideoPlayer, useVideoProgress } from '@/context/VideoPlayerContext';
 import { formatTime } from '@/types/podcast';
-import { useAppShell } from '@/hooks/useAppShell';
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 2];
-const thumbnailFor = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 
 /**
  * One player for videos that only exist on YouTube.
  *
  * In `video` mode it takes over the screen with YouTube's official embed and
- * Sada's own controls. In `audio` mode the embed is kept alive in a 1px box and
- * a compact bar (like the podcast player) stays docked above the navigation, so
- * the same item can be listened to while browsing.
+ * Sada's own controls. In `audio` mode the embed stays alive in a 1px box while
+ * the app-wide audio player dock exposes controls and metadata.
  */
 export function VideoPlayer() {
   const {
@@ -61,151 +56,17 @@ export function VideoPlayer() {
   } = useVideoPlayer();
   const { currentTime, duration, credit } = useVideoProgress();
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
-  const shell = useAppShell();
 
   if (!currentVideo) return null;
 
   // The immersive feed draws its own full-screen controls above this player.
   // Keeping this overlay out of the way avoids two competing control surfaces.
   if (immersive) return null;
+  // Audio-only video playback uses the app-wide persistent AudioPlayer dock.
+  if (mode === 'audio') return null;
 
-  const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const hasQueue = queue.length > 1;
-  const thumbnail = thumbnailFor(currentVideo.id);
   const channelLink = currentVideo.channelSlug ? `/hosts/${currentVideo.channelSlug}` : '';
-
-  if (mode === 'audio') {
-    const desktopShell = shell === 'desktop';
-    const positionClass = desktopShell
-      ? 'fixed bottom-4 inset-x-4 z-[85] mx-auto max-w-4xl sm:bottom-6'
-      : 'fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-[85] lg:bottom-0 lg:inset-x-0 lg:right-0 lg:w-[calc(100%-16rem)]';
-    const surfaceClass = desktopShell
-      ? 'overflow-hidden rounded-2xl border border-neutral-200/80 bg-white/95 shadow-2xl backdrop-blur-xl dark:border-neutral-800 dark:bg-neutral-900/95'
-      : 'glass-effect border-t border-neutral-200 dark:border-neutral-800 shadow-lg overflow-hidden';
-
-    return (
-      <div className={positionClass}>
-        <div className={surfaceClass}>
-          <div
-            role="slider"
-            tabIndex={0}
-            aria-label="موضع الفيديو"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(duration)}
-            aria-valuenow={Math.round(currentTime)}
-            aria-valuetext={`${formatTime(currentTime)} من ${formatTime(duration)}`}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowRight') { event.preventDefault(); seek(currentTime + 5); }
-              if (event.key === 'ArrowLeft') { event.preventDefault(); seek(currentTime - 5); }
-              if (event.key === 'Home') { event.preventDefault(); seek(0); }
-              if (event.key === 'End') { event.preventDefault(); seek(duration); }
-            }}
-            className="relative h-5 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-            onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              const pct = (rect.right - event.clientX) / rect.width;
-              seek(pct * duration);
-            }}
-          >
-            <div className="absolute inset-x-0 top-2 h-1 bg-neutral-200 dark:bg-neutral-800">
-              <div
-                className="absolute inset-y-0 right-0 bg-primary-600 transition-all duration-150"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 px-3 py-2.5 lg:px-6 lg:py-3">
-            <div className="relative flex-shrink-0">
-              <img
-                src={thumbnail}
-                alt=""
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                className="h-11 w-11 rounded-lg object-cover lg:h-12 lg:w-12"
-              />
-              <span className="absolute -bottom-1 -left-1 flex h-5 w-5 items-center justify-center rounded-md bg-red-600 text-white shadow-sm">
-                <Youtube size={12} />
-              </span>
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-neutral-900 dark:text-white">
-                {currentVideo.title}
-              </p>
-              <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">
-                {error ? (
-                  <span className="text-error-500">{error}</span>
-                ) : isBuffering ? (
-                  <span className="inline-flex items-center gap-1 text-primary-600 dark:text-primary-400">
-                    <Loader2 size={11} className="animate-spin" />
-                    جارٍ تجهيز الفيديو...
-                  </span>
-                ) : (
-                  <>
-                    صوت من يوتيوب
-                    {currentVideo.channelName && (
-                      <>
-                        {' '}•{' '}
-                        {channelLink ? (
-                          <Link to={channelLink} className="font-bold hover:text-primary-600 dark:hover:text-primary-400">
-                            {currentVideo.channelName}
-                          </Link>
-                        ) : (
-                          currentVideo.channelName
-                        )}
-                      </>
-                    )}
-                  </>
-                )}
-              </p>
-            </div>
-
-            <div className="flex flex-shrink-0 items-center gap-1">
-              <Link
-                to="/progress"
-                className="hidden items-center gap-1 rounded-lg border border-accent-200 bg-accent-50 px-2 py-1.5 text-[11px] font-extrabold text-accent-700 transition-colors hover:bg-accent-100 dark:border-accent-800/60 dark:bg-accent-900/25 dark:text-accent-300 dark:hover:bg-accent-900/40 sm:flex"
-                title="نقاط الفيديو تُحتسب على الخادم — نقطة لكل دقيقة مشاهدة"
-              >
-                <Zap size={13} fill="currentColor" />
-                <span className="tabular-nums">{credit.totalMinutes}</span>
-              </Link>
-              <button
-                onClick={togglePlay}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-600 text-white transition-all hover:bg-primary-700 active:scale-95"
-                aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
-              >
-                {isBuffering ? (
-                  <Loader2 size={18} className="animate-spin" />
-                ) : isPlaying ? (
-                  <Pause size={18} fill="currentColor" />
-                ) : (
-                  <Play size={18} fill="currentColor" className="mr-0.5" />
-                )}
-              </button>
-
-              <button
-                onClick={() => setMode('video')}
-                className="hidden items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold text-primary-600 transition-colors hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/30 sm:flex"
-                aria-label="العودة إلى الفيديو"
-              >
-                <Video size={16} />
-                مشاهدة
-              </button>
-
-              <button
-                onClick={stop}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-error-500 dark:hover:bg-neutral-800 dark:hover:text-error-400"
-                aria-label="إغلاق"
-              >
-                <X size={17} />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="fixed inset-0 z-[90] flex flex-col bg-gradient-to-t from-black/85 via-black/10 to-black/65">

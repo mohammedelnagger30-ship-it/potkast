@@ -7,7 +7,8 @@ import {
   PROGRESS_CHANGED_EVENT, type HistoryWithRelations, type HostProgress, type OverallProgress,
 } from '@/lib/progress';
 
-const CACHE_KEY = 'nammy:progress-cache';
+const CACHE_KEY = 'sada:progress-cache';
+const LEGACY_CACHE_KEY = 'nammy:progress-cache';
 // The catalog totals are effectively static (the imported catalog rarely changes).
 // Reusing a fresh snapshot avoids a paged aggregate query on every cold start.
 const TOTALS_FRESH_MS = 24 * 60 * 60 * 1000;
@@ -30,8 +31,11 @@ const ProgressContext = createContext<ProgressContextValue | undefined>(undefine
 
 function readCache(userId: string): CachedProgress | null {
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
+    // One-time migration: adopt the old key's snapshot if the new one is empty.
+    const current = localStorage.getItem(CACHE_KEY);
+    const raw = current ?? localStorage.getItem(LEGACY_CACHE_KEY);
     if (!raw) return null;
+    if (current === null) localStorage.setItem(CACHE_KEY, raw);
     const parsed = JSON.parse(raw) as CachedProgress;
     return parsed.userId === userId ? parsed : null;
   } catch {

@@ -15,8 +15,10 @@ import {
   Maximize2,
   Loader2,
   NotebookPen,
+  Video,
 } from 'lucide-react';
 import { useAudioPlayer, useAudioProgress } from '@/context/AudioPlayerContext';
+import { useVideoPlayer, useVideoProgress } from '@/context/VideoPlayerContext';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { formatTime } from '@/types/podcast';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
@@ -48,6 +50,8 @@ export function AudioPlayer() {
     stop,
   } = useAudioPlayer();
   const { currentTime, duration } = useAudioProgress();
+  const videoPlayer = useVideoPlayer();
+  const videoProgress = useVideoProgress();
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const shell = useAppShell();
 
@@ -76,6 +80,149 @@ export function AudioPlayer() {
     });
   };
 
+  const desktopShell = shell === 'desktop';
+  const surfaceClass = desktopShell
+    ? 'overflow-hidden rounded-2xl border border-neutral-200/80 bg-white/90 shadow-2xl backdrop-blur-xl dark:border-neutral-800 dark:bg-neutral-900/90'
+    : 'glass-effect border-t border-neutral-200 dark:border-neutral-800 shadow-lg overflow-hidden';
+
+  if (videoPlayer.currentVideo && videoPlayer.mode === 'audio') {
+    const video = videoPlayer.currentVideo;
+    const videoProgressPercent =
+      videoProgress.duration > 0
+        ? Math.min(100, (videoProgress.currentTime / videoProgress.duration) * 100)
+        : 0;
+    const videoDockPosition = desktopShell
+      ? 'fixed bottom-4 inset-x-4 z-[85] mx-auto max-w-4xl sm:bottom-6'
+      : 'fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-[85] lg:bottom-0 lg:inset-x-0 lg:right-0 lg:w-[calc(100%-16rem)]';
+    const thumbnail = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
+
+    return (
+      <div className={videoDockPosition}>
+        <div className={surfaceClass}>
+          <div
+            role="slider"
+            tabIndex={0}
+            aria-label="موضع الفيديو"
+            aria-valuemin={0}
+            aria-valuemax={Math.round(videoProgress.duration)}
+            aria-valuenow={Math.round(videoProgress.currentTime)}
+            aria-valuetext={`${formatTime(videoProgress.currentTime)} من ${formatTime(videoProgress.duration)}`}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                videoPlayer.seek(videoProgress.currentTime + 5);
+              }
+              if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                videoPlayer.seek(videoProgress.currentTime - 5);
+              }
+              if (event.key === 'Home') {
+                event.preventDefault();
+                videoPlayer.seek(0);
+              }
+              if (event.key === 'End') {
+                event.preventDefault();
+                videoPlayer.seek(videoProgress.duration);
+              }
+            }}
+            className="relative h-5 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              videoPlayer.seek(((rect.right - event.clientX) / rect.width) * videoProgress.duration);
+            }}
+          >
+            <div className="absolute inset-x-0 top-2 h-1 bg-neutral-200 dark:bg-neutral-800">
+              <div
+                className="absolute inset-y-0 right-0 bg-primary-600 transition-all duration-150"
+                style={{ width: `${videoProgressPercent}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 px-3 py-2.5 lg:px-6 lg:py-3">
+            <Link
+              to={`/reels?v=${encodeURIComponent(video.id)}`}
+              className="flex min-w-0 flex-1 items-center gap-3"
+              aria-label={`العودة لمشاهدة ${video.title}`}
+            >
+              <img
+                src={thumbnail}
+                alt=""
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="h-11 w-11 flex-shrink-0 rounded-lg object-cover lg:h-12 lg:w-12"
+              />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-bold text-neutral-900 dark:text-white">
+                  {video.title}
+                </span>
+                <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-neutral-500 dark:text-neutral-400">
+                  <Video size={12} />
+                  {videoPlayer.error ? (
+                    <span className="truncate text-error-500">{videoPlayer.error}</span>
+                  ) : videoPlayer.isBuffering ? (
+                    'جارٍ تجهيز الفيديو...'
+                  ) : (
+                    video.channelName || 'صوت من يوتيوب'
+                  )}
+                </span>
+              </span>
+            </Link>
+
+            <div className="flex flex-shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => videoPlayer.skip(-15)}
+                className="hidden h-9 w-9 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 sm:flex"
+                aria-label="رجوع 15 ثانية"
+              >
+                <Rewind size={17} />
+              </button>
+              <button
+                type="button"
+                onClick={videoPlayer.togglePlay}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-600 text-white shadow-sm transition hover:bg-primary-700 active:scale-95"
+                aria-label={videoPlayer.isPlaying ? 'إيقاف الفيديو' : 'تشغيل الفيديو'}
+              >
+                {videoPlayer.isBuffering ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : videoPlayer.isPlaying ? (
+                  <Pause size={18} fill="currentColor" />
+                ) : (
+                  <Play size={18} fill="currentColor" className="mr-0.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => videoPlayer.skip(15)}
+                className="hidden h-9 w-9 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 sm:flex"
+                aria-label="تقديم 15 ثانية"
+              >
+                <FastForward size={17} />
+              </button>
+              <button
+                type="button"
+                onClick={() => videoPlayer.setVolume(videoPlayer.volume > 0 ? 0 : 1)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800"
+                aria-label={videoPlayer.volume > 0 ? 'كتم صوت الفيديو' : 'تشغيل صوت الفيديو'}
+              >
+                {videoPlayer.volume > 0 ? <Volume2 size={17} /> : <VolumeX size={17} />}
+              </button>
+              <button
+                type="button"
+                onClick={videoPlayer.stop}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-error-500 dark:hover:bg-neutral-800"
+                aria-label="إغلاق الفيديو"
+              >
+                <X size={17} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!currentEpisode) return null;
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
@@ -85,13 +232,9 @@ export function AudioPlayer() {
 
   // Desktop web docks a compact floating player. The APK and phone-sized web
   // views use the full-width bar above the bottom navigation.
-  const desktopShell = shell === 'desktop';
   const positionClass = desktopShell
     ? 'fixed bottom-4 inset-x-4 z-50 mx-auto max-w-4xl cursor-pointer sm:bottom-6'
     : 'fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-50 cursor-pointer lg:bottom-0 lg:inset-x-0 lg:right-0 lg:w-[calc(100%-16rem)]';
-  const surfaceClass = desktopShell
-    ? 'overflow-hidden rounded-2xl border border-neutral-200/80 bg-white/90 shadow-2xl backdrop-blur-xl dark:border-neutral-800 dark:bg-neutral-900/90'
-    : 'glass-effect border-t border-neutral-200 dark:border-neutral-800 shadow-lg overflow-hidden';
 
   return (
     <>

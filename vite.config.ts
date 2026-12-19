@@ -41,7 +41,6 @@ export default defineConfig({
         // cached once and only loaded by the routes that actually use them.
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
-          if (id.includes('recharts') || id.includes('d3-') || id.includes('victory-vendor')) return 'charts';
           if (id.includes('@supabase')) return 'supabase';
           if (id.includes('react-router')) return 'router';
           if (id.includes('@capacitor')) return 'capacitor';

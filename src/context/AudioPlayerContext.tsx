@@ -84,7 +84,8 @@ const SAVE_INTERVAL_MS = 1000;
 const MAX_LISTEN_CREDIT_PER_CALL = 15;
 const newEventKey = () =>
   (globalThis.crypto?.randomUUID?.() || `listen-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-const PROGRESS_CACHE_KEY = 'nammy:progress-cache';
+const PROGRESS_CACHE_KEY = 'sada:progress-cache';
+const LEGACY_PROGRESS_CACHE_KEY = 'nammy:progress-cache';
 const PLAYER_STATE_KEY = 'sada:audio-player:v1';
 const PATH_PLAYBACK_SPEEDS_KEY = 'sada:path-playback-speeds:v1:';
 const DEFAULT_PLAYBACK_RATE_KEY = 'sada:audio-playback-rate:v1';
@@ -93,7 +94,9 @@ const MAX_SAVED_QUEUE_ITEMS = 100;
 // An episode counts as listened once 90% of it has been reached. The counter
 // must not wait for the native `ended` event (some streams never fire it).
 const COMPLETION_RATIO = 0.9;
-const PENDING_LISTEN_STATE_KEY = 'nammy:pending-listening:v1';
+const PENDING_LISTEN_STATE_KEY = 'sada:pending-listening:v1';
+// Legacy copy of uncredited listening seconds — must never be lost in migration.
+const LEGACY_PENDING_LISTEN_STATE_KEY = 'nammy:pending-listening:v1';
 
 interface PersistedPendingListenState {
   pending: Array<[string, number]>;
@@ -105,7 +108,11 @@ function readPendingListenState(): {
   eventKeys: Map<string, string>;
 } {
   try {
-    const raw = localStorage.getItem(PENDING_LISTEN_STATE_KEY);
+    // Adopt an old pending-credit snapshot once so saved listening seconds
+    // survive the key rename; the new key takes precedence thereafter.
+    const current = localStorage.getItem(PENDING_LISTEN_STATE_KEY);
+    const raw = current ?? localStorage.getItem(LEGACY_PENDING_LISTEN_STATE_KEY);
+    if (raw !== null && current === null) localStorage.setItem(PENDING_LISTEN_STATE_KEY, raw);
     if (!raw) return { pending: new Map(), eventKeys: new Map() };
     const state = JSON.parse(raw) as Partial<PersistedPendingListenState>;
     const pending = new Map<string, number>();
@@ -165,7 +172,9 @@ let progressCacheListenerAdded = false;
 function cachedHistory(): CachedHistoryRow[] {
   if (!progressHistoryCache) {
     try {
-      const raw = localStorage.getItem(PROGRESS_CACHE_KEY);
+      const current = localStorage.getItem(PROGRESS_CACHE_KEY);
+      const raw = current ?? localStorage.getItem(LEGACY_PROGRESS_CACHE_KEY);
+      if (raw !== null && current === null) localStorage.setItem(PROGRESS_CACHE_KEY, raw);
       const parsed = raw ? JSON.parse(raw) as { history?: CachedHistoryRow[] } : null;
       progressHistoryCache = parsed?.history || [];
     } catch {

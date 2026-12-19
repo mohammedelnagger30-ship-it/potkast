@@ -461,12 +461,13 @@ export default function HostsPage() {
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 2xl:grid-cols-5">
-                  {items.map((host) => {
+                  {items.map((host, index) => {
                     const followers = verifiedFollowersFor(host);
                     return (
                       <HostCard
                         key={host.id}
                         host={host}
+                        priority={index < 5}
                         badge={facetLabel(host.primary)}
                         followerLabel={followers ? formatCount(followers.count) : undefined}
                         followerSource={followers?.sourceLabel}

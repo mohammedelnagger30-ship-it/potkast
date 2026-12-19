@@ -1,8 +1,8 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Play, Pause, Heart, BadgeCheck, Loader2 } from 'lucide-react';
 import type { Podcast, Episode } from '@/types/podcast';
-import { loadQuickPlayIndex, quickEpisodeFor, rememberEpisodes } from '@/lib/quickPlay';
+import { loadQuickEpisode, quickEpisodeFor, rememberEpisodes } from '@/lib/quickPlay';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { Badge } from '@/components/ui';
 import { OptimizedImage } from '@/components/OptimizedImage';
@@ -19,6 +19,8 @@ interface PodcastCardProps {
   compact?: boolean;
   /** Cover of the earliest episode that has its own image. */
   episodeCover?: string | null;
+  /** Mark above-the-fold cards high priority to improve LCP. */
+  priority?: boolean;
 }
 
 // One lightweight lookup per podcast, reused on hover and on the actual click.
@@ -46,7 +48,7 @@ function firstPlayable(podcastId: string): Episode | undefined {
   return list?.find((ep) => ep.audio_url);
 }
 
-export function PodcastCard({ podcast, onToggleFavorite, compact = false, episodeCover }: PodcastCardProps) {
+export function PodcastCard({ podcast, onToggleFavorite, compact = false, episodeCover, priority = false }: PodcastCardProps) {
   const { currentEpisode, isPlaying, togglePlay, currentPodcast, playEpisode, setCurrentQueue } = useAudioPlayer();
   const [starting, setStarting] = useState(false);
 
@@ -66,20 +68,32 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
     // click handler used to delay `audio.play()` by hundreds of milliseconds
     // (and could lose the browser's user activation on touch devices).
     const known = resolvedEpisodes.get(podcast.id);
-    const knownFirst = firstPlayable(podcast.id) || quickEpisodeFor(podcast.id);
-    if (!knownFirst) void loadQuickPlayIndex();
-    if (knownFirst) {
-      // The index is local and synchronous, so play() runs in this gesture —
-      // no Supabase round trip can eat the browser's user activation.
-      playEpisode(knownFirst, podcast, known || [knownFirst]);
+    const cached = quickEpisodeFor(podcast.id);
+    if (cached) {
+      playEpisode(cached, podcast, known || [cached]);
       if (!known) {
         void episodesFor(podcast.id).then((list) => setCurrentQueue(list));
       }
+      // Keep the queue warm in the background after play() starts.
+      return;
+    }
+    const knownFirst = firstPlayable(podcast.id);
+    if (knownFirst) {
+      playEpisode(knownFirst, podcast, known || [knownFirst]);
       return;
     }
 
+    // Fast visual feedback while the single-episode lookup is in flight.
     setStarting(true);
     try {
+      // Cold start: fetch only this podcast's latest playable episode (1 row)
+      // instead of downloading the whole 300KB quickplay index.
+      const quick = await loadQuickEpisode(podcast.id);
+      if (quick) {
+        playEpisode(quick, podcast, [quick]);
+        void episodesFor(podcast.id).then((list) => setCurrentQueue(list));
+        return;
+      }
       const list = await episodesFor(podcast.id);
       const first = list.find((ep) => ep.audio_url);
       if (first) playEpisode(first, podcast, list);
@@ -115,15 +129,17 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
                 fallbackSrc={fallbackHostPhoto || undefined}
                 alt=""
                 width={320}
+                priority={priority}
+                sizes="(max-width: 640px) 40vw, 192px"
                 className="relative w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
             ) : null}
           </Link>
           <button
             onClick={handlePlay}
-            onMouseEnter={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
-            onFocus={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
-            onTouchStart={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
+            onMouseEnter={() => { void episodesFor(podcast.id); }}
+            onFocus={() => { void episodesFor(podcast.id); }}
+            onTouchStart={() => { void episodesFor(podcast.id); }}
             disabled={starting}
             aria-label={isCurrentPodcast && isPlaying ? 'إيقاف مؤقت' : 'تشغيل البودكاست'}
             className="absolute bottom-2 left-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-white opacity-100 shadow-lg transition-all duration-200 active:scale-90 disabled:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
@@ -172,15 +188,17 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
               fallbackSrc={fallbackHostPhoto || undefined}
               alt=""
               width={400}
+              priority={priority}
+              sizes="(max-width: 640px) 45vw, 220px"
               className="relative w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
           ) : null}
         </Link>
         <button
           onClick={handlePlay}
-          onMouseEnter={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
-          onFocus={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
-          onTouchStart={() => { void episodesFor(podcast.id); void loadQuickPlayIndex(); }}
+          onMouseEnter={() => { void episodesFor(podcast.id); }}
+          onFocus={() => { void episodesFor(podcast.id); }}
+          onTouchStart={() => { void episodesFor(podcast.id); }}
           disabled={starting}
           aria-label={isCurrentPodcast && isPlaying ? 'إيقاف مؤقت' : 'تشغيل البودكاست'}
           className="absolute bottom-2 left-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-white opacity-100 shadow-lg transition-all duration-200 active:scale-90 disabled:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
@@ -237,3 +255,4 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
     </article>
   );
 }
+

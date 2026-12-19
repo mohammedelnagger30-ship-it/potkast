@@ -77,7 +77,7 @@ export async function loadFirstEpisodeBatch(
 ): Promise<FirstEpisodeBatch> {
   const { data, error } = await supabase
     .from('episodes')
-    .select('*')
+    .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,intro_end_seconds,outro_start_seconds')
     .eq('podcast_id', podcastId)
     .order('title', { ascending: true })
     .range(0, Math.max(0, limit - 1));
@@ -102,7 +102,7 @@ export async function loadAllPodcastEpisodes(podcastId: string): Promise<Episode
   while (true) {
     const { data, error } = await supabase
       .from('episodes')
-      .select('*')
+      .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,intro_end_seconds,outro_start_seconds')
       .eq('podcast_id', podcastId)
       .order('published_at', { ascending: false })
       .range(offset, offset + DIRECT_PAGE_SIZE - 1);

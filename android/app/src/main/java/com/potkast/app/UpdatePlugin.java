@@ -173,13 +173,23 @@ public class UpdatePlugin extends Plugin {
         }
 
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-        request.setTitle("Sada — تحديث جديد");
-        request.setDescription("جاري تنزيل أحدث نسخة من التطبيق");
+        request.setTitle("Sada - تحديث جديد");
+        request.setDescription("جارٍ تنزيل تحديث التطبيق");
         request.setMimeType("application/vnd.android.package-archive");
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
 
         try {
-            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+            // Keep the update inside the app's own files dir. Asking the system
+            // for the public Downloads dir logs "Failed to ensure /dev/null/..."
+            // on devices without external storage and needs extra permissions.
+            File updateDir = new File(getContext().getFilesDir(), "updates");
+            if (!updateDir.exists() && !updateDir.mkdirs()) {
+                throw new IllegalStateException("Could not prepare update directory");
+            }
+            String safeName = fileName == null ? "sada-update.apk" : fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+            if (safeName.isEmpty()) safeName = "sada-update.apk";
+            if (!safeName.endsWith(".apk")) safeName = safeName + ".apk";
+            request.setDestinationUri(Uri.fromFile(new File(updateDir, safeName)));
             request.setAllowedOverMetered(true);
             request.setAllowedOverRoaming(true);
             request.addRequestHeader("User-Agent", "Sada-Updater/1.0");

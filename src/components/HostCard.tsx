@@ -12,6 +12,7 @@ interface HostCardProps {
   followerSource?: string;
   showVerifiedBadge?: boolean;
   className?: string;
+  priority?: boolean;
 }
 
 export function HostCard({
@@ -22,6 +23,7 @@ export function HostCard({
   followerSource,
   showVerifiedBadge = true,
   className = '',
+  priority = false,
 }: HostCardProps) {
   const name = host.name_ar;
   const title = host.title_ar ? `${host.title_ar} ${name}` : name;
@@ -43,6 +45,8 @@ export function HostCard({
                   fallbackSrc={coverFallback}
                   alt={name}
                   width={160}
+                priority={priority}
+                sizes="160px"
                   className="relative w-full h-full object-cover"
                 />
               ) : (
@@ -83,6 +87,8 @@ export function HostCard({
                 fallbackSrc={coverFallback}
                 alt={name}
                 width={160}
+                priority={priority}
+                sizes="160px"
                 className="relative w-full h-full object-cover"
               />
             ) : (

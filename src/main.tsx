@@ -57,7 +57,10 @@ function cleanNativeServiceWorker(): void {
   }).catch(() => undefined);
   if ('caches' in window) {
     void caches.keys().then((keys) => {
-      void Promise.all(keys.filter((key) => key.startsWith('nammy-')).map((key) => caches.delete(key)));
+      // `nammy-` caches come from old APK builds; `sada-` ones from newer
+      // builds. Native loads assets from the APK, so neither is needed here.
+      const stale = keys.filter((key) => key.startsWith('nammy-') || key.startsWith('sada-'));
+      void Promise.all(stale.map((key) => caches.delete(key)));
     }).catch(() => undefined);
   }
 }

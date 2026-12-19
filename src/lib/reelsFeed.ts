@@ -1,4 +1,4 @@
-import type { PlayableVideo } from '@/context/VideoPlayerContext';
+﻿import type { PlayableVideo } from '@/context/VideoPlayerContext';
 
 /**
  * Builds the vertical "ريلز صدى" feed from video catalogues that were already
@@ -74,7 +74,7 @@ const SLUG_TOPIC: Record<string, ReelTopicId> = {
 // News bulletins and daily recaps age badly in a "for you" feed; everything
 // else in hostVideos.ts is an evergreen talk/lesson.
 const SKIP_COLLECTIONS = new Set(['ajyal', 'sky-news-arabia']);
-const BROKEN_PROFILE_SLUGS = new Set(['tareq-alsuwaidan']);
+const BROKEN_PROFILE_SLUGS = new Set<string>([]);
 
 const FEATURED_LIMIT = 30;
 const COLLECTION_LIMIT = 5;
@@ -233,3 +233,4 @@ export async function loadReelsFeed(refresh = false): Promise<PlayableVideo[] | 
     if (inFlightFeed?.promise === promise) inFlightFeed = null;
   }
 }
+

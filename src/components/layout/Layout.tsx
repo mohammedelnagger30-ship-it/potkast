@@ -38,6 +38,13 @@ export function Layout({ title, children, wide = true, hideHeader = false }: Lay
 
   return (
     <div className="flex min-h-screen bg-neutral-50 dark:bg-neutral-950">
+      <a
+        href="#app-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:start-4 focus:z-[100] focus:rounded-xl focus:bg-primary-600 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white"
+      >
+        تخطَّ إلى المحتوى
+      </a>
+
       {/* Desktop sidebar — hidden by CSS on phone-sized viewports */}
       <Sidebar />
 
@@ -45,7 +52,9 @@ export function Layout({ title, children, wide = true, hideHeader = false }: Lay
       <div className="flex-1 flex flex-col min-w-0">
         <Header title={title} />
         <main
-          className={`flex-1 px-4 py-6 lg:px-8 lg:py-8 animate-fade-in ${
+          id="app-main"
+          tabIndex={-1}
+          className={`flex-1 px-4 py-6 lg:px-8 lg:py-8 animate-fade-in outline-none ${
             hasPlayer ? 'pb-44 lg:pb-28' : 'pb-28 lg:pb-8'
           }`}
         >

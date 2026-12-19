@@ -798,7 +798,7 @@ export default function JournalPage() {
                 key={label}
                 className="rounded-xl border border-neutral-100 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-3"
               >
-                <div className="flex items-center gap-2 text-neutral-400 mb-1.5">
+                <div className="flex items-center gap-2 text-neutral-500 dark:text-neutral-400 mb-1.5">
                   <Icon size={15} />
                   <span className="text-[11px] font-semibold">{label}</span>
                 </div>
@@ -835,7 +835,7 @@ export default function JournalPage() {
                         : 'border-neutral-100 dark:border-neutral-800 hover:border-primary-300 dark:hover:border-primary-700'
                     }`}
                   >
-                    <span className="block text-[10px] text-neutral-400 truncate">
+                    <span className="block text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
                       {dateFromKey(day).toLocaleDateString('ar-EG', { weekday: 'short' })}
                     </span>
                     <span className="block text-sm font-extrabold text-neutral-800 dark:text-neutral-100">
@@ -860,7 +860,7 @@ export default function JournalPage() {
 
           <div className="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="relative">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" size={16} />
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" size={16} />
               <input
                 value={reviewQuery}
                 onChange={(event) => setReviewQuery(event.target.value)}
@@ -906,7 +906,7 @@ export default function JournalPage() {
                   <article key={item.id} className="rounded-xl border border-neutral-100 bg-neutral-50/70 p-3 dark:border-neutral-800 dark:bg-neutral-900/40">
                     <div className="mb-2 flex items-start justify-between gap-2">
                       <Badge variant="accent" size="sm">{labels[item.category]}</Badge>
-                      <time className="text-[10px] text-neutral-400">{item.date}</time>
+                      <time className="text-[10px] text-neutral-500 dark:text-neutral-400">{item.date}</time>
                     </div>
                     <p className="mb-1 text-sm font-bold text-neutral-800 dark:text-neutral-100">{item.title}</p>
                     <p className="line-clamp-3 whitespace-pre-wrap text-sm leading-6 text-neutral-600 dark:text-neutral-300">
@@ -927,7 +927,7 @@ export default function JournalPage() {
           />
 
           <div className="relative mb-4">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" size={16} />
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" size={16} />
             <input
               value={episodeNoteQuery}
               onChange={(event) => setEpisodeNoteQuery(event.target.value)}
@@ -946,7 +946,7 @@ export default function JournalPage() {
               <p className="text-sm font-bold text-neutral-600 dark:text-neutral-300">
                 {episodeNoteQuery ? 'لا توجد ملاحظات مطابقة للبحث' : 'لا توجد ملاحظات حلقات بعد'}
               </p>
-              <p className="mt-1 text-xs text-neutral-400">
+              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
                 افتح أي حلقة واضغط «ملاحظاتي» لحفظ فكرة أو خلاصة من الاستماع
               </p>
             </div>
@@ -981,7 +981,7 @@ export default function JournalPage() {
                         <p className="mt-0.5 truncate text-sm font-extrabold text-neutral-900 dark:text-white">
                           {episode?.title || 'حلقة غير متاحة'}
                         </p>
-                        <p className="mt-1 text-[11px] text-neutral-400">
+                        <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
                           {new Date(note.updated_at || note.created_at).toLocaleDateString('ar-EG', {
                             day: 'numeric',
                             month: 'short',
@@ -1192,7 +1192,7 @@ export default function JournalPage() {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <span className="text-xs text-neutral-400">{nf(form.content.trim().length)} حرف</span>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">{nf(form.content.trim().length)} حرف</span>
                 <div className="flex gap-2">
                   <Button onClick={saveEntry} disabled={saving || !form.content.trim()} leftIcon={<CheckCircle2 size={16} />}>
                     {saving ? 'جاري الحفظ...' : editing ? 'حفظ التعديل' : 'حفظ'}
@@ -1219,7 +1219,7 @@ export default function JournalPage() {
         <Card>
           <div className="space-y-4">
             <div className="relative">
-              <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+              <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
               <input
                 type="search"
                 value={query}
@@ -1316,7 +1316,7 @@ export default function JournalPage() {
                           <p className="font-bold text-sm text-neutral-900 dark:text-white">{meta.label}</p>
                           <Badge variant="neutral" size="sm">{relativeDayLabel(entry.entry_date, todayKey)}</Badge>
                         </div>
-                        <p className="text-xs text-neutral-400 flex items-center gap-1 mt-0.5">
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-1 mt-0.5">
                           <CalendarDays size={11} />
                           {fullDayLabel(entry.entry_date)}
                         </p>
@@ -1326,14 +1326,14 @@ export default function JournalPage() {
                       <button
                         onClick={() => openEdit(entry)}
                         aria-label="تعديل المدخل"
-                        className="p-2 rounded-lg text-neutral-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                        className="p-2 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
                       >
                         <Pencil size={16} />
                       </button>
                       <button
                         onClick={() => setConfirmDeleteId(confirmDeleteId === entry.id ? null : entry.id)}
                         aria-label="حذف المدخل"
-                        className="p-2 rounded-lg text-neutral-400 hover:text-error-500 hover:bg-error-500/10 transition-colors"
+                        className="p-2 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-error-500 hover:bg-error-500/10 transition-colors"
                       >
                         <Trash2 size={16} />
                       </button>
@@ -1402,22 +1402,22 @@ export default function JournalPage() {
           </div>
         ) : entries.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-20 h-20 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-4">
+            <div className="w-20 h-20 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-4">
               <BookHeart size={36} />
             </div>
             <h3 className="text-lg font-bold text-neutral-600 dark:text-neutral-300">لا توجد مذكرات</h3>
-            <p className="text-sm text-neutral-400 mt-1">ابدأ بكتابة أول تأمل لك اليوم</p>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">ابدأ بكتابة أول تأمل لك اليوم</p>
             <Button size="sm" variant="outline" leftIcon={<Plus size={15} />} onClick={openNew} className="mt-4">
               إضافة مدخل
             </Button>
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-20 h-20 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-4">
+            <div className="w-20 h-20 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-4">
               <Search size={36} />
             </div>
             <h3 className="text-lg font-bold text-neutral-600 dark:text-neutral-300">لا توجد نتائج مطابقة</h3>
-            <p className="text-sm text-neutral-400 mt-1">جرّب تغيير البحث أو الفلاتر</p>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">جرّب تغيير البحث أو الفلاتر</p>
             <Button size="sm" variant="outline" onClick={clearFilters} className="mt-4">
               مسح الفلاتر
             </Button>

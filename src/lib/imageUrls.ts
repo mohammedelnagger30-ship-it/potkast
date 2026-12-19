@@ -20,6 +20,8 @@ const DIRECT_IMAGE_HOSTS = new Set([
   'graph.facebook.com',
   'yt3.googleusercontent.com',
   'i.ytimg.com',
+  'upload.wikimedia.org',
+  'commons.wikimedia.org',
 ]);
 
 export type ImageAspect = 'square' | 'wide';
@@ -69,8 +71,11 @@ export function optimizedImageUrl(
 
   try {
     const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return url;
-    if (DIRECT_IMAGE_HOSTS.has(parsed.hostname.toLowerCase())) return url;
+    // wsrv.nl can reject hosts with canonical www/non-www redirects (e.g. bilalphotos.com)
+    if (host === 'bilalphotos.com' || host === 'www.bilalphotos.com') return url;
+    if (DIRECT_IMAGE_HOSTS.has(host)) return url;
   } catch {
     return url;
   }

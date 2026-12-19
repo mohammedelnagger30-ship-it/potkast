@@ -15,7 +15,7 @@ export function FeaturesBento() {
 
       <div className="grid gap-4 lg:grid-cols-4">
         {/* Notifications — the largest tile */}
-        <article className="rounded-3xl border border-primary-200 bg-gradient-to-bl from-primary-50 to-white p-6 shadow-card dark:border-primary-900 dark:from-primary-950/40 dark:to-neutral-900 sm:p-8 lg:col-span-2 lg:row-span-2">
+        <article className="rounded-3xl border border-primary-200 bg-gradient-to-bl from-primary-50 to-white p-6 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-card-hover dark:border-primary-900 dark:from-primary-950/40 dark:to-neutral-900 sm:p-8 lg:col-span-2 lg:row-span-2">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-600 text-white">
             <BellRing size={22} aria-hidden="true" />
           </span>
@@ -36,7 +36,7 @@ export function FeaturesBento() {
         </article>
 
         {/* Leaderboard */}
-        <article className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-card dark:border-neutral-800 dark:bg-neutral-900 sm:p-7 lg:col-span-2">
+        <article className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-card-hover dark:border-neutral-800 dark:bg-neutral-900 sm:p-7 lg:col-span-2">
           <div className="flex items-start justify-between gap-4">
             <div>
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-100 text-accent-800 dark:bg-accent-900/30 dark:text-accent-300">
@@ -59,7 +59,7 @@ export function FeaturesBento() {
         </article>
 
         {/* Mission with proof */}
-        <article className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-card dark:border-neutral-800 dark:bg-neutral-900 lg:col-span-1">
+        <article className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-card-hover dark:border-neutral-800 dark:bg-neutral-900 lg:col-span-1">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
             <ListChecks size={20} aria-hidden="true" />
           </span>
@@ -73,7 +73,7 @@ export function FeaturesBento() {
         </article>
 
         {/* Listening log */}
-        <article className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-card dark:border-neutral-800 dark:bg-neutral-900 lg:col-span-1">
+        <article className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-card-hover dark:border-neutral-800 dark:bg-neutral-900 lg:col-span-1">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
             <Headphones size={20} aria-hidden="true" />
           </span>

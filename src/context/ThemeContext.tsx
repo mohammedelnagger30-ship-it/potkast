@@ -21,19 +21,40 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-export const THEME_KEY = 'nammy-theme';
-export const COLOR_KEY = 'nammy-color-theme';
+export const THEME_KEY = 'sada-theme';
+export const COLOR_KEY = 'sada-color-theme';
+const LEGACY_THEME_KEY = 'nammy-theme';
+const LEGACY_COLOR_KEY = 'nammy-color-theme';
 const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+
+/**
+ * Light migration: prefer the new key, but adopt an existing `nammy-` value
+ * once and persist it under the new name. The old key is left in place as a
+ * safety net, and the new one always wins from then on.
+ */
+function readPreference(key: string, legacyKey: string): string | null {
+  try {
+    const current = localStorage.getItem(key);
+    if (current !== null) return current;
+    const legacy = localStorage.getItem(legacyKey);
+    if (legacy === null) return null;
+    localStorage.setItem(key, legacy);
+    return legacy;
+  } catch {
+    // Storage may be blocked (private mode); in-memory state still works.
+    return null;
+  }
+}
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
-    const stored = localStorage.getItem(THEME_KEY);
+    const stored = readPreference(THEME_KEY, LEGACY_THEME_KEY);
     if (stored === 'light' || stored === 'dark') return stored;
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
   const [colorTheme, setColorThemeState] = useState<ColorThemeId>(() => {
-    const stored = localStorage.getItem(COLOR_KEY);
+    const stored = readPreference(COLOR_KEY, LEGACY_COLOR_KEY);
     return getColorTheme(stored).id;
   });
 

@@ -51,6 +51,7 @@ import {
 } from '@/lib/admin';
 import type { MissionReviewItem, MissionReviewQueue } from '@/lib/missionReview';
 import { SimpleBarChart, SimpleLineChart } from '@/components/Charts';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 
 type Tab = 'overview' | 'users' | 'activity' | 'content' | 'missions' | 'tools';
 type UserFilter = 'all' | 'onboarded' | 'new' | 'active' | 'admins' | 'banned';
@@ -96,7 +97,7 @@ function StatCard({
         <p className="text-2xl font-extrabold text-neutral-900 dark:text-white leading-tight mt-0.5">
           {typeof value === 'number' ? nf(value) : value}
         </p>
-        {hint && <p className="text-[11px] text-neutral-400 mt-1">{hint}</p>}
+        {hint && <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">{hint}</p>}
       </div>
     </Card>
   );
@@ -240,6 +241,10 @@ export default function AdminPage() {
 
   const users = useMemo(() => data?.users ?? [], [data]);
   const selected = users.find((u) => u.id === selectedId) ?? null;
+  const detailDialogRef = useDialogFocus({
+    open: Boolean(selected),
+    onEscape: () => { setSelectedId(null); detailInitRef.current = null; },
+  });
 
   // The listening column/report is cumulative since registration, not a daily counter.
   const listeningById = useMemo(
@@ -470,7 +475,7 @@ export default function AdminPage() {
               <CardHeader title="الاهتمامات الأكثر اختياراً" subtitle="من بيانات الـ onboarding" />
               <div className="space-y-3">
                 {data.interests.length === 0 && (
-                  <p className="text-sm text-neutral-400">لا توجد اهتمامات مسجّلة بعد.</p>
+                  <p className="text-sm text-neutral-500 dark:text-neutral-400">لا توجد اهتمامات مسجّلة بعد.</p>
                 )}
                 {data.interests.slice(0, 8).map((interest) => {
                   const max = data.interests[0]?.count || 1;
@@ -478,7 +483,7 @@ export default function AdminPage() {
                     <div key={interest.name}>
                       <div className="flex items-center justify-between text-xs mb-1">
                         <span className="font-semibold text-neutral-700 dark:text-neutral-300">{interest.name}</span>
-                        <span className="text-neutral-400">{nf(interest.count)}</span>
+                        <span className="text-neutral-500 dark:text-neutral-400">{nf(interest.count)}</span>
                       </div>
                       <ProgressBar value={interest.count} max={max} size="sm" variant="accent" />
                     </div>
@@ -501,7 +506,7 @@ export default function AdminPage() {
           <Card>
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative flex-1 min-w-[220px]">
-                <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
                 <input
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); setVisible(50); }}
@@ -532,7 +537,7 @@ export default function AdminPage() {
                 <option value="listening">الأكثر استماعاً</option>
               </select>
             </div>
-            <p className="text-xs text-neutral-400 mt-3">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-3">
               عرض {nf(Math.min(visible, filteredUsers.length))} من {nf(filteredUsers.length)} مستخدم
             </p>
           </Card>
@@ -547,7 +552,7 @@ export default function AdminPage() {
                   <th className="px-3 py-3 font-semibold">السلسلة</th>
                   <th className="px-3 py-3 font-semibold" title="إجمالي الاستماع منذ أول دخول للمستخدم">
                     الاستماع
-                    <span className="block text-[10px] font-normal text-neutral-400">منذ التسجيل</span>
+                    <span className="block text-[10px] font-normal text-neutral-500 dark:text-neutral-400">منذ التسجيل</span>
                   </th>
                   <th className="px-3 py-3 font-semibold">المهام</th>
                   <th className="px-3 py-3 font-semibold">آخر نشاط</th>
@@ -571,7 +576,7 @@ export default function AdminPage() {
                           </div>
                           <div className="min-w-0">
                             <p className="font-bold text-neutral-900 dark:text-white truncate max-w-[160px]">{u.name}</p>
-                            <p className="text-[11px] text-neutral-400 truncate max-w-[190px] direction-ltr text-right" dir="ltr">{u.email}</p>
+                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate max-w-[190px] direction-ltr text-right" dir="ltr">{u.email}</p>
                           </div>
                         </div>
                       </td>
@@ -615,7 +620,7 @@ export default function AdminPage() {
               </tbody>
             </table>
             {filteredUsers.length === 0 && (
-              <p className="text-center py-10 text-sm text-neutral-400">لا يوجد مستخدمون مطابقون.</p>
+              <p className="text-center py-10 text-sm text-neutral-500 dark:text-neutral-400">لا يوجد مستخدمون مطابقون.</p>
             )}
           </Card>
 
@@ -664,7 +669,7 @@ export default function AdminPage() {
                     </span>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-neutral-900 dark:text-white truncate">{u.name}</p>
-                      <p className="text-[11px] text-neutral-400 truncate" dir="ltr">{u.email}</p>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate" dir="ltr">{u.email}</p>
                     </div>
                     <div className="w-20">
                       <ProgressBar value={xpProgressInLevel(u.xp).percent} size="sm" />
@@ -698,7 +703,7 @@ export default function AdminPage() {
             <div className="space-y-2">
               {data.topPodcasts.map((p, i) => (
                 <div key={p.id} className="flex items-center gap-3 rounded-xl border border-neutral-100 dark:border-neutral-800 p-2">
-                  <span className="w-7 text-center text-sm font-bold text-neutral-400">{i + 1}</span>
+                  <span className="w-7 text-center text-sm font-bold text-neutral-500 dark:text-neutral-400">{i + 1}</span>
                   {p.coverUrl ? (
                     <img src={p.coverUrl} alt="" className="w-12 h-12 rounded-lg object-cover" />
                   ) : (
@@ -706,12 +711,12 @@ export default function AdminPage() {
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-neutral-900 dark:text-white truncate">{p.title}</p>
-                    <p className="text-[11px] text-neutral-400 truncate">{p.hostName} · {nf(p.episodes)} حلقة</p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">{p.hostName} · {nf(p.episodes)} حلقة</p>
                   </div>
                   <Badge variant="neutral" size="sm">{nf(p.plays)} مشاهدة</Badge>
                 </div>
               ))}
-              {data.topPodcasts.length === 0 && <p className="text-sm text-neutral-400 py-4 text-center">لا توجد بيانات.</p>}
+              {data.topPodcasts.length === 0 && <p className="text-sm text-neutral-500 dark:text-neutral-400 py-4 text-center">لا توجد بيانات.</p>}
             </div>
           </Card>
 
@@ -727,7 +732,7 @@ export default function AdminPage() {
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-neutral-900 dark:text-white truncate">{h.name}</p>
-                    <p className="text-[11px] text-neutral-400 truncate">{h.specialty || 'مقدم بودكاست'}</p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">{h.specialty || 'مقدم بودكاست'}</p>
                   </div>
                   <Badge variant="primary" size="sm">{nf(h.followers)} متابع</Badge>
                 </div>
@@ -760,14 +765,14 @@ export default function AdminPage() {
                 placeholder="سبب الرفض (اختياري عند الرفض)"
                 className="w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-4 py-2.5 text-sm outline-none focus:border-primary-500"
               />
-              <p className="mt-1 text-[11px] text-neutral-400">يظهر سبب الرفض للمستخدم في صفحة المهام.</p>
+              <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">يظهر سبب الرفض للمستخدم في صفحة المهام.</p>
             </div>
             {reviewsLoading ? (
               <div className="flex items-center justify-center py-10">
                 <div className="w-8 h-8 rounded-full border-4 border-primary-600 border-t-transparent animate-spin" />
               </div>
             ) : (reviews?.requests?.length ?? 0) === 0 ? (
-              <p className="py-8 text-center text-sm text-neutral-400">لا توجد طلبات قبول معلّقة.</p>
+              <p className="py-8 text-center text-sm text-neutral-500 dark:text-neutral-400">لا توجد طلبات قبول معلّقة.</p>
             ) : (
               <div className="space-y-2">
                 {reviews!.requests.map((item) => (
@@ -792,7 +797,7 @@ export default function AdminPage() {
               subtitle="التحقق التلقائي تم بالفعل — راجع الإثبات ثم صرف النقاط"
             />
             {(reviews?.submissions?.length ?? 0) === 0 ? (
-              <p className="py-8 text-center text-sm text-neutral-400">لا توجد إثباتات بانتظار المراجعة.</p>
+              <p className="py-8 text-center text-sm text-neutral-500 dark:text-neutral-400">لا توجد إثباتات بانتظار المراجعة.</p>
             ) : (
               <div className="space-y-2">
                 {reviews!.submissions.map((item) => (
@@ -862,7 +867,7 @@ export default function AdminPage() {
                 <p className="truncate text-sm font-bold text-neutral-900 dark:text-white" dir="ltr">
                   mohammedibrahim12@gmail.com
                 </p>
-                <p className="text-[11px] text-neutral-400">مدير الموقع · الحساب الوحيد المصرح له</p>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">مدير الموقع · الحساب الوحيد المصرح له</p>
               </div>
               <Badge variant="success" size="sm">نشط</Badge>
             </div>
@@ -886,6 +891,7 @@ export default function AdminPage() {
       {/* ================= User detail ================= */}
       {selected && (
         <div
+          ref={detailDialogRef}
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
           onClick={() => { setSelectedId(null); detailInitRef.current = null; }}
           role="dialog"
@@ -907,7 +913,7 @@ export default function AdminPage() {
                   {selected.banned && <Badge variant="error" size="sm">محظور</Badge>}
                   {!selected.emailConfirmed && <Badge variant="warning" size="sm">إيميل غير مؤكد</Badge>}
                 </div>
-                <p className="text-[11px] text-neutral-400 mt-0.5 truncate sm:text-xs" dir="ltr">{selected.email}</p>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 truncate sm:text-xs" dir="ltr">{selected.email}</p>
               </div>
               <button
                 onClick={() => void refreshDetail()}
@@ -958,7 +964,7 @@ export default function AdminPage() {
                   subtitle={`${nf(selected.xp)} نقطة`}
                 />
                 <ProgressBar value={xpProgressInLevel(selected.xp).percent} showLabel size="lg" />
-                <p className="text-xs text-neutral-400 mt-2">
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
                   {nf(xpProgressInLevel(selected.xp).current)} / {nf(xpProgressInLevel(selected.xp).needed)} نقطة للمستوى التالي
                 </p>
                 <div className="mt-3">
@@ -1018,13 +1024,13 @@ export default function AdminPage() {
                 {listeningDetail?.userId === selected.id && listeningDetail.report && (
                   <div className="mt-3 space-y-2 border-t border-neutral-200 dark:border-neutral-800 pt-3">
                     {listeningDetail.report.episodes.length === 0 && (
-                      <p className="text-sm text-neutral-400">لا توجد حلقات مسجّلة لهذا المستخدم.</p>
+                      <p className="text-sm text-neutral-500 dark:text-neutral-400">لا توجد حلقات مسجّلة لهذا المستخدم.</p>
                     )}
                     {listeningDetail.report.episodes.map((ep) => (
                       <div key={ep.episodeId} className="flex items-start gap-3 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 p-2.5">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-bold text-neutral-900 dark:text-white truncate">{ep.title}</p>
-                          <p className="text-[11px] text-neutral-400 truncate">{ep.podcastTitle} · {ep.category}</p>
+                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">{ep.podcastTitle} · {ep.category}</p>
                           <div className="mt-1.5">
                             <ProgressBar value={ep.percent} size="sm" />
                           </div>
@@ -1218,6 +1224,7 @@ function XpProvenanceModal({
   onClose: () => void;
   onReload: () => void;
 }) {
+  const dialogRef = useDialogFocus({ open: true, onEscape: onClose });
   const report = state.report;
   const groups = useMemo(() => {
     const map = new Map<string, { type: string; label: string; points: number; count: number }>();
@@ -1247,6 +1254,7 @@ function XpProvenanceModal({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
@@ -1265,7 +1273,7 @@ function XpProvenanceModal({
             <h2 className="text-base font-extrabold text-neutral-900 dark:text-white sm:text-lg">
               من أين اكتسب {userName} نقاطه؟
             </h2>
-            <p className="text-[11px] text-neutral-400 mt-0.5">سجل كل عملية اكتساب أو تعديل للنقاط</p>
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">سجل كل عملية اكتساب أو تعديل للنقاط</p>
           </div>
           <button
             onClick={onClose}
@@ -1288,7 +1296,7 @@ function XpProvenanceModal({
               <XCircle size={34} className="mx-auto text-error-500 mb-2" />
               <p className="text-sm font-bold text-neutral-900 dark:text-white mb-1">تعذّر تحميل الدفتر</p>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 break-words">{state.error}</p>
-              <p className="text-[11px] text-neutral-400 mt-3">
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-3">
                 لو ظهر «Could not find the function»، شغّل ملف RUN_THIS_IN_SUPABASE__XP_LEDGER.sql في Supabase SQL Editor.
               </p>
             </Card>
@@ -1312,7 +1320,7 @@ function XpProvenanceModal({
               <section>
                 <h3 className="font-bold text-neutral-900 dark:text-white mb-2 text-sm">ملخص حسب المصدر</h3>
                 {groups.length === 0 ? (
-                  <p className="text-sm text-neutral-400">لا توجد عمليات مسجّلة بعد.</p>
+                  <p className="text-sm text-neutral-500 dark:text-neutral-400">لا توجد عمليات مسجّلة بعد.</p>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {groups.map((group) => {
@@ -1324,7 +1332,7 @@ function XpProvenanceModal({
                             <span className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300 truncate">{group.label}</span>
                           </div>
                           <p className="text-lg font-extrabold text-neutral-900 dark:text-white mt-2">{nf(group.points)}</p>
-                          <p className="text-[10px] text-neutral-400">{nf(group.count)} عملية</p>
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400">{nf(group.count)} عملية</p>
                         </div>
                       );
                     })}
@@ -1335,7 +1343,7 @@ function XpProvenanceModal({
               <section>
                 <h3 className="font-bold text-neutral-900 dark:text-white mb-2 text-sm">كل عمليات اكتساب النقاط</h3>
                 {report.entries.length === 0 ? (
-                  <p className="text-sm text-neutral-400">لا توجد نقاط مسجّلة لهذا المستخدم.</p>
+                  <p className="text-sm text-neutral-500 dark:text-neutral-400">لا توجد نقاط مسجّلة لهذا المستخدم.</p>
                 ) : (
                   <div className="space-y-2">
                     {report.entries.map((entry) => {
@@ -1356,7 +1364,7 @@ function XpProvenanceModal({
                             {entry.details && (
                               <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 break-words">{entry.details}</p>
                             )}
-                            <p className="text-[10px] text-neutral-400 mt-1">{dateTime(entry.createdAt)}</p>
+                            <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">{dateTime(entry.createdAt)}</p>
                           </div>
                           <p className={`text-sm font-extrabold whitespace-nowrap flex-shrink-0 ${
                             entry.amount >= 0 ? 'text-success-600' : 'text-error-600'
@@ -1386,7 +1394,7 @@ function XpProvenanceModal({
 
 function RecentList({ events }: { events: { type: string; label: string; item: string; name: string; email: string; at: string; amount?: number }[] }) {
   if (events.length === 0) {
-    return <p className="text-sm text-neutral-400 py-4 text-center">لا توجد نشاطات بعد.</p>;
+    return <p className="text-sm text-neutral-500 dark:text-neutral-400 py-4 text-center">لا توجد نشاطات بعد.</p>;
   }
   return (
     <div className="space-y-2">
@@ -1406,14 +1414,14 @@ function RecentList({ events }: { events: { type: string; label: string; item: s
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">
-                {event.name} <span className="font-normal text-neutral-400">— {event.label}</span>
+                {event.name} <span className="font-normal text-neutral-500 dark:text-neutral-400">— {event.label}</span>
               </p>
-              <p className="text-[11px] text-neutral-400 truncate">
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
                 {event.item}
                 {event.type === 'listen' && event.amount ? ` · ${formatListeningTime(event.amount)}` : ''}
               </p>
             </div>
-            <span className="hidden text-[10px] text-neutral-400 sm:inline">{dateTime(event.at)}</span>
+            <span className="hidden text-[10px] text-neutral-500 dark:text-neutral-400 sm:inline">{dateTime(event.at)}</span>
           </div>
         );
       })}
@@ -1447,7 +1455,7 @@ function MissionReviewRow({
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">
             {item.userName || 'مستخدم'} · <span dir="ltr">{item.userEmail}</span>
           </p>
-          <p className="text-[11px] text-neutral-400 mt-0.5">
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
             {item.type === 'weekly' ? 'أسبوعية' : item.type === 'challenge' ? 'تحدي' : 'يومية'} · {item.xpReward} نقطة · {dateTime(when ?? null)}
           </p>
         </div>
@@ -1479,7 +1487,7 @@ function MissionReviewRow({
         </div>
       )}
       {kind === 'request' && item.reason && (
-        <p className="mt-2 text-[11px] text-neutral-400">ملاحظة: {item.reason}</p>
+        <p className="mt-2 text-[11px] text-neutral-500 dark:text-neutral-400">ملاحظة: {item.reason}</p>
       )}
     </div>
   );

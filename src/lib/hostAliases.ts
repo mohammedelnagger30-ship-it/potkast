@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Duplicate presenter rows created by older seed scripts.
  *
  * Each alias points to the row that actually owns the imported episodes. This
@@ -6,7 +6,7 @@
  * distinct show to a different presenter.
  */
 const HOST_ALIASES: Record<string, string> = {
-  'tareq-al-suwaidan': 'tareq-alsuwaidan',
+  'tareq-alsuwaidan': 'tareq-al-suwaidan',
   'yasser-alhazimi': 'yasser-hizimi',
   'yasser-hazimi': 'yasser-hizimi',
   'mustafa-mahmoud': 'mostafa-mahmoud',
@@ -17,3 +17,4 @@ export function canonicalHostSlug(slug?: string | null): string {
   if (!slug) return '';
   return HOST_ALIASES[slug] || slug;
 }
+

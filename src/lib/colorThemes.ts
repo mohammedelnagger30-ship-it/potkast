@@ -17,7 +17,23 @@ export interface ColorTheme {
 }
 
 const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
-const CUSTOM_COLORS_KEY = 'nammy-custom-colors';
+const CUSTOM_COLORS_KEY = 'sada-custom-colors';
+// Kept only to migrate existing users; the new key wins from first use on.
+const LEGACY_CUSTOM_COLORS_KEY = 'nammy-custom-colors';
+
+/** Read the migrated key first, then adopt the legacy value once if needed. */
+function readStoredColors(): string | null {
+  try {
+    const current = localStorage.getItem(CUSTOM_COLORS_KEY);
+    if (current !== null) return current;
+    const legacy = localStorage.getItem(LEGACY_CUSTOM_COLORS_KEY);
+    if (legacy === null) return null;
+    localStorage.setItem(CUSTOM_COLORS_KEY, legacy);
+    return legacy;
+  } catch {
+    return null;
+  }
+}
 
 export const DEFAULT_CUSTOM_COLORS: CustomColors = {
   primary: '#0F766E',
@@ -108,7 +124,7 @@ export function readCustomColors(): CustomColors {
   const fallback = { ...DEFAULT_CUSTOM_COLORS };
   if (typeof window === 'undefined') return fallback;
   try {
-    const raw = localStorage.getItem(CUSTOM_COLORS_KEY);
+    const raw = readStoredColors();
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<CustomColors>;
     return {

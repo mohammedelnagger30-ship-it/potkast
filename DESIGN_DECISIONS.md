@@ -28,10 +28,10 @@
 | مسوّدة خصوصية/شروط شفافة مع TODO قانوني | الصدق أفضل من نص قانوني منسوب لجهة غير موجودة | `PrivacyPage.tsx`, `TermsPage.tsx` | **افتراض** — TODO: مراجعة قانونية وبريد رسمي. |
 | قياس تحويل بلا طرف ثالث | خصوصية بالتصميم | `src/lib/analytics.ts` | **افتراض** — TODO: مزوّد معتمد وسياسة احتفاظ إن رُغب. |
 | أرقام لاتينية موحّدة مع «—» للمجهول | نظام أرقام واحد | `formatNumber.ts`, `TrustStrip`, `HeroDemo`, `CatalogSection` | **افتراض** — TODO: تأكيد المالك. |
-| لا دليل اجتماعي مُخترع | `SOURCES.md §3` | `SocialProofSection.tsx` يعرض أرقاماً حية من الكتالوج فقط | مكتمل — لا شهادات أو نسب لم يسجلها المستخدمون حتى توفر إذن وبيانات موثقة. |
-| البنية: هيدر مثبت → هيرو بمحاكاة 90% → شريط أرقام حية → المشكلة → كيف يعمل → Bento → الاستماع المحسوب → كتالوج → FAQ → CTA/فوتر | Mobile-first، تدرّج من العاطفة إلى الدليل | مكوّنات `src/components/marketing/*` | مكتمل. |
+| لا دليل اجتماعي مُخترع | `SOURCES.md §3` | `SocialProofSection.tsx` يعرض أرقام كتالوج حية (حلقات/بودكاستات/مقدمون) من استعلامات anon، ويُظهر «—» لعدد «الحلقات المُكتملة باستماع فعلي» لأن `listening_history` محمي بـ RLS ولا توجد دالة RPC عامة له | مكتمل — لا شهادات ولا أرقام مستخدمين بلا مصدر موثّق. |
+| البنية: هيدر مثبت → هيرو بمحاكاة 90% → شريط أرقام حية → المشكلة → `ReelsSpotlight` → كيف يعمل → Bento → الاستماع المحسوب → كتالوج → `SocialProofSection` → FAQ → CTA/فوتر | Mobile-first، تدرّج من العاطفة إلى الدليل | مكوّنات `src/components/marketing/*` و`ReelsSpotlight` | مكتمل — يطابق `LandingPage.tsx`. |
 | شبكة 8px وحدود أدنى للمسافة اللمسية 40–44px | WCAG 2.2 (Target Size) | `gap-3/4`, `h-10/h-11`, `py-20/24` | مكتمل. |
-| حركة تحترم `prefers-reduced-motion` | WCAG 2.2 + `@media` حالية | `HeroDemo` يعرض النهاية فوراً، `useCountUp` بلا حركة، CSS يلغي الانتقالات | مكتمل. |
+| حركة تحترم `prefers-reduced-motion` | WCAG 2.2 + `@media` حالية | الموجة الصوتية في `HeroDemo` عناصر زخرفية **ساكنة** (لا حركة فيها)، والحركة العامة تُلغى عبر CSS عند `prefers-reduced-motion`؛ `useCountUp` بلا حركة في هذا الوضع | مكتمل. |
 | RTL بخصائص منطقية | MDN logical properties | `start/end`, `ms-auto`, `insetInlineStart`, `dir="ltr"` للأرقام فقط | مكتمل. |
 | وصولية: تخطَّ للمحتوى، تركيز ظاهر، `aria-live`, `progressbar`, `details` أصلية | WCAG 2.2 AA | `PublicHeader`/`PublicInfoPage`, `HeroDemo`, `FaqSection` | مكتمل — TODO: تدقيق Lighthouse فعلي على رابط منشور. |
 | SEO: `lang/dir`، canonical، OG، JSON-LD، sitemap مشروط | Google Search Central | `index.html`, `usePageMetadata`, `useJsonLd`, `generate-web-seo.mjs` | مكتمل — TODO: ضبط `VITE_SITE_URL` وتفعيل sitemap. |
