@@ -1,13 +1,13 @@
 ﻿/**
  * Talks to GitHub Releases, which is the single source of truth for Sada
  * versions. Publishing a release automatically makes it the "latest update"
- * for every installed app â€” no separate manifest to maintain.
+ * for every installed app أ¢â‚¬â€‌ no separate manifest to maintain.
  */
 
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 
-export const BUNDLED_VERSION = '1.10.11'; // Keep in sync with android/app/build.gradle versionName.
+export const BUNDLED_VERSION = '1.10.12'; // Keep in sync with android/app/build.gradle versionName.
 
 export const UPDATE_CACHE_KEY = 'sada:update-cache';
 export const UPDATE_DISMISSED_KEY = 'sada:update-dismissed';
@@ -152,8 +152,8 @@ export async function getCurrentVersion(): Promise<string> {
 }
 
 export function formatBytes(bytes: number | null): string {
-  if (!bytes || bytes <= 0) return 'â€”';
-  const units = ['ط¨ط§ظٹطھ', 'ظƒ.ط¨', 'ظ….ط¨', 'ط¬.ط¨'];
+  if (!bytes || bytes <= 0) return 'أ¢â‚¬â€‌';
+  const units = ['ط·آ¨ط·آ§ط¸ظ¹ط·ع¾', 'ط¸ئ’.ط·آ¨', 'ط¸â€¦.ط·آ¨', 'ط·آ¬.ط·آ¨'];
   let value = bytes;
   let index = 0;
   while (value >= 1024 && index < units.length - 1) {
@@ -179,7 +179,7 @@ export function formatReleaseNotes(body: string): string[] {
     .filter(Boolean)
     .map((line) => line
       .replace(/^#{1,6}\s*/, '')
-      .replace(/^\s*[-*+]\s+/, 'â€¢ ')
+      .replace(/^\s*[-*+]\s+/, 'أ¢â‚¬آ¢ ')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
       .replace(/\*\*|__|`/g, ''))
     .slice(0, 14);
