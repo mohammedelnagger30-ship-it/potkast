@@ -37,6 +37,8 @@ import {
   type StageFit,
 } from '@/context/VideoPlayerContext';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
+import { isNativeApp } from '@/lib/platform';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { formatTime } from '@/types/podcast';
 import { loadReelsFeed, REEL_TOPICS, type ReelTopicId } from '@/lib/reelsFeed';
@@ -138,16 +140,6 @@ function fitIcon(fit: StageFit) {
   return Maximize2;
 }
 
-function topicColor(topic?: string): string {
-  const t = (topic || '').toLowerCase();
-  if (t.includes('faith') || t.includes('إيمان')) return '#0ea5e9';
-  if (t.includes('self') || t.includes('ذات')) return '#a855f7';
-  if (t.includes('science') || t.includes('علم')) return '#10b981';
-  if (t.includes('business') || t.includes('عمل') || t.includes('ريادة')) return '#f59e0b';
-  if (t.includes('culture') || t.includes('ث Culture') || t.includes('حوار')) return '#8b5cf6';
-  return '#10b981';
-}
-
 /**
  * ريلز صدى — versión عالمية.
  * تجربة رأسية على غرار تيك توك للهواتف، وتجربة سينمائية للأجهزة الأكبر.
@@ -162,6 +154,7 @@ function topicColor(topic?: string): string {
 export default function ReelsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { theme } = useTheme();
   const {
     currentVideo,
     queue,
@@ -185,14 +178,12 @@ export default function ReelsPage() {
     setVolume,
     setPlaybackRate,
     setStageFit,
-    toggleStageFit,
     toggleAutoAdvance,
     panStage,
     stop,
     startFeed,
     endFeed,
   } = useVideoPlayer();
-  const { credit } = useVideoProgress();
 
   usePageMetadata(
     'ريلز صدى',
@@ -214,12 +205,15 @@ export default function ReelsPage() {
   const [expandedTitle, setExpandedTitle] = useState(false);
   const [peekDir, setPeekDir] = useState<'next' | 'prev' | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [hideHints, setHideHints] = useState(false);
+  const [hideHints, setHideHints] = useState(() => readReelsSettings()?.hideHints === true);
   const [shareNote, setShareNote] = useState('');
   const [seekBadge, setSeekBadge] = useState<{ id: number; label: string; side: 'left' | 'right' } | null>(null);
   const [showHint, setShowHint] = useState(true);
+  const [immersiveStart, setImmersiveStart] = useState(true);
   const [keyboardHelp, setKeyboardHelp] = useState(false);
-  const [isCompactLandscape, setIsCompactLandscape] = useState(false);
+  const [isCompactLandscape, setIsCompactLandscape] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth > window.innerHeight && window.innerHeight < 560,
+  );
   const [isPortraitView, setIsPortraitView] = useState(
     () => typeof window !== 'undefined' && window.innerHeight > window.innerWidth,
   );
@@ -240,6 +234,7 @@ export default function ReelsPage() {
   const singleTapTimerRef = useRef<number | null>(null);
   const shareNoteTimerRef = useRef<number | null>(null);
   const seekBadgeTimerRef = useRef<number | null>(null);
+  const swipeSurfaceRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const hasVideo = Boolean(currentVideo);
@@ -249,6 +244,13 @@ export default function ReelsPage() {
   const likedSet = useMemo(() => new Set(likedIds), [likedIds]);
   const isLiked = Boolean(currentVideo && likedSet.has(currentVideo.id));
   const isSaved = Boolean(currentVideo && savedSet.has(currentVideo.id));
+
+  useEffect(() => {
+    if (!currentVideo?.id) return;
+    setImmersiveStart(true);
+    const timer = window.setTimeout(() => setImmersiveStart(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [currentVideo?.id]);
 
   /* ---------------- الأداء: تحميل مبكر ---------------- */
   useEffect(() => {
@@ -329,6 +331,42 @@ export default function ReelsPage() {
     };
   }, []);
 
+  // Keep Android system status/navigation bars dark while the immersive dark
+  // Reels experience is active, and restore the user's app theme on exit.
+  useEffect(() => {
+    if (!isNativeApp) return undefined;
+    const cap = (window as Window & {
+      Capacitor?: {
+        Plugins?: {
+          SystemTheme?: { apply?: (opts: { dark: boolean; color: string }) => Promise<void> };
+          SystemBars?: { setStyle?: (opts: { style: 'DARK' | 'LIGHT' }) => Promise<void> };
+        };
+      };
+    }).Capacitor;
+    if (cap?.Plugins?.SystemTheme?.apply) {
+      void cap.Plugins.SystemTheme.apply({ dark: true, color: '#0A0A0A' }).catch(() => undefined);
+    } else {
+      void cap?.Plugins?.SystemBars?.setStyle?.({ style: 'DARK' })?.catch(() => undefined);
+    }
+    return () => {
+      const dark = theme === 'dark';
+      if (cap?.Plugins?.SystemTheme?.apply) {
+        void cap.Plugins.SystemTheme.apply({
+          dark,
+          color: dark ? '#0A0A0A' : '#FAFAFA',
+        }).catch(() => undefined);
+      } else {
+        void cap?.Plugins?.SystemBars?.setStyle?.({ style: dark ? 'DARK' : 'LIGHT' })?.catch(() => undefined);
+      }
+    };
+  }, [theme]);
+
+  /* استعادة السرعة المحفوظة من إعدادات الريلز */
+  useEffect(() => {
+    const stored = readReelsSettings();
+    if (stored?.playbackRate && stored.playbackRate !== 1) setPlaybackRate(stored.playbackRate);
+  }, [setPlaybackRate]);
+
   useLayoutEffect(() => {
     swipeYRef.current = 0;
     document.documentElement.style.setProperty('--reels-swipe-y', '0px');
@@ -359,10 +397,10 @@ export default function ReelsPage() {
         const values: Record<string, string> = {
           '--reels-stage-w': `${viewportW}px`,
           '--reels-stage-h': `${viewportH}px`,
+          '--reels-stage-left': '0px',
+          '--reels-stage-top': '0px',
           '--reels-stage-center': `${Math.round(viewportH / 2)}px`,
           '--reels-stage-bottom': `${viewportH}px`,
-          '--reels-rail-left': wide ? '20px' : '10px',
-          '--reels-arrows-right': '20px',
         };
         for (const key of Object.keys(values)) root.style.setProperty(key, values[key]);
         return;
@@ -388,17 +426,16 @@ export default function ReelsPage() {
         stageH = Math.round((stageW * 9) / 16);
       }
 
+      const roundedW = Math.round(stageW);
+      const roundedH = Math.round(stageH);
       const center = headerH + gap / 2 + region / 2;
-      const sideEdge = (viewportW - stageW) / 2;
-      const railLeft = wide ? Math.max(12, Math.round(sideEdge - 58)) : 10;
-      const arrowsRight = viewportW >= 1024 ? Math.max(16, Math.round(sideEdge - 58)) : 20;
       const values: Record<string, string> = {
-        '--reels-stage-w': `${Math.round(stageW)}px`,
-        '--reels-stage-h': `${Math.round(stageH)}px`,
+        '--reels-stage-w': `${roundedW}px`,
+        '--reels-stage-h': `${roundedH}px`,
+        '--reels-stage-left': `${Math.round((viewportW - roundedW) / 2)}px`,
+        '--reels-stage-top': `${Math.round(center - roundedH / 2)}px`,
         '--reels-stage-center': `${Math.round(center)}px`,
-        '--reels-stage-bottom': `${Math.round(center + stageH / 2)}px`,
-        '--reels-rail-left': `${railLeft}px`,
-        '--reels-arrows-right': `${arrowsRight}px`,
+        '--reels-stage-bottom': `${Math.round(center + roundedH / 2)}px`,
       };
       for (const key of Object.keys(values)) root.style.setProperty(key, values[key]);
     };
@@ -429,10 +466,10 @@ export default function ReelsPage() {
       [
         '--reels-stage-w',
         '--reels-stage-h',
+        '--reels-stage-left',
+        '--reels-stage-top',
         '--reels-stage-center',
         '--reels-stage-bottom',
-        '--reels-rail-left',
-        '--reels-arrows-right',
         '--reels-swipe-y',
       ].forEach((key) => root.style.removeProperty(key));
     };
@@ -539,12 +576,12 @@ export default function ReelsPage() {
       : stageFit === 'fill'
         ? 'contain'
         : 'fill';
-    toggleStageFit();
+    setStageFit(nextFit);
     writeReelsSettings({ stageFit: nextFit });
     if (nextFit === 'contain') showNote('إطار كامل 16:9');
     else if (nextFit === 'balanced') showNote('عرض عمودي متوازن — اسحب أفقياً لضبط الكادر', 2600);
     else showNote('ملء الشاشة — اسحب أفقياً لضبط الكادر', 2600);
-  }, [isPortraitView, showNote, stageFit, toggleStageFit]);
+  }, [isPortraitView, setStageFit, showNote, stageFit]);
 
   const handleToggleSave = useCallback(() => {
     if (!currentVideo) return;
@@ -631,7 +668,6 @@ export default function ReelsPage() {
     () => REEL_TOPICS.find((item) => item.id === currentVideo?.topic)?.label,
     [currentVideo?.topic],
   );
-  const currentTopicColor = useMemo(() => topicColor(currentVideo?.topic), [currentVideo?.topic]);
   const FitIcon = fitIcon(stageFit);
 
   const restart = () => {
@@ -711,32 +747,41 @@ export default function ReelsPage() {
     handleToggleFullscreen,
   ]);
 
+  useEffect(() => {
+    const onBack = (event: Event) => {
+      event.preventDefault();
+      if (drawerOpen) closeDrawer();
+      else if (zenMode) setZenMode(false);
+      else if (keyboardHelp) setKeyboardHelp(false);
+      else handleClose();
+    };
+    window.addEventListener('sada:back-button', onBack);
+    return () => window.removeEventListener('sada:back-button', onBack);
+  }, [closeDrawer, drawerOpen, handleClose, keyboardHelp, zenMode]);
+
   /* ------------- أحداث اللمس والسحب ------------ */
-  const onPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    pointerStartRef.current = { x: event.clientX, y: event.clientY, at: Date.now() };
+  const startGesture = useCallback((x: number, y: number) => {
+    setImmersiveStart(false);
+    pointerStartRef.current = { x, y, at: Date.now() };
     gestureModeRef.current = 'none';
-    lastPanXRef.current = event.clientX;
+    lastPanXRef.current = x;
     swipeYRef.current = 0;
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // لا شيء
-    }
   }, []);
 
-  const onPointerMove = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
+  const moveGesture = useCallback(
+    (x: number, y: number): 'none' | 'pan' | 'swipe' => {
       const start = pointerStartRef.current;
-      if (!start) return;
-      const dx = event.clientX - start.x;
-      const dy = event.clientY - start.y;
+      if (!start) return 'none';
+      const dx = x - start.x;
+      const dy = y - start.y;
 
       if (gestureModeRef.current === 'none') {
-        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return 'none';
+        if (!hideHints) setShowHint(false);
         if (canPanStage && Math.abs(dx) > Math.abs(dy) * 1.15) {
           gestureModeRef.current = 'pan';
-          lastPanXRef.current = event.clientX;
-          return;
+          lastPanXRef.current = x;
+          return 'pan';
         }
         if (Math.abs(dy) >= Math.abs(dx)) {
           gestureModeRef.current = 'swipe';
@@ -745,9 +790,9 @@ export default function ReelsPage() {
       }
 
       if (gestureModeRef.current === 'pan') {
-        panStage(event.clientX - lastPanXRef.current);
-        lastPanXRef.current = event.clientX;
-        return;
+        panStage(x - lastPanXRef.current);
+        lastPanXRef.current = x;
+        return 'pan';
       }
 
       if (gestureModeRef.current === 'swipe') {
@@ -758,13 +803,16 @@ export default function ReelsPage() {
         document.documentElement.style.setProperty('--reels-swipe-y', `${Math.round(effectiveY)}px`);
         const nextDir: 'next' | 'prev' = dy < 0 ? 'next' : 'prev';
         setPeekDir((prev) => (prev === nextDir ? prev : nextDir));
+        return 'swipe';
       }
+
+      return gestureModeRef.current;
     },
-    [canPanStage, panStage, queue.length, queueIndex],
+    [canPanStage, panStage, queue.length, queueIndex, hideHints],
   );
 
-  const onPointerUp = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
+  const endGesture = useCallback(
+    (x: number, y: number, allowTap: boolean) => {
       const start = pointerStartRef.current;
       const gesture = gestureModeRef.current;
       pointerStartRef.current = null;
@@ -772,9 +820,9 @@ export default function ReelsPage() {
 
       if (gesture === 'swipe') {
         const elapsed = start ? Math.max(1, Date.now() - start.at) : 999;
-        const dy = start ? event.clientY - start.y : 0;
-        const isFastFlick = Math.abs(dy) > 22 && elapsed < 240;
-        const shouldAdvance = Math.abs(dy) > 58 || isFastFlick;
+        const dy = start ? y - start.y : swipeYRef.current;
+        const isFastFlick = Math.abs(dy) > 22 && elapsed < 260;
+        const shouldAdvance = Math.abs(dy) > 54 || isFastFlick;
 
         swipeYRef.current = 0;
         document.documentElement.style.setProperty('--reels-swipe-y', '0px');
@@ -787,24 +835,24 @@ export default function ReelsPage() {
         return;
       }
 
-      if (!start || gesture === 'pan') return;
+      if (!start || gesture === 'pan' || !allowTap) return;
 
-      const dx = event.clientX - start.x;
-      const dy = event.clientY - start.y;
+      const dx = x - start.x;
+      const dy = y - start.y;
       if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
         const now = Date.now();
         const prev = lastTapRef.current;
-        if (prev && now - prev.at < 260 && Math.abs(event.clientX - prev.x) < 90) {
+        if (prev && now - prev.at < 260 && Math.abs(x - prev.x) < 90) {
           if (singleTapTimerRef.current) {
             window.clearTimeout(singleTapTimerRef.current);
             singleTapTimerRef.current = null;
           }
           lastTapRef.current = null;
-          const forward = event.clientX >= window.innerWidth / 2;
+          const forward = x >= window.innerWidth / 2;
           triggerSeek(forward ? 10 : -10);
           return;
         }
-        lastTapRef.current = { at: now, x: event.clientX };
+        lastTapRef.current = { at: now, x };
         if (singleTapTimerRef.current) window.clearTimeout(singleTapTimerRef.current);
         singleTapTimerRef.current = window.setTimeout(() => {
           singleTapTimerRef.current = null;
@@ -816,13 +864,91 @@ export default function ReelsPage() {
     [playNext, playPrev, togglePlay, triggerSeek],
   );
 
-  const onPointerCancel = useCallback(() => {
-    pointerStartRef.current = null;
-    gestureModeRef.current = 'none';
-    swipeYRef.current = 0;
-    document.documentElement.style.setProperty('--reels-swipe-y', '0px');
-    setPeekDir(null);
-  }, []);
+  // Use native non-passive touch listeners so Android WebView (including older
+  // WebView 70 on Android 8.1) never intercepts vertical swipes or drops them
+  // with pointercancel before touchend fires.
+  useEffect(() => {
+    const surface = swipeSurfaceRef.current;
+    if (!surface) return undefined;
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const t = event.touches[0];
+      startGesture(t.clientX, t.clientY);
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const t = event.touches[0];
+      const mode = moveGesture(t.clientX, t.clientY);
+      if (mode !== 'none') {
+        event.preventDefault();
+      }
+    };
+
+    const onTouchEnd = (event: TouchEvent) => {
+      const t = event.changedTouches[0];
+      if (!t) {
+        endGesture(0, 0, false);
+        return;
+      }
+      endGesture(t.clientX, t.clientY, true);
+    };
+
+    const onTouchCancel = () => {
+      endGesture(
+        pointerStartRef.current?.x ?? 0,
+        (pointerStartRef.current?.y ?? 0) + swipeYRef.current,
+        false,
+      );
+    };
+
+    surface.addEventListener('touchstart', onTouchStart, { passive: true });
+    surface.addEventListener('touchmove', onTouchMove, { passive: false });
+    surface.addEventListener('touchend', onTouchEnd, { passive: true });
+    surface.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    return () => {
+      surface.removeEventListener('touchstart', onTouchStart);
+      surface.removeEventListener('touchmove', onTouchMove);
+      surface.removeEventListener('touchend', onTouchEnd);
+      surface.removeEventListener('touchcancel', onTouchCancel);
+    };
+  }, [endGesture, loadError, loading, moveGesture, startGesture]);
+
+  const onPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') return;
+    startGesture(event.clientX, event.clientY);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // لا شيء
+    }
+  }, [startGesture]);
+
+  const onPointerMove = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === 'touch') return;
+      moveGesture(event.clientX, event.clientY);
+    },
+    [moveGesture],
+  );
+
+  const onPointerUp = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === 'touch') return;
+      endGesture(event.clientX, event.clientY, true);
+    },
+    [endGesture],
+  );
+
+  const onPointerCancel = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') return;
+    endGesture(
+      pointerStartRef.current?.x ?? 0,
+      (pointerStartRef.current?.y ?? 0) + swipeYRef.current,
+      false,
+    );
+  }, [endGesture]);
 
   const onWheel = useCallback(
     (event: React.WheelEvent<HTMLDivElement>) => {
@@ -877,16 +1003,14 @@ export default function ReelsPage() {
   if (loading) {
     return (
       <div className="fixed inset-0 z-[95] flex flex-col items-center justify-center overflow-hidden bg-neutral-950 text-white">
-        <div className="pointer-events-none absolute -top-24 right-1/4 h-96 w-96 rounded-full bg-primary-500/25 blur-[120px] animate-pulse-soft" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/4 h-96 w-96 rounded-full bg-accent-500/20 blur-[120px] animate-pulse-soft" style={{ animationDelay: '1.2s' }} />
-        <div className="relative flex h-24 w-24 items-center justify-center rounded-[2rem] bg-gradient-to-br from-primary-500 via-accent-500 to-primary-600 shadow-[0_0_80px_-20px_rgba(16,185,129,0.7)] animate-pulse-soft">
+        <div className="relative flex h-24 w-24 items-center justify-center rounded-[2rem] bg-gradient-to-br from-primary-500 via-accent-500 to-primary-600 shadow-[0_0_80px_-20px_rgba(16,185,129,0.7)]">
           <Sparkles size={34} className="text-white" />
         </div>
         <div className="relative text-center mt-10">
-          <p className="font-display text-2xl font-extrabold tracking-tight">ريـلز صـدى</p>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight">ريـلز صـدى</h1>
           <p className="mt-3 inline-flex items-center gap-2.5 text-xs text-white/60">
             <Loader2 size={13} className="animate-spin" />
-            <span className="animate-pulse">نجهّز لك مقاطع مختارة…</span>
+            <span>نجهّز لك مقاطع مختارة…</span>
           </p>
         </div>
       </div>
@@ -899,7 +1023,7 @@ export default function ReelsPage() {
         <div className="flex h-20 w-20 items-center justify-center rounded-[2rem] border border-white/10 bg-white/5 shadow-2xl">
           <WifiOff size={32} className="text-white/60" />
         </div>
-        <h2 className="font-display text-lg font-extrabold">{loadError}</h2>
+        <h1 className="font-display text-lg font-extrabold">{loadError}</h1>
         <p className="max-w-sm text-sm text-white/50 leading-relaxed">
           يمكنك إعادة المحاولة أو تصفّح المقدمين من الصفحة الرئيسية.
         </p>
@@ -909,13 +1033,13 @@ export default function ReelsPage() {
             onClick={() => setReloadKey((key) => key + 1)}
             className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-extrabold text-white shadow-[0_10px_30px_-10px_rgba(16,185,129,0.6)] hover:bg-primary-700 transition-all active:scale-95"
           >
-            <RefreshCw size={16} className="animate-spin" />
+            <RefreshCw size={16} />
             إعادة المحاولة
           </button>
           <button
             type="button"
             onClick={() => navigate('/hosts')}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-extrabold text-white/90 backdrop-blur-md hover:bg-white/10 hover:text-white transition-all active:scale-95"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-5 py-3 text-sm font-extrabold text-white/90 hover:bg-white/15 hover:text-white transition-all active:scale-95"
           >
             تصفّح المقدمين
           </button>
@@ -925,25 +1049,8 @@ export default function ReelsPage() {
   }
 
   return (
-    <div className="fixed inset-0 z-[95] select-none overflow-hidden bg-neutral-950 text-white">
-      {/* ================= الخلفية العالمية ================= */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div
-          className="absolute -top-[10%] -right-[10%] h-[700px] w-[700px] rounded-full bg-primary-500/15 blur-[140px] transition-colors duration-1000"
-          style={{
-            backgroundImage: `radial-gradient(circle at center, ${currentTopicColor} / 20, transparent 70%)`,
-          }}
-        />
-        <div
-          className="absolute -bottom-[8%] -left-[8%] h-[600px] w-[600px] rounded-full bg-accent-500/10 blur-[120px] transition-colors duration-1000"
-          style={{
-            backgroundImage: `radial-gradient(circle at center, #f59e0b / 15, transparent 70%)`,
-          }}
-        />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_50%,rgba(16,185,129,0.06),transparent_70%)] pointer-events-none" />
-      </div>
-
-      {/* ================= предпросياية للمقطع التالي ================= */}
+    <div className="fixed inset-0 z-[95] select-none overflow-hidden bg-transparent text-white">
+      {/* ================= معاينة المقطع التالي/السابق ================= */}
       {peekVideo && peekDir && (
         <div
           aria-hidden="true"
@@ -956,7 +1063,7 @@ export default function ReelsPage() {
           }}
         >
           <div
-            className="absolute inset-0 h-full w-full object-cover opacity-90"
+            className="absolute inset-0 h-full w-full bg-cover bg-center opacity-50"
             style={{ backgroundImage: `url(${thumbnailBlurFor(peekVideo.id)})` }}
           />
           <img
@@ -966,24 +1073,29 @@ export default function ReelsPage() {
             height={360}
             loading="eager"
             decoding="async"
-            fetchPriority="high"
+            // @ts-expect-error -- fetchpriority is valid in modern browsers but
+            // React 18's ImgHTMLAttributes only types the camelCase prop.
+            fetchpriority="high"
             referrerPolicy="no-referrer"
-            className="h-full w-full object-cover opacity-0 transition-opacity duration-500"
+            onLoad={(e) => {
+              e.currentTarget.style.opacity = '1';
+            }}
+            className="relative h-full w-full object-cover opacity-0 transition-opacity duration-200"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/20 to-black/60" />
           <div className="absolute inset-x-4 bottom-24 text-right pointer-events-none">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-400/40 bg-black/45 px-2.5 py-0.5 text-[9px] font-extrabold text-primary-200 backdrop-blur-sm animate-pulse-soft">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-400/40 bg-black/70 px-2.5 py-0.5 text-[9px] font-extrabold text-primary-200">
               <Sparkles size={10} className="text-primary-400" />
-              التالي
+              {peekDir === 'prev' ? 'السابق' : 'التالي'}
             </span>
-            <p className="mt-1.5 line-clamp-2 text-sm font-extrabold text-white drop-shadow-lg">{peekVideo.title}</p>
-            <p className="mt-1 text-xs font-bold text-white/60 drop-shadow">
+            <p className="mt-1.5 line-clamp-2 text-sm font-extrabold text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.9)]">{peekVideo.title}</p>
+            <p className="mt-1 text-xs font-bold text-white/75 [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
               @{peekVideo.channelName}
             </p>
           </div>
           <div className="absolute inset-x-4 top-8 flex justify-between items-start pointer-events-none">
-            <span className="rounded-full border border-white/20 bg-black/50 px-2 py-0.5 text-[9px] font-extrabold text-white/90 backdrop-blur-sm">
-              {queueIndex + 2}/{queue.length}
+            <span className="rounded-full border border-white/20 bg-black/70 px-2 py-0.5 text-[9px] font-extrabold text-white/90">
+              {peekDir === 'prev' ? queueIndex : queueIndex + 2}/{queue.length}
             </span>
           </div>
         </div>
@@ -991,6 +1103,7 @@ export default function ReelsPage() {
 
       {/* ================= سطح التفاعل ================= */}
       <div
+        ref={swipeSurfaceRef}
         role="presentation"
         className="absolute inset-0 z-10 cursor-pointer touch-none"
         onPointerDown={onPointerDown}
@@ -1005,8 +1118,8 @@ export default function ReelsPage() {
         ref={headerRef}
         className={`pointer-events-none absolute inset-x-0 top-0 z-30 transition-opacity duration-200 ${
           isTikTokMobile
-            ? 'bg-gradient-to-b from-black/75 via-black/35 to-transparent px-3 pb-4 pt-[calc(0.5rem+env(safe-area-inset-top))]'
-            : `bg-gradient-to-b from-neutral-950/92 via-neutral-950/55 to-transparent px-4 pt-[calc(0.55rem+env(safe-area-inset-top))] sm:px-6 ${
+            ? 'bg-gradient-to-b from-black/70 via-black/20 to-transparent px-2.5 pb-2 pt-[calc(0.4rem+env(safe-area-inset-top))]'
+            : `bg-gradient-to-b from-neutral-950/90 via-neutral-950/55 to-transparent px-4 pt-[calc(0.55rem+env(safe-area-inset-top))] sm:px-6 ${
                 isCompactLandscape ? 'pb-3' : 'pb-6'
               }`
         } ${zenMode ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
@@ -1016,21 +1129,23 @@ export default function ReelsPage() {
             <button
               type="button"
               onClick={handleClose}
-              className={`flex h-10 w-10 items-center justify-center rounded-full transition-all ${
+              className={`flex shrink-0 items-center justify-center rounded-full transition-all active:scale-95 ${
                 isTikTokMobile
-                  ? 'bg-black/35 text-white drop-shadow-lg hover:bg-black/50 active:scale-95'
-                  : 'border border-white/20 bg-white/10 backdrop-blur-md hover:bg-white/20 shadow-lg active:scale-95'
+                  ? 'bg-black/55 text-white shadow-lg hover:bg-black/70'
+                  : 'border border-white/20 bg-neutral-950/75 text-white/90 hover:bg-neutral-900 shadow-lg'
               }`}
-              aria-label="إغلاق ريلز"
+              style={{ width: '44px', height: '44px' }}
+              aria-label="إغلاق الريلز"
+              title="إغلاق"
             >
-              <X size={19} className="text-white/90" />
+              <X style={{ width: 'clamp(16px, 2vw, 18px)', height: 'clamp(16px, 2vw, 18px)' }} />
             </button>
-            {!isTikTokMobile && (
+            {!isTikTokMobile && !immersiveStart && (
               <div className="leading-tight">
                 <p className="flex items-center gap-1.5 font-display text-sm font-extrabold tracking-tight">
                   ريلز صدى
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold text-white/80 backdrop-blur">
-                    <span className="h-1.5 w-1.5 rounded-full bg-primary-400 animate-pulse-soft" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-900/80 px-2 py-0.5 text-[9px] font-bold text-white/85">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary-400" />
                     مباشر
                   </span>
                 </p>
@@ -1043,7 +1158,7 @@ export default function ReelsPage() {
             )}
           </div>
 
-          {isTikTokMobile && (
+          {isTikTokMobile && showHintEffective && !immersiveStart && (
             <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <TopicPill active={activeTopic === 'all'} label="لك" onClick={() => handleSelectTopic('all')} />
               <TopicPill
@@ -1062,31 +1177,34 @@ export default function ReelsPage() {
             </div>
           )}
 
-          <div className="pointer-events-auto flex items-center gap-1 sm:gap-2">
+          <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 min-w-0">
             {user ? (
               <ReelsHeaderCredit compact={isTikTokMobile} />
             ) : !isTikTokMobile ? (
               <Link
                 to="/auth"
-                className="flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-[10px] font-extrabold text-white/90 backdrop-blur-md transition-all hover:bg-white/20 active:scale-95"
+                className="flex items-center justify-center gap-[clamp(3px,0.5vw,6px)] rounded-full border border-white/20 bg-neutral-950/75 font-extrabold text-white/90 transition-all hover:bg-neutral-900 active:scale-95 whitespace-nowrap"
+                style={{ height: '44px', paddingInline: '12px', fontSize: '11px' }}
               >
-                <LogIn size={14} />
-                <span>تسجيل الدخول</span>
+                <LogIn className="shrink-0" style={{ width: 'clamp(13px, 1.5vw, 15px)', height: 'clamp(13px, 1.5vw, 15px)' }} />
+                <span className="leading-none">تسجيل الدخول</span>
               </Link>
             ) : null}
 
-            {!isTikTokMobile && (
+            {!isTikTokMobile && !immersiveStart && (
               <button
                 type="button"
                 onClick={handleShuffle}
-                className={`flex h-10 w-10 items-center justify-center rounded-full border transition-all ${
+                className={`flex shrink-0 items-center justify-center rounded-full border transition-all active:scale-95 ${
                   shuffled
-                    ? 'border-primary-400/70 bg-gradient-to-br from-primary-500 to-accent-500 text-white shadow-[0_0_25px_rgba(16,185,129,0.5)] active:scale-95'
-                    : 'border-white/20 bg-white/10 text-white/85 hover:bg-white/20 active:scale-95'
+                    ? 'border-primary-400/70 bg-gradient-to-br from-primary-500 to-accent-500 text-white shadow-[0_0_25px_rgba(16,185,129,0.5)]'
+                    : 'border-white/20 bg-neutral-950/75 text-white/90 hover:bg-neutral-900'
                 }`}
+                style={{ width: '44px', height: '44px' }}
                 aria-label="ترتيب عشوائي"
+                title="ترتيب عشوائي"
               >
-                <Shuffle size={16} className="transition-transform hover:rotate-90 duration-300" />
+                <Shuffle className="transition-transform duration-300 hover:rotate-90" style={{ width: 'clamp(14px, 1.7vw, 16px)', height: 'clamp(14px, 1.7vw, 16px)' }} />
               </button>
             )}
 
@@ -1094,34 +1212,38 @@ export default function ReelsPage() {
               type="button"
               ref={drawerTriggerRef}
               onClick={() => setDrawerOpen(true)}
-              className={`flex h-10 items-center gap-1.5 rounded-full transition-all ${
+              className={`flex items-center justify-center gap-[clamp(3px,0.5vw,6px)] rounded-full font-extrabold transition-all active:scale-95 whitespace-nowrap ${
                 isTikTokMobile
-                  ? 'w-10 justify-center bg-black/35 text-white drop-shadow-lg hover:bg-black/50 active:scale-95'
-                  : 'border border-white/20 bg-white/10 px-3 text-[10px] font-extrabold backdrop-blur-md hover:bg-white/20 active:scale-95'
+                  ? 'bg-black/55 text-white shadow-lg hover:bg-black/70'
+                  : 'border border-white/20 bg-neutral-950/75 text-white/90 hover:bg-neutral-900'
               }`}
+              style={{ height: '44px', paddingInline: '12px', fontSize: '11px' }}
               aria-label="القائمة والإعدادات"
+              title="القائمة والإعدادات"
             >
-              <ListVideo size={17} />
-              {!isTikTokMobile && <span className="hidden sm:inline">القائمة</span>}
+              <ListVideo className="shrink-0" style={{ width: 'clamp(14px, 1.7vw, 17px)', height: 'clamp(14px, 1.7vw, 17px)' }} />
+              <span className="leading-none">القائمة</span>
             </button>
 
             <button
               type="button"
               onClick={handleAudioOnly}
-              className={`flex h-10 items-center gap-1.5 rounded-full transition-all ${
+              className={`flex items-center justify-center gap-[clamp(3px,0.5vw,6px)] rounded-full font-extrabold transition-all active:scale-95 whitespace-nowrap ${
                 isTikTokMobile
-                  ? 'w-10 justify-center bg-black/35 text-white drop-shadow-lg hover:bg-black/50 active:scale-95'
-                  : 'border border-white/20 bg-white/10 px-3 text-[10px] font-extrabold backdrop-blur-md hover:bg-white/20 active:scale-95'
+                  ? 'bg-black/55 text-white shadow-lg hover:bg-black/70'
+                  : 'border border-white/20 bg-neutral-950/75 text-white/90 hover:bg-neutral-900'
               }`}
+              style={{ height: '44px', paddingInline: '12px', fontSize: '11px' }}
               aria-label="صوت فقط"
+              title="صوت فقط"
             >
-              <Headphones size={17} />
-              {!isTikTokMobile && <span className="hidden md:inline">صوت فقط</span>}
+              <Headphones className="shrink-0" style={{ width: 'clamp(14px, 1.7vw, 17px)', height: 'clamp(14px, 1.7vw, 17px)' }} />
+              <span className="leading-none">صوت فقط</span>
             </button>
           </div>
         </div>
 
-        {!isTikTokMobile && !isCompactLandscape && (
+        {!isTikTokMobile && !isCompactLandscape && !immersiveStart && (
           <div className="pointer-events-auto mt-3 flex items-center gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <TopicChip active={activeTopic === 'all'} label="الكل" onClick={() => handleSelectTopic('all')} />
             <TopicChip
@@ -1145,7 +1267,7 @@ export default function ReelsPage() {
         <button
           type="button"
           onClick={() => setZenMode(false)}
-          className="absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-40 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-neutral-950/85 px-3 py-1.5 text-[11px] font-extrabold text-white/90 shadow-xl backdrop-blur-md transition-all hover:bg-neutral-900 active:scale-95"
+          className="absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-40 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-neutral-950/90 px-3 py-1.5 text-[11px] font-extrabold text-white/90 shadow-xl transition-all hover:bg-neutral-900 active:scale-95"
         >
           <Eye size={14} />
           إظهار التحكم
@@ -1154,7 +1276,7 @@ export default function ReelsPage() {
 
       {/* ================= حالة المحفوظات الفارغة ================= */}
       {activeTopic === 'saved' && filteredVideos.length === 0 && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-neutral-950/92 px-6 text-center backdrop-blur-md">
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-neutral-950/95 px-6 text-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-[2rem] bg-white/5 border border-white/10 text-primary-300 shadow-xl">
             <Bookmark size={26} />
           </div>
@@ -1175,7 +1297,7 @@ export default function ReelsPage() {
       {/* ================= حالة التوقف ================= */}
       {!currentVideo && !(activeTopic === 'saved' && filteredVideos.length === 0) && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 px-6 text-center">
-          <div className="flex h-18 w-18 items-center justify-center rounded-full bg-white/5 border border-white/10 shadow-xl">
+          <div className="flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full bg-white/5 border border-white/10 shadow-xl">
             <Play size={32} className="text-primary-400" />
           </div>
           <h3 className="font-bold text-white/80">الفيديو متوقف الآن</h3>
@@ -1207,7 +1329,7 @@ export default function ReelsPage() {
             {seekBadge ? (
               <span
                 key={seekBadge.id}
-                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-neutral-950/85 px-4 py-2 text-sm font-extrabold text-white shadow-2xl backdrop-blur-md animate-scale-in"
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-neutral-950/90 px-4 py-2 text-sm font-extrabold text-white shadow-2xl animate-scale-in"
                 dir="ltr"
               >
                 {seekBadge.side === 'left' ? <RotateCcw size={17} /> : <RotateCw size={17} />}
@@ -1217,13 +1339,13 @@ export default function ReelsPage() {
               <button
                 type="button"
                 onClick={() => playVideo(currentVideo, queue)}
-                className="pointer-events-auto mx-6 flex max-w-sm items-center gap-2 rounded-2xl border border-white/10 bg-neutral-950/90 px-4 py-3 text-xs font-bold text-white shadow-xl backdrop-blur-md transition-all hover:bg-neutral-900 active:scale-95"
+                className="pointer-events-auto mx-6 flex max-w-sm items-center gap-2 rounded-2xl border border-white/10 bg-neutral-950/95 px-4 py-3 text-xs font-bold text-white shadow-xl transition-all hover:bg-neutral-900 active:scale-95"
               >
-                <RefreshCw size={17} className="animate-spin" />
+                <RefreshCw size={17} />
                 {error}
               </button>
             ) : !isReady || (isBuffering && !isPlaying) ? (
-              <span className="flex items-center gap-2.5 rounded-full border border-white/10 bg-neutral-950/80 px-3.5 py-1.5 text-[11px] font-bold text-white/85 backdrop-blur-md shadow-lg">
+              <span className="flex items-center gap-2.5 rounded-full border border-white/10 bg-neutral-950/85 px-3.5 py-1.5 text-[11px] font-bold text-white/85 shadow-lg">
                 <Loader2 size={13} className="animate-spin text-primary-400" />
                 جارٍ تجهيز الفيديو…
               </span>
@@ -1233,8 +1355,8 @@ export default function ReelsPage() {
                 onClick={togglePlay}
                 className={`pointer-events-auto flex items-center justify-center rounded-full shadow-2xl transition-all hover:scale-105 active:scale-95 ${
                   isTikTokMobile
-                    ? 'h-18 w-18 bg-black/45 text-white/95 backdrop-blur-sm drop-shadow-lg'
-                    : 'h-17 w-17 bg-white text-neutral-900 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.3)]'
+                    ? 'h-[4.5rem] w-[4.5rem] bg-black/70 text-white/95'
+                    : 'h-[4.25rem] w-[4.25rem] bg-white text-neutral-900 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.3)]'
                 }`}
                 aria-label="تشغيل الفيديو"
               >
@@ -1244,9 +1366,9 @@ export default function ReelsPage() {
           </div>
 
           {/* ================= تلميح السحب ================= */}
-          {showHintEffective && !error && !isCompactLandscape && (
+          {showHintEffective && !immersiveStart && !error && !isCompactLandscape && (
             <div
-              className="pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center gap-1.5 text-white/70 drop-shadow-md animate-fade-in"
+              className="pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center gap-1.5 text-white/75 animate-fade-in"
               style={{
                 top: isTikTokMobile
                   ? 'calc(4.8rem + env(safe-area-inset-top))'
@@ -1255,390 +1377,147 @@ export default function ReelsPage() {
                     : 'calc(var(--reels-stage-bottom, 58%) + 12px)',
               }}
             >
-              {!isTikTokMobile && <ArrowUp size={17} className="text-white animate-bounce-slow" />}
-              <span className="rounded-full border border-white/20 bg-black/45 px-3 py-0.5 text-[10px] font-bold backdrop-blur-sm">
+              {!isTikTokMobile && <ArrowUp size={17} className="text-white" />}
+              <span className="rounded-full border border-white/20 bg-black/65 px-3 py-0.5 text-[10px] font-bold">
                 {canPanStage ? 'اسحب للأعلى للمقطع التالي · اسحب أفقياً لضبط الكادر' : 'اسحب للأعلى للمقطع التالي'}
               </span>
             </div>
           )}
 
-          <ReelsRewardToast credit={credit} />
+          <ReelsRewardToast />
 
           {shareNote && (
             <div className="pointer-events-none absolute inset-x-0 top-[calc(6.2rem+env(safe-area-inset-top))] z-40 flex justify-center">
-              <span className="rounded-full border border-white/20 bg-neutral-900/95 px-4 py-2 text-xs font-extrabold text-white shadow-xl backdrop-blur-md animate-scale-in">
+              <span className="rounded-full border border-white/20 bg-neutral-900/95 px-4 py-2 text-xs font-extrabold text-white shadow-xl animate-scale-in">
                 {shareNote}
               </span>
             </div>
           )}
 
-          {/* ================= سكة الإجراءات ================= */}
-          {!zenMode && (
-            <div
-              className={`absolute z-30 flex flex-col items-center transition-opacity duration-200 ${
-                isTikTokMobile
-                  ? 'bottom-[calc(5.2rem+env(safe-area-inset-bottom))] right-2.5 gap-3.5'
-                  : `-translate-y-1/2 ${isCompactLandscape ? 'gap-2' : 'gap-3'}`
-              }`}
-              style={
-                isTikTokMobile
-                  ? undefined
-                  : {
-                      top: stageFit === 'fill' ? '50%' : 'var(--reels-stage-center, 42%)',
-                      left: 'var(--reels-rail-left, 10px)',
-                    }
-              }
-            >
-              {channelLink && (
-                <Link
-                  to={channelLink}
-                  onClick={handleOpenChannel}
-                  className="group relative flex flex-col items-center"
-                  aria-label={`فتح صفحة ${currentVideo.channelName}`}
-                >
-                  <span
-                    className={`flex items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-primary-500 via-accent-400 to-primary-600 font-extrabold shadow-[0_0_35px_rgba(16,185,129,0.6)] transition-all group-hover:scale-110 active:scale-95 ${
-                      isTikTokMobile ? 'h-12 w-12 text-base' : 'h-11 w-11 text-sm sm:h-12 sm:w-12 sm:text-base'
-                    }`}
-                  >
-                    {channelInitial}
-                  </span>
-                  {isTikTokMobile ? (
-                    <span className="-mt-2 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-primary-500 text-white shadow ring-2 ring-black/60">
-                      <Plus size={11} strokeWidth={3} />
-                    </span>
-                  ) : (
-                    !isCompactLandscape && (
-                      <span className="mt-0.5 text-[9px] font-bold text-white/80 drop-shadow">المقدم</span>
-                    )
-                  )}
-                </Link>
-              )}
-
-              <RailButton
-                icon={Heart}
-                filled={isLiked}
-                label={isLiked ? 'معجب به' : 'إعجاب'}
-                active={isLiked}
-                tiktok={isTikTokMobile}
-                compact={isCompactLandscape}
-                onClick={handleToggleLike}
-              />
-
-              <RailButton
-                icon={Bookmark}
-                filled={isSaved}
-                label={isSaved ? 'محفوظ' : 'حفظ'}
-                active={isSaved}
-                tiktok={isTikTokMobile}
-                compact={isCompactLandscape}
-                onClick={handleToggleSave}
-              />
-
-              <button
-                type="button"
-                onClick={handleCycleSpeed}
-                aria-label={`سرعة التشغيل الحالية ${playbackRate}x`}
-                title="تغيير سرعة التشغيل"
-                className="group flex flex-col items-center gap-0.5"
+          {/* Action rail */}
+          {!zenMode && !immersiveStart && (
+            <>
+              <div
+                className={`absolute z-30 flex flex-col items-center ${isTikTokMobile ? 'right-2 gap-2' : `w-[clamp(64px,7vw,78px)] -translate-y-1/2 ${isCompactLandscape ? 'gap-1' : 'gap-2.5'}`} ${!isTikTokMobile ? `${isCompactLandscape ? 'max-h-[calc(100dvh-7rem)]' : 'max-h-[calc(100dvh-8rem)]'} overflow-y-auto overflow-x-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-1 px-0.5` : ''}`}
+                style={isTikTokMobile
+                  ? { bottom: 'calc(9.2rem + env(safe-area-inset-bottom))' }
+                  : { top: '50%', left: 'clamp(10px, 1.8vw, 28px)' }}
               >
-                <span
-                  className={`flex items-center justify-center font-extrabold text-white transition-all group-hover:scale-105 group-active:scale-95 ${
-                    isTikTokMobile
-                      ? 'h-10 w-10 rounded-full bg-black/35 text-[11px] drop-shadow-[0_6px_18px_rgba(0,0,0,0.9)] active:scale-95'
-                      : 'h-10 w-10 rounded-full border border-white/20 bg-white/10 text-[11px] shadow-lg backdrop-blur-md group-hover:bg-white/20 sm:h-11 sm:w-11 active:scale-95'
-                  }`}
-                >
-                  {playbackRate}x
-                </span>
-                {!isCompactLandscape && (
-                  <span className="text-[10px] font-bold text-white/85 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-                    سرعة
-                  </span>
+                {channelLink && (
+                  <Link to={channelLink} onClick={handleOpenChannel} className="group relative mb-0.5 flex flex-col items-center" aria-label={`افتح قناة ${currentVideo.channelName}`}>
+                    <span className="flex items-center justify-center rounded-full border-2 border-white/90 bg-gradient-to-br from-primary-500 via-accent-400 to-primary-600 font-extrabold text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-all group-hover:scale-105 active:scale-95" style={{ width: isCompactLandscape ? 30 : 'clamp(42px, 5.6vw, 50px)', height: isCompactLandscape ? 30 : 'clamp(42px, 5.6vw, 50px)', fontSize: isCompactLandscape ? 12 : 'clamp(14px, 1.8vw, 18px)' }}>
+                      {channelInitial}
+                    </span>
+                    <span className="absolute -bottom-1 flex items-center justify-center rounded-full bg-primary-500 text-white ring-2 ring-black/70 shadow" style={{ width: isCompactLandscape ? 13 : 'clamp(16px, 2.2vw, 18px)', height: isCompactLandscape ? 13 : 'clamp(16px, 2.2vw, 18px)' }}>
+                      <Plus strokeWidth={3} style={{ width: isCompactLandscape ? 7 : 'clamp(9px, 1.2vw, 11px)', height: isCompactLandscape ? 7 : 'clamp(9px, 1.2vw, 11px)' }} />
+                    </span>
+                  </Link>
                 )}
-              </button>
 
-              <RailButton
-                icon={volume > 0 ? Volume2 : VolumeX}
-                label={volume > 0 ? 'صوت' : 'مكتوم'}
-                tiktok={isTikTokMobile}
-                compact={isCompactLandscape}
-                onClick={() => setVolume(volume > 0 ? 0 : 1)}
-              />
+                <RailButton icon={Heart} filled={isLiked} label={isLiked ? 'أعجبك' : 'إعجاب'} active={isLiked} tiktok={isTikTokMobile} compact={isCompactLandscape} onClick={handleToggleLike} />
+                <RailButton icon={Bookmark} filled={isSaved} label={isSaved ? 'محفوظ' : 'حفظ'} active={isSaved} tiktok={isTikTokMobile} compact={isCompactLandscape} onClick={handleToggleSave} />
+                <RailButton icon={Share2} label="مشاركة" tiktok={isTikTokMobile} compact={isCompactLandscape} onClick={() => void handleShare()} />
 
-              <RailButton
-                icon={FitIcon}
-                label={fitLabel(stageFit)}
-                ariaLabel="تغيير حجم ومقاس عرض الفيديو"
-                active={!isTikTokMobile && stageFit !== 'contain'}
-                tiktok={isTikTokMobile}
-                compact={isCompactLandscape}
-                onClick={handleToggleFit}
-              />
-
-              {!isTikTokMobile && !isCompactLandscape && (
-                <RailButton
-                  icon={EyeOff}
-                  label="صفاء"
-                  ariaLabel="وضع التركيز بدون عناصر"
-                  onClick={() => setZenMode(true)}
-                />
-              )}
-
-              {!isTikTokMobile && !isCompactLandscape && (
-                <RailButton
-                  icon={isFullscreen ? Minimize2 : Maximize2}
-                  label={isFullscreen ? 'تصغير' : 'شاشة كاملة'}
-                  ariaLabel="شاشة كاملة"
-                  onClick={handleToggleFullscreen}
-                />
-              )}
-
-              <RailButton
-                icon={Share2}
-                label="مشاركة"
-                tiktok={isTikTokMobile}
-                compact={isCompactLandscape}
-                onClick={() => void handleShare()}
-              />
-            </div>
-          )}
-
-          {/* ================= أسهم التنقل سطح المكتب ================= */}
-          {!zenMode && (
-            <div
-              className="pointer-events-auto absolute top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex"
-              style={{
-                top: stageFit === 'fill' ? '50%' : 'var(--reels-stage-center, 42%)',
-                right: 'var(--reels-arrows-right, 20px)',
-              }}
-            >
-              <button
-                type="button"
-                onClick={playPrev}
-                disabled={!hasQueue}
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/90 backdrop-blur-md shadow-lg transition-all hover:bg-white/20 hover:text-white hover:scale-105 disabled:opacity-20 disabled:cursor-not-allowed active:scale-95"
-                aria-label="المقطع السابق"
-              >
-                <ArrowUp size={18} />
-              </button>
-              <button
-                type="button"
-                onClick={playNext}
-                disabled={!hasQueue}
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/90 backdrop-blur-md shadow-lg transition-all hover:bg-white/20 hover:text-white hover:scale-105 disabled:opacity-20 disabled:cursor-not-allowed active:scale-95"
-                aria-label="المقطع التالي"
-              >
-                <ArrowDown size={18} />
-              </button>
-            </div>
-          )}
-
-          {/* ================= اللوحة السفلية ================= */}
-          {isTikTokMobile ? (
-            <div
-              ref={panelRef}
-              className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/98 via-black/75 to-transparent pb-[calc(0.8rem+env(safe-area-inset-bottom))] pt-16 transition-opacity duration-300 ${
-                zenMode ? 'opacity-0' : 'opacity-100'
-              }`}
-            >
-              <div className="pointer-events-auto pr-20 pl-4">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {channelLink ? (
-                    <Link
-                      to={channelLink}
-                      onClick={handleOpenChannel}
-                      className="truncate text-[12px] font-extrabold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] hover:text-primary-200 transition-colors"
-                    >
-                      @{currentVideo.channelName}
-                    </Link>
-                  ) : (
-                    <span className="truncate text-[12px] font-extrabold text-white drop-shadow">
-                      @{currentVideo.channelName}
-                    </span>
-                  )}
-                  {currentTopicLabel && (
-                    <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[9px] font-bold text-white/90 backdrop-blur-sm drop-shadow">
-                      {currentTopicLabel}
-                    </span>
-                  )}
-                  <span className="text-[10px] font-extrabold tabular-nums text-white/70 drop-shadow">
-                    {queueIndex + 1}/{queue.length}
+                <button type="button" onClick={handleCycleSpeed} aria-label={`سرعة التشغيل ${playbackRate}x`} title="السرعة" className="group flex flex-col items-center gap-0.5">
+                  <span className={`flex items-center justify-center rounded-full font-extrabold text-white transition-all group-hover:scale-105 group-active:scale-95 ${isTikTokMobile ? 'border border-white/15 bg-black/55 shadow-lg' : 'border border-white/20 bg-neutral-950/75 shadow-lg hover:bg-neutral-900'}`} style={{ width: isCompactLandscape ? 30 : isTikTokMobile ? 'clamp(40px, 5.2vw, 44px)' : 'clamp(38px, 4.4vw, 44px)', height: isCompactLandscape ? 30 : isTikTokMobile ? 'clamp(40px, 5.2vw, 44px)' : 'clamp(38px, 4.4vw, 44px)', fontSize: isCompactLandscape ? 9 : 'clamp(10px, 1.2vw, 11px)' }}>
+                    {playbackRate}x
                   </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setExpandedTitle((prev) => !prev)}
-                  dir="auto"
-                  className={`mt-2 block w-full text-right text-[13px] font-extrabold leading-snug text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] transition-all ${
-                    expandedTitle ? '' : 'line-clamp-2'
-                  }`}
-                >
-                  {currentVideo.title}
+                  {!isCompactLandscape && <span className={`whitespace-nowrap font-bold ${isTikTokMobile ? 'text-white/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]' : 'text-white/65 group-hover:text-white/90'}`} style={{ fontSize: 'clamp(9px, 1vw, 10px)' }}>السرعة</span>}
                 </button>
 
-                <div className="mt-2.5 flex items-center justify-between gap-3 text-[10px] font-bold text-white/75 drop-shadow">
-                  <div className="flex items-center gap-2">
-                    <ReelsDurationLabel />
-                    {user ? (
-                      <ReelsSessionCredit inline credit={credit} />
-                    ) : (
-                      <Link to="/auth" className="inline-flex items-center gap-1 text-accent-300 hover:text-white transition-colors">
-                        <Zap size={10} fill="currentColor" />
-                        سجّل لنقاط الفيديو
-                      </Link>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <LikeBadge active={isLiked} onClick={handleToggleLike} />
-                    <SaveBadge active={isSaved} onClick={handleToggleSave} />
-                  </div>
-                </div>
+                <RailButton icon={volume > 0 ? Volume2 : VolumeX} label={volume > 0 ? 'الصوت' : 'صامت'} tiktok={isTikTokMobile} compact={isCompactLandscape} onClick={() => setVolume(volume > 0 ? 0 : 1)} />
+                {!isTikTokMobile && <RailButton icon={FitIcon} label={fitLabel(stageFit)} ariaLabel="بدّل ملء/احتواء الفيديو" active={stageFit !== 'contain'} tiktok={false} compact={isCompactLandscape} onClick={handleToggleFit} />}
+                {!isTikTokMobile && !isCompactLandscape && <RailButton icon={EyeOff} label="إخفِ" ariaLabel="إخفاء واجهة المشغل" onClick={() => setZenMode(true)} />}
+                {!isNativeApp && !isTikTokMobile && !isCompactLandscape && <RailButton icon={isFullscreen ? Minimize2 : Maximize2} label={isFullscreen ? 'تصغير' : 'ملء الشاشة'} ariaLabel="ملء الشاشة" onClick={handleToggleFullscreen} />}
               </div>
 
-              <div className="pointer-events-auto mt-3 px-4">
-                <TikTokProgressBar seek={seek} />
-              </div>
-            </div>
-          ) : (
-            <div
-              ref={panelRef}
-              className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-neutral-950/96 via-neutral-950/75 to-transparent px-4 pb-[calc(0.9rem+env(safe-area-inset-bottom))] transition-opacity duration-300 sm:px-8 ${
-                isCompactLandscape ? 'pt-6' : 'pt-10 sm:pt-12'
-              } ${zenMode ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
-            >
-              <div className="mx-auto max-w-3xl">
-                <div className="flex flex-wrap items-center gap-2">
-                  {channelLink ? (
-                    <Link
-                      to={channelLink}
-                      onClick={handleOpenChannel}
-                      className="truncate text-xs font-extrabold text-primary-300 hover:text-primary-200 transition-colors"
-                    >
-                      {currentVideo.channelName}
-                    </Link>
-                  ) : (
-                    <span className="truncate text-xs font-extrabold text-primary-300">
-                      {currentVideo.channelName}
-                    </span>
-                  )}
-                  {currentTopicLabel && (
-                    <span className="rounded-full bg-primary-500/25 px-2 py-0.5 text-[9px] font-bold text-primary-200 drop-shadow">
-                      {currentTopicLabel}
-                    </span>
-                  )}
-                  <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-white/65">
-                    {queueIndex + 1} / {queue.length}
-                  </span>
+              {/* Desktop nav arrows */}
+              {!isTikTokMobile && (
+                <div className="pointer-events-auto absolute top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex" style={{ top: '50%', right: 'clamp(10px, 1.8vw, 28px)' }}>
+                  <button type="button" onClick={playPrev} disabled={!hasQueue} className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-neutral-950/75 text-white/90 shadow-lg transition-all hover:bg-neutral-900 hover:scale-105 disabled:opacity-20 disabled:cursor-not-allowed active:scale-95" aria-label="الفيديو السابق"><ArrowUp size={18} /></button>
+                  <button type="button" onClick={playNext} disabled={!hasQueue} className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-neutral-950/75 text-white/90 shadow-lg transition-all hover:bg-neutral-900 hover:scale-105 disabled:opacity-20 disabled:cursor-not-allowed active:scale-95" aria-label="الفيديو التالي"><ArrowDown size={18} /></button>
                 </div>
+              )}
 
-                <h1
-                  dir="auto"
-                  className={`mt-2 font-extrabold leading-snug text-white ${
-                    isCompactLandscape ? 'line-clamp-1 text-sm' : 'line-clamp-2 text-sm sm:text-base'
-                  } drop-shadow`}
-                >
-                  {currentVideo.title}
-                </h1>
+              {/* Video info / controls */}
+              {isTikTokMobile ? (
+                <div ref={panelRef} className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 ${immersiveStart ? 'hidden' : ''}`}>
+                  <div className="bg-gradient-to-t from-black via-black/85 to-transparent px-3 pb-[calc(0.4rem+env(safe-area-inset-bottom))] pt-28">
+                    <div className="pointer-events-auto pr-[5rem]">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {channelLink ? (
+                          <Link to={channelLink} onClick={handleOpenChannel} className="min-w-0 max-w-[68%] truncate text-[13px] font-extrabold text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.95)]">@{currentVideo.channelName}</Link>
+                        ) : (
+                          <span className="min-w-0 max-w-[68%] truncate text-[13px] font-extrabold text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.95)]">@{currentVideo.channelName}</span>
+                        )}
+                        <span className="shrink-0 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white/85">{queueIndex + 1}/{queue.length}</span>
+                      </div>
 
-                {!isCompactLandscape && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold text-white/55">
-                    <ReelsDurationLabel />
-                    <span className="inline-flex items-center gap-1 text-accent-300/90">
-                      <Zap size={11} fill="currentColor" />
-                      نقطة لكل دقيقة مشاهدة
-                    </span>
+                      <button type="button" onClick={() => setExpandedTitle((prev) => !prev)} dir="auto" className={`mt-2 block w-full text-right text-[14px] font-bold leading-[1.55] text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.95)] ${expandedTitle ? '' : 'line-clamp-2'}`}>
+                        {currentVideo.title}
+                      </button>
+
+                      <div className="mt-2 flex min-w-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[10px] font-semibold text-white/80 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {currentTopicLabel && <span className="shrink-0 rounded-full border border-white/15 bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white/90">{currentTopicLabel}</span>}
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/55 px-2 py-0.5"><ReelsDurationLabel /></span>
+                        <span className="shrink-0">
+                          {user ? <ReelsSessionCredit inline /> : (
+                            <Link to="/auth" className="inline-flex items-center gap-1 rounded-full bg-accent-500/15 px-2 py-0.5 text-accent-300">
+                              <Zap size={10} fill="currentColor" />
+                              <span>سجّل دقائقك</span>
+                            </Link>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="pointer-events-auto mt-2.5"><TikTokProgressBar seek={seek} /></div>
                   </div>
-                )}
-
-                <ReelsProgressSlider seek={seek} compact={isCompactLandscape} />
-
-                <div className="mt-1.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => triggerSeek(-10)}
-                      className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:bg-white/10 hover:text-white active:scale-95"
-                      aria-label="رجوع 10 ثوانٍ"
-                      title="رجوع 10 ثوانٍ"
-                    >
-                      <RotateCcw size={17} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={playPrev}
-                      disabled={!hasQueue}
-                      className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:bg-white/10 hover:text-white disabled:opacity-25 active:scale-95"
-                      aria-label="المقطع السابق"
-                    >
-                      <ArrowUp size={19} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={togglePlay}
-                      className={`flex items-center justify-center rounded-full bg-white text-neutral-900 shadow-xl transition-all hover:scale-105 active:scale-95 ${
-                        isCompactLandscape ? 'h-11 w-11' : 'h-13 w-13 sm:h-15 sm:w-15'
-                      }`}
-                      aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
-                    >
-                      {isBuffering ? (
-                        <Loader2 size={21} className="animate-spin" />
-                      ) : isPlaying ? (
-                        <Pause size={21} fill="currentColor" />
-                      ) : (
-                        <Play size={21} fill="currentColor" className="mr-0.5" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={playNext}
-                      disabled={!hasQueue}
-                      className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:bg-white/10 hover:text-white disabled:opacity-25 active:scale-95"
-                      aria-label="المقطع التالي"
-                    >
-                      <ArrowDown size={19} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => triggerSeek(10)}
-                      className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:bg-white/10 hover:text-white active:scale-95"
-                      aria-label="تقديم 10 ثوانٍ"
-                      title="تقديم 10 ثوانٍ"
-                    >
-                      <RotateCw size={17} />
-                    </button>
-                  </div>
-
-                  <div className="min-w-0 text-left" dir="rtl">
-                    {user ? (
-                      <ReelsSessionCredit credit={credit} />
-                    ) : (
-                      <Link
-                        to="/auth"
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-white/75 hover:text-white transition-colors"
-                      >
-                        <LogIn size={11} />
-                        سجّل لنقاط الفيديو
-                      </Link>
-                    )}
+                </div>
+              ) : (
+                <div ref={panelRef} className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-neutral-950 via-neutral-950/82 to-transparent px-4 pb-[calc(0.9rem+env(safe-area-inset-bottom))] pt-16 sm:px-8 ${immersiveStart ? 'hidden' : ''}`}>
+                  <div className="mx-auto max-w-3xl">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {channelLink ? <Link to={channelLink} onClick={handleOpenChannel} className="truncate text-xs font-extrabold text-primary-300 hover:text-primary-200 transition-colors">{currentVideo.channelName}</Link> : <span className="truncate text-xs font-extrabold text-primary-300">{currentVideo.channelName}</span>}
+                      {currentTopicLabel && <span className="rounded-full bg-primary-500/20 px-2 py-0.5 text-[9px] font-bold text-primary-200">{currentTopicLabel}</span>}
+                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold tabular-nums text-white/70">{queueIndex + 1} / {queue.length}</span>
+                    </div>
+                    <h1 dir="auto" className={`mt-2 font-extrabold leading-snug text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.85)] ${isCompactLandscape ? 'line-clamp-1 text-sm' : 'line-clamp-2 text-[15px] sm:text-lg'}`}>{currentVideo.title}</h1>
                     {!isCompactLandscape && (
-                      <p className="mt-0.5 hidden text-[9px] text-white/40 sm:block">
-                        يُتحقق من الوقت على الخادم — القفز لا يمنح نقاطاً
-                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-white/60">
+                        <ReelsDurationLabel />
+                        <span className="inline-flex items-center gap-1 text-accent-300/90"><Zap size={11} fill="currentColor" />دقائقك بتتحسب وأنت بتتفرج</span>
+                      </div>
                     )}
+                    <ReelsProgressSlider seek={seek} compact={isCompactLandscape} />
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => triggerSeek(-10)} className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:bg-white/10 hover:text-white active:scale-95" aria-label="رجوع 10 ثوانٍ"><RotateCcw size={17} /></button>
+                        <button type="button" onClick={playPrev} disabled={!hasQueue} className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:bg-white/10 hover:text-white disabled:opacity-25 active:scale-95" aria-label="الفيديو السابق"><ArrowUp size={19} /></button>
+                        <button type="button" onClick={togglePlay} className={`flex items-center justify-center rounded-full bg-white text-neutral-900 shadow-xl transition-all hover:scale-105 active:scale-95 ${isCompactLandscape ? 'h-11 w-11' : 'h-[3.25rem] w-[3.25rem] sm:h-14 sm:w-14'}`} aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}>
+                          {isBuffering ? <Loader2 size={22} className="animate-spin" /> : isPlaying ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" className="mr-0.5" />}
+                        </button>
+                        <button type="button" onClick={playNext} disabled={!hasQueue} className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:bg-white/10 hover:text-white disabled:opacity-25 active:scale-95" aria-label="الفيديو التالي"><ArrowDown size={19} /></button>
+                        <button type="button" onClick={() => triggerSeek(10)} className="flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:bg-white/10 hover:text-white active:scale-95" aria-label="تقديم 10 ثوانٍ"><RotateCw size={17} /></button>
+                      </div>
+                      <div className="min-w-0 text-left" dir="rtl">
+                        {user ? <ReelsSessionCredit /> : (
+                          <Link to="/auth" className="inline-flex items-center gap-1.5 rounded-full border border-accent-400/40 bg-accent-500/20 px-3 py-1.5 text-[10px] font-extrabold text-accent-200 transition-all hover:bg-accent-500/30 active:scale-95">
+                            <Zap size={12} fill="currentColor" />سجّل دخولك لحساب الدقائق
+                          </Link>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              )}
+            </>
           )}
         </>
       )}
-
       {/* ================= القائمة المنسدلة ================= */}
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-md sm:items-center sm:justify-start"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center sm:justify-start"
           onClick={closeDrawer}
         >
           <div
@@ -1646,7 +1525,7 @@ export default function ReelsPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="reels-drawer-title"
-            className="flex max-h-[86vh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/20 bg-neutral-950/98 text-white shadow-2xl sm:h-full sm:max-h-full sm:w-96 sm:rounded-none sm:rounded-l-3xl"
+            className="flex max-h-[86vh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/20 bg-neutral-950/95 text-white shadow-2xl sm:h-full sm:max-h-full sm:w-96 sm:rounded-none sm:rounded-l-3xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
@@ -1732,6 +1611,7 @@ export default function ReelsPage() {
                   type="button"
                   onClick={() => {
                     setHideHints(true);
+                    writeReelsSettings({ hideHints: true });
                     closeDrawer();
                     setShowHint(false);
                   }}
@@ -1759,7 +1639,7 @@ export default function ReelsPage() {
                     className={`flex w-full items-center gap-3 rounded-2xl p-2.5 text-right transition-all ${
                       active
                         ? 'bg-gradient-to-r from-primary-500/20 to-accent-500/10 ring-1 ring-primary-400/50 shadow-[0_0_25px_rgba(16,185,129,0.15)]'
-                        : 'hover:bg-white/6 hover:border-white/10 border border-transparent active:scale-[0.98]'
+                        : 'hover:bg-white/5 hover:border-white/10 border border-transparent active:scale-[0.98]'
                     }`}
                   >
                     <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-black border border-white/10">
@@ -1774,11 +1654,13 @@ export default function ReelsPage() {
                         height={180}
                         loading="lazy"
                         decoding="async"
-                        fetchPriority="low"
+                        // @ts-expect-error -- fetchpriority is valid in modern
+                        // browsers but React 18 types only the camelCase prop.
+                        fetchpriority="low"
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover opacity-0 transition-opacity duration-500"
                       />
-                      <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-extrabold tabular-nums text-white/90 backdrop-blur">
+                      <span className="absolute bottom-1.5 right-1.5 rounded bg-black/85 px-1.5 py-0.5 text-[9px] font-extrabold tabular-nums text-white/90">
                         {idx + 1}
                       </span>
                     </div>
@@ -1805,7 +1687,7 @@ export default function ReelsPage() {
       {/* ================= اختصارات لوحة المفاتيح ================= */}
       {keyboardHelp && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85"
           onClick={() => setKeyboardHelp(false)}
         >
           <div
@@ -1888,7 +1770,7 @@ function TopicPill({
     <button
       type="button"
       onClick={onClick}
-      className={`relative shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all ${
+      className={`relative min-h-9 shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all ${
         active
           ? 'bg-white text-neutral-950 shadow-[0_0_25px_rgba(255,255,255,0.3)]'
           : 'bg-white/5 text-white/65 hover:bg-white/10 hover:text-white border border-transparent hover:border-white/10 active:scale-95'
@@ -1915,10 +1797,10 @@ function TopicChip({
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-extrabold backdrop-blur-md transition-all ${
+      className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-extrabold transition-all ${
         active
           ? 'bg-white text-neutral-950 border-white shadow-[0_0_20px_rgba(255,255,255,0.25)] active:scale-95'
-          : 'border-white/20 bg-white/5 text-white/80 hover:bg-white/10 hover:text-white hover:border-white/40 active:scale-95'
+          : 'border-white/20 bg-neutral-900/75 text-white/85 hover:bg-neutral-800 hover:text-white hover:border-white/40 active:scale-95'
       }`}
     >
       {label}
@@ -1958,20 +1840,22 @@ function ReelsHeaderCredit({ compact = false }: { compact?: boolean }) {
   return (
     <Link
       to="/progress"
-      className={`flex items-center gap-1.5 rounded-full font-extrabold text-accent-300 transition-all ${
+      className={`flex items-center justify-center gap-[clamp(3px,0.5vw,6px)] rounded-full font-extrabold text-accent-300 transition-all active:scale-95 whitespace-nowrap ${
         compact
-          ? 'h-8 bg-black/30 px-2.5 text-[10px] drop-shadow-lg active:scale-95'
-          : 'h-9 border border-accent-400/35 bg-accent-500/20 px-3 text-[11px] backdrop-blur-md shadow-lg hover:bg-accent-500/30 active:scale-95'
+          ? 'bg-black/55 shadow-lg'
+          : 'border border-accent-400/35 bg-neutral-950/75 shadow-lg hover:bg-neutral-900'
       }`}
-      title="نقاط الفيديو المحتسبة على الخادم"
+      style={{ height: '44px', paddingInline: '12px', fontSize: '11px' }}
+      title="شاهد دقائق التعلم الخاصة بك"
     >
-      <Zap size={12} className="text-accent-200 animate-pulse-soft" fill="currentColor" />
-      <span>{credit.totalMinutes} د</span>
+      <Zap className="shrink-0 text-accent-200" fill="currentColor" style={{ width: 'clamp(12px, 1.4vw, 14px)', height: 'clamp(12px, 1.4vw, 14px)' }} />
+      <span className="tabular-nums leading-none">{credit.totalMinutes} د</span>
     </Link>
   );
 }
 
-function ReelsRewardToast({ credit }: { credit: { lastAwardAt: number; lastAwardXp: number; sessionXp: number } }) {
+const ReelsRewardToast = memo(function ReelsRewardToast() {
+  const { credit } = useVideoProgress();
   const [award, setAward] = useState<{ id: number; xp: number } | null>(null);
   const lastAwardAtRef = useRef(0);
 
@@ -1990,12 +1874,12 @@ function ReelsRewardToast({ credit }: { credit: { lastAwardAt: number; lastAward
       className="pointer-events-none absolute inset-x-0 top-[calc(6.2rem+env(safe-area-inset-top))] z-40 flex justify-center animate-reward-pop"
     >
       <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-300/50 bg-gradient-to-br from-accent-500 to-accent-600 px-4 py-2 text-sm font-extrabold text-accent-contrast shadow-[0_0_50px_-10px_rgba(245,158,11,0.9)]">
-        <Zap size={15} fill="currentColor" className="animate-pulse-soft" />
+        <Zap size={15} fill="currentColor" />
         +{award.xp} نقطة فيديو
       </span>
     </div>
   );
-}
+});
 
 function ReelsDurationLabel() {
   const { duration } = useVideoProgress();
@@ -2007,7 +1891,8 @@ function ReelsDurationLabel() {
   );
 }
 
-function ReelsSessionCredit({ inline = false, credit }: { inline?: boolean; credit: { sessionXp: number; pendingSeconds: number } }) {
+const ReelsSessionCredit = memo(function ReelsSessionCredit({ inline = false }: { inline?: boolean }) {
+  const { credit } = useVideoProgress();
   if (inline) {
     return (
       <span className="inline-flex items-center gap-1 text-accent-300">
@@ -2017,52 +1902,53 @@ function ReelsSessionCredit({ inline = false, credit }: { inline?: boolean; cred
     );
   }
   return (
-    <p className="truncate text-[10px] font-bold text-accent-300/90 drop-shadow">
+    <p className="truncate text-[10px] font-bold text-accent-300/90">
       <Zap size={11} className="ml-1 inline" fill="currentColor" />
       {credit.sessionXp > 0
         ? `${credit.sessionXp} نقطة في هذه الجلسة`
         : 'تُحتسب النقاط تلقائياً'}
       {credit.pendingSeconds >= 1 && (
-        <span className="mr-1 text-white/45 animate-pulse">· جارٍ الاحتساب…</span>
+        <span className="mr-1 text-white/55">· جارٍ الاحتساب…</span>
       )}
     </p>
   );
-}
+});
 
 function TikTokProgressBar({ seek }: { seek: (time: number) => void }) {
   const { currentTime, duration } = useVideoProgress();
   const [scrubbing, setScrubbing] = useState(false);
-  const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const ratio = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
 
   return (
     <div>
       {scrubbing && (
-        <div className="mb-2 flex items-center justify-between text-[10px] font-extrabold tabular-nums text-white drop-shadow-lg" dir="ltr">
+        <div className="mb-2 flex items-center justify-between text-[10px] font-extrabold tabular-nums text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]" dir="ltr">
           <span className="text-white">{formatTime(currentTime)}</span>
           <span className="text-white/70">{duration > 0 ? formatTime(duration) : '--:--'}</span>
         </div>
       )}
-      <input
-        type="range"
-        dir="ltr"
-        min={0}
-        max={duration || 1}
-        step={1}
-        value={Math.min(currentTime, duration || 1)}
-        onPointerDown={() => setScrubbing(true)}
-        onPointerUp={() => setScrubbing(false)}
-        onPointerCancel={() => setScrubbing(false)}
-        onChange={(event) => seek(Number(event.target.value))}
-        aria-label="موضع الفيديو"
-        className={`w-full cursor-pointer transition-[height] accent-primary-500 ${
-          scrubbing ? 'h-1.5' : 'h-[3px]'
-        }`}
-        style={{
-          background: `linear-gradient(to right, #fff ${progress}%, rgba(255,255,255,0.25) ${progress}%)`,
-          borderRadius: 999,
-          appearance: 'none',
-        }}
-      />
+      <div className={`relative w-full ${scrubbing ? 'h-3' : 'h-2'} flex items-center`} dir="ltr">
+        <div className={`pointer-events-none relative w-full overflow-hidden rounded-full bg-white/25 ${scrubbing ? 'h-1.5' : 'h-[3px]'}`}>
+          <div
+            className="h-full w-full origin-left bg-white"
+            style={{ transform: `scaleX(${ratio})` }}
+          />
+        </div>
+        <input
+          type="range"
+          dir="ltr"
+          min={0}
+          max={duration || 1}
+          step={1}
+          value={Math.min(currentTime, duration || 1)}
+          onPointerDown={() => setScrubbing(true)}
+          onPointerUp={() => setScrubbing(false)}
+          onPointerCancel={() => setScrubbing(false)}
+          onChange={(event) => seek(Number(event.target.value))}
+          aria-label="موضع الفيديو"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </div>
     </div>
   );
 }
@@ -2075,25 +1961,28 @@ function ReelsProgressSlider({
   compact?: boolean;
 }) {
   const { currentTime, duration } = useVideoProgress();
-  const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const ratio = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
   return (
     <div className={compact ? 'mt-1' : 'mt-1.5'}>
-      <input
-        type="range"
-        dir="ltr"
-        min={0}
-        max={duration || 1}
-        step={1}
-        value={Math.min(currentTime, duration || 1)}
-        onChange={(event) => seek(Number(event.target.value))}
-        aria-label="موضع الفيديو"
-        className="h-1.5 w-full cursor-pointer accent-primary-400"
-        style={{
-          background: `linear-gradient(to right, rgb(var(--primary-400)) ${progress}%, rgba(255,255,255,0.18) ${progress}%)`,
-          borderRadius: 999,
-          appearance: 'none',
-        }}
-      />
+      <div className="relative flex h-4 w-full items-center" dir="ltr">
+        <div className="pointer-events-none relative h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+          <div
+            className="h-full w-full origin-left bg-primary-400"
+            style={{ transform: `scaleX(${ratio})` }}
+          />
+        </div>
+        <input
+          type="range"
+          dir="ltr"
+          min={0}
+          max={duration || 1}
+          step={1}
+          value={Math.min(currentTime, duration || 1)}
+          onChange={(event) => seek(Number(event.target.value))}
+          aria-label="موضع الفيديو"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </div>
       <div
         className="mt-0.5 flex items-center justify-between text-[10px] font-bold tabular-nums text-white/50"
         dir="ltr"
@@ -2125,7 +2014,7 @@ function LikeBadge({
       }`}
       aria-label={active ? 'إلغاء الإعجاب' : 'إعجاب'}
     >
-      <Heart size={small ? 14 : 18} fill="currentColor" className={active ? 'animate-pulse' : ''} />
+      <Heart size={small ? 14 : 18} fill="currentColor" />
     </button>
   );
 }
@@ -2150,7 +2039,7 @@ function SaveBadge({
       }`}
       aria-label={active ? 'إلغاء الحفظ' : 'حفظ'}
     >
-      <Bookmark size={small ? 14 : 18} fill="currentColor" className={active ? 'animate-pulse' : ''} />
+      <Bookmark size={small ? 14 : 18} fill="currentColor" />
     </button>
   );
 }
@@ -2174,6 +2063,9 @@ const RailButton = memo(function RailButton({
   compact?: boolean;
   onClick: () => void;
 }) {
+  const size = compact ? 30 : tiktok ? 'clamp(40px, 5.2vw, 46px)' : 'clamp(36px, 4.4vw, 44px)';
+  const iconSize = compact ? 14 : tiktok ? 'clamp(18px, 2.4vw, 22px)' : 'clamp(15px, 1.9vw, 18px)';
+  const labelSize = tiktok ? 'clamp(9px, 1.1vw, 10px)' : 'clamp(8px, 1vw, 10px)';
   return (
     <button
       type="button"
@@ -2185,27 +2077,29 @@ const RailButton = memo(function RailButton({
       <span
         className={`flex items-center justify-center rounded-full transition-all group-hover:scale-105 group-active:scale-95 ${
           tiktok
-            ? `h-11 w-11 drop-shadow-[0_8px_24px_rgba(0,0,0,0.9)] ${
+            ? `shadow-lg ${
                 filled || active
-                  ? 'bg-gradient-to-br from-primary-500 via-accent-400 to-primary-600 text-white shadow-[0_0_30px_rgba(16,185,129,0.6)]'
-                  : 'bg-black/35 text-white border border-white/10 hover:bg-black/50 active:scale-95'
+                  ? 'bg-gradient-to-br from-primary-500 via-accent-400 to-primary-600 text-white shadow-[0_0_24px_rgba(16,185,129,0.55)]'
+                  : 'bg-black/55 text-white border border-white/15 hover:bg-black/70 active:scale-95'
               }`
-            : `h-10 w-10 border shadow-xl backdrop-blur-md sm:h-11 sm:w-11 ${
+            : `border shadow-xl ${
                 filled || active
-                  ? 'border-primary-400/70 bg-gradient-to-br from-primary-500/40 to-accent-500/30 text-white group-hover:bg-primary-500/60 active:scale-95'
-                  : 'border-white/20 bg-white/10 text-white/85 group-hover:bg-white/20 group-hover:text-white active:scale-95'
+                  ? 'border-primary-400/70 bg-gradient-to-br from-primary-500/75 to-accent-500/65 text-white group-hover:bg-primary-500/85 active:scale-95'
+                  : 'border-white/20 bg-neutral-950/75 text-white/90 group-hover:bg-neutral-900 group-hover:text-white active:scale-95'
               }`
         }`}
+        style={{ width: size, height: size }}
       >
-        <Icon size={tiktok ? 21 : 17} className="text-white" />
+        <Icon className="text-white" style={{ width: iconSize, height: iconSize }} />
       </span>
       {!compact && (
         <span
           className={`whitespace-nowrap font-bold ${
             tiktok
-              ? 'text-[10px] text-white/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]'
-              : 'text-[9px] text-white/65 group-hover:text-white/90'
+              ? 'text-white/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]'
+              : 'text-white/65 group-hover:text-white/90'
           }`}
+          style={{ fontSize: labelSize }}
         >
           {label}
         </span>

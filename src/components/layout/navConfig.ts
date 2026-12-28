@@ -1,28 +1,41 @@
 import { Home, Mic, Users, UsersRound, Target, Trophy, TrendingUp, Bell, User, Download, Settings2, Heart, Route, CircleGauge, NotebookPen, Clapperboard, type LucideIcon } from 'lucide-react';
 
+export type NavGroupId = 'listen' | 'grow' | 'account';
+
 export interface NavItem {
   label: string;
+  /** Shorter label for the 5-slot mobile bottom bar. */
+  shortLabel?: string;
   path: string;
   icon: LucideIcon;
+  group: NavGroupId;
+  /** Public pages can be shown to signed-out visitors. */
+  public?: boolean;
 }
 
+export const navGroupLabels: Record<NavGroupId, string> = {
+  listen: 'الاستماع والاستكشاف',
+  grow: 'النمو والمهام',
+  account: 'حسابك',
+};
+
 export const navItems: NavItem[] = [
-  { label: 'الرئيسية', path: '/', icon: Home },
-  { label: 'البودكاست', path: '/podcasts', icon: Mic },
-  { label: 'ريلز صدى', path: '/reels', icon: Clapperboard },
-  { label: 'المقدمون', path: '/hosts', icon: Users },
-  { label: 'المهام', path: '/missions', icon: Target },
-  { label: 'تحديات الأصدقاء', path: '/challenges', icon: UsersRound },
-  { label: 'المتصدرون', path: '/leaderboard', icon: Trophy },
-  { label: 'تقدّمي', path: '/progress', icon: TrendingUp },
-  { label: 'مسارات التعلّم', path: '/learning-paths', icon: Route },
-  { label: 'عجلة الحياة', path: '/life-wheel', icon: CircleGauge },
-  { label: 'مذكراتي', path: '/journal', icon: NotebookPen },
-  { label: 'التنزيلات', path: '/downloads', icon: Download },
-  { label: 'المفضلة', path: '/favorites', icon: Heart },
-  { label: 'الإشعارات', path: '/notifications', icon: Bell },
-  { label: 'الملف الشخصي', path: '/profile', icon: User },
-  { label: 'الإعدادات', path: '/settings', icon: Settings2 },
+  { label: 'الرئيسية', path: '/', icon: Home, group: 'listen', public: true },
+  { label: 'البودكاست', path: '/podcasts', icon: Mic, group: 'listen', public: true },
+  { label: 'ريلز صدى', path: '/reels', icon: Clapperboard, group: 'listen', public: true },
+  { label: 'المقدمون', path: '/hosts', icon: Users, group: 'listen', public: true },
+  { label: 'المهام', path: '/missions', icon: Target, group: 'grow' },
+  { label: 'مسارات التعلّم', path: '/learning-paths', icon: Route, group: 'grow' },
+  { label: 'مذكراتي', path: '/journal', icon: NotebookPen, group: 'grow' },
+  { label: 'عجلة الحياة', path: '/life-wheel', icon: CircleGauge, group: 'grow' },
+  { label: 'تقدّمي', path: '/progress', icon: TrendingUp, group: 'grow' },
+  { label: 'تحديات الأصدقاء', path: '/challenges', icon: UsersRound, group: 'grow' },
+  { label: 'المتصدرون', path: '/leaderboard', icon: Trophy, group: 'grow' },
+  { label: 'التنزيلات', path: '/downloads', icon: Download, group: 'account' },
+  { label: 'المفضلة', path: '/favorites', icon: Heart, group: 'account' },
+  { label: 'الإشعارات', path: '/notifications', icon: Bell, group: 'account' },
+  { label: 'الملف الشخصي', shortLabel: 'حسابي', path: '/profile', icon: User, group: 'account' },
+  { label: 'الإعدادات', path: '/settings', icon: Settings2, group: 'account' },
 ];
 
 // Bottom nav fits 5 comfortable thumb targets on small screens. Reels replaces
@@ -31,8 +44,32 @@ const mobilePaths = new Set(['/', '/podcasts', '/reels', '/missions', '/profile'
 
 export const mobileNavItems: NavItem[] = navItems.filter((i) => mobilePaths.has(i.path));
 
-// The website is a browsing experience, not a phone app: its top bar carries
-// the sections people actually visit on a desktop. Account tools stay in the menu.
+// Website top navigation: keep it focused and public-safe. Account/personal
+// sections stay in the account menu to avoid dead-end auth redirects for visitors.
 export const webNavItems: NavItem[] = navItems.filter((item) => [
-  '/', '/podcasts', '/reels', '/hosts', '/learning-paths', '/life-wheel', '/progress', '/challenges',
+  '/', '/podcasts', '/reels', '/hosts',
 ].includes(item.path));
+
+export const webNavItemsSignedIn: NavItem[] = navItems.filter((item) => [
+  '/', '/podcasts', '/reels', '/hosts', '/leaderboard', '/progress',
+].includes(item.path));
+
+export function visibleNavItems(isSignedIn: boolean): NavItem[] {
+  return isSignedIn ? navItems : navItems.filter((item) => item.public);
+}
+
+export function groupedNavItems(isSignedIn: boolean): Array<{
+  id: NavGroupId;
+  label: string;
+  items: NavItem[];
+}> {
+  const visible = visibleNavItems(isSignedIn);
+  const order: NavGroupId[] = ['listen', 'grow', 'account'];
+  return order
+    .map((id) => ({
+      id,
+      label: navGroupLabels[id],
+      items: visible.filter((item) => item.group === id),
+    }))
+    .filter((group) => group.items.length > 0);
+}

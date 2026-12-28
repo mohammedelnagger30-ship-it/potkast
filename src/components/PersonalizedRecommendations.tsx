@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { OptimizedImage } from '@/components/OptimizedImage';
-import { Badge, Card } from '@/components/ui';
+import { Card } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { levelFromXp } from '@/lib/gamification';
@@ -516,24 +516,24 @@ export function PersonalizedRecommendations({ mode = 'full' }: PersonalizedRecom
     if (loading || result.hosts.length === 0) return null;
     return (
       <section className="mb-8 animate-fade-in-up" aria-label="مقدمون مقترحون لك">
-        <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-center gap-2">
             <Sparkles size={18} className="text-accent-500" />
-            <h2 className="text-base sm:text-lg font-extrabold text-neutral-900 dark:text-white">
+            <h2 className="text-base font-extrabold text-neutral-900 dark:text-white sm:text-lg">
               مقدمون مقترحون لك
             </h2>
           </div>
-          <span className="text-xs text-neutral-500 dark:text-neutral-400">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
             حسب اهتماماتك ومساراتك واستماعك
-          </span>
+          </p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
           {result.hosts.map(({ host, reasonText }) => (
-            <Link key={host.id} to={`/hosts/${host.slug}`} className="block group">
-              <Card hover className="h-full p-4">
+            <Link key={host.id} to={`/hosts/${host.slug}`} className="group block">
+              <Card hover className="h-full !p-3.5 sm:!p-4">
                 <div className="flex items-center gap-3">
-                  <div className="relative w-12 h-12 rounded-full overflow-hidden bg-primary-100 dark:bg-primary-900/30 shrink-0">
-                    <div className="w-full h-full flex items-center justify-center text-lg font-extrabold text-primary-700 dark:text-primary-200">
+                  <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-full bg-primary-100 ring-1 ring-neutral-200/80 dark:bg-primary-900/30 dark:ring-neutral-700/80">
+                    <div className="flex h-full w-full items-center justify-center text-lg font-extrabold text-primary-700 dark:text-primary-200">
                       {host.nameAr.charAt(0)}
                     </div>
                     {host.photoUrl && (
@@ -541,23 +541,23 @@ export function PersonalizedRecommendations({ mode = 'full' }: PersonalizedRecom
                         src={host.photoUrl}
                         alt={host.nameAr}
                         width={96}
-                        className="absolute inset-0 w-full h-full object-cover"
+                        className="absolute inset-0 h-full w-full object-cover"
                       />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1">
-                      <p className="font-bold text-sm text-neutral-900 dark:text-white truncate group-hover:text-primary-600 transition-colors">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-sm font-bold text-neutral-900 transition-colors group-hover:text-primary-600 dark:text-white">
                         {host.titleAr ? `${host.titleAr} ${host.nameAr}` : host.nameAr}
                       </p>
-                      {host.isVerified && <BadgeCheck size={14} className="text-primary-600 shrink-0" />}
+                      {host.isVerified && <BadgeCheck size={14} className="shrink-0 text-primary-600" />}
                     </div>
-                    {host.specialtyAr && (
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">{host.specialtyAr}</p>
-                    )}
+                    <p className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
+                      {host.specialtyAr || host.categoryName || 'مقدّم بودكاست'}
+                    </p>
                   </div>
                 </div>
-                <p className="mt-2.5 rounded-xl bg-primary-50/80 dark:bg-primary-950/30 px-2.5 py-1.5 text-xs font-medium text-primary-800 dark:text-primary-200 leading-relaxed">
+                <p className="mt-3 line-clamp-2 rounded-xl bg-primary-50/80 px-2.5 py-2 text-[11px] font-medium leading-5 text-primary-800 dark:bg-primary-950/30 dark:text-primary-200">
                   {reasonText}
                 </p>
               </Card>
@@ -594,7 +594,7 @@ export function PersonalizedRecommendations({ mode = 'full' }: PersonalizedRecom
                 key={String(option.value)}
                 type="button"
                 onClick={() => handleSelectTime(option.value)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                   availableMinutes === option.value
                     ? 'bg-white dark:bg-neutral-900 text-primary-600 dark:text-primary-400 shadow-sm'
                     : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200'
@@ -607,7 +607,7 @@ export function PersonalizedRecommendations({ mode = 'full' }: PersonalizedRecom
           {mode === 'compact' && (
             <Link
               to="/podcasts"
-              className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline mr-1"
+              className="inline-flex min-h-9 items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline mr-1"
             >
               عرض الكل
               <ArrowLeft size={13} />
@@ -633,92 +633,92 @@ export function PersonalizedRecommendations({ mode = 'full' }: PersonalizedRecom
             <button
               type="button"
               onClick={() => handleSelectTime('all')}
-              className="mt-2 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline"
+              className="mt-2 inline-flex min-h-9 items-center text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline"
             >
               عرض كل المدد
             </button>
           )}
         </Card>
       ) : (
-        <div className={mode === 'compact' ? 'grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-4' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'}>
+        <div className={mode === 'compact' ? 'grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3 sm:gap-4' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4'}>
           {result.episodes.map(({ episode, durationMinutes, reasonText }) => {
             const isPlayingThis = currentEpisode?.id === episode.id && isPlaying;
             const cover = episode.imageUrl || episode.podcastCoverUrl || episode.hostPhotoUrl || '';
             return (
-              <Card key={episode.id} hover className="!p-4 flex h-full flex-col justify-between">
-                <div>
-                  <div className="flex items-start gap-3">
-                    <button
-                      type="button"
-                      onClick={() => handlePlayEp(episode)}
-                      aria-label={isPlayingThis ? `إيقاف ${episode.title}` : `تشغيل ${episode.title}`}
-                      className="relative w-14 h-14 rounded-xl overflow-hidden bg-primary-100 dark:bg-primary-900/30 shrink-0 group"
-                    >
-                      <div className="w-full h-full flex items-center justify-center text-primary-600">
-                        <Headphones size={20} />
-                      </div>
-                      {cover && (
-                        <OptimizedImage
-                          src={cover}
-                          alt={episode.title}
-                          width={120}
-                          className="absolute inset-0 w-full h-full object-cover"
-                        />
-                      )}
-                      <div className="absolute inset-0 bg-black/35 flex items-center justify-center text-white opacity-90 group-hover:bg-black/50 transition">
-                        {isPlayingThis ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
-                      </div>
-                    </button>
+              <Card key={episode.id} hover className="!p-3 sm:!p-4 flex h-full flex-col">
+                <div className="flex items-start gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handlePlayEp(episode)}
+                    aria-label={isPlayingThis ? `إيقاف ${episode.title}` : `تشغيل ${episode.title}`}
+                    className="group relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-xl bg-primary-100 dark:bg-primary-900/30 sm:h-16 sm:w-16"
+                  >
+                    <div className="flex h-full w-full items-center justify-center text-primary-600">
+                      <Headphones size={20} />
+                    </div>
+                    {cover && (
+                      <OptimizedImage
+                        src={cover}
+                        alt={episode.title}
+                        width={120}
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                    )}
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/35 text-white transition group-hover:bg-black/50">
+                      {isPlayingThis ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ms-0.5" />}
+                    </div>
+                  </button>
 
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        to={`/podcasts/${episode.podcastId}`}
-                        className="font-bold text-sm text-neutral-900 dark:text-white line-clamp-2 hover:text-primary-600 transition-colors"
-                      >
-                        {episode.title}
-                      </Link>
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
-                        {episode.podcastTitle}
-                        {episode.hostName ? ` • ${episode.hostName}` : ''}
-                      </p>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      to={`/podcasts/${episode.podcastId}`}
+                      className="line-clamp-2 text-sm font-bold leading-6 text-neutral-900 transition-colors hover:text-primary-600 dark:text-white"
+                    >
+                      {episode.title}
+                    </Link>
+                    <p className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
+                      {episode.podcastTitle}
+                      {episode.hostName ? ` • ${episode.hostName}` : ''}
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                       {durationMinutes > 0 && (
-                        <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-400">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
                           <Clock size={11} />
                           {durationMinutes} دقيقة
                         </span>
                       )}
+                      {episode.categoryName && (
+                        <span className="inline-flex items-center rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+                          {episode.categoryName}
+                        </span>
+                      )}
                     </div>
                   </div>
-
-                  <p className="mt-3 rounded-xl bg-primary-50/80 dark:bg-primary-950/30 px-2.5 py-2 text-xs font-medium text-primary-800 dark:text-primary-200 leading-relaxed">
-                    {reasonText}
-                  </p>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handlePlayEp(episode)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline"
-                    >
-                      {isPlayingThis ? <Pause size={13} /> : <Play size={13} />}
-                      {isPlayingThis ? 'إيقاف مؤقت' : 'استمع الآن'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void dismissRecommendation('episode', episode.id)}
-                      aria-label={`إخفاء اقتراح ${episode.title}`}
-                      title="مش مهتم"
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
-                    >
-                      <X size={12} />
-                      مش مهتم
-                    </button>
-                  </div>
-                  {episode.categoryName && (
-                    <Badge variant="neutral" size="sm">{episode.categoryName}</Badge>
-                  )}
+                <p className="mt-3 line-clamp-2 rounded-xl bg-primary-50/80 px-2.5 py-2 text-[11px] font-medium leading-5 text-primary-800 dark:bg-primary-950/30 dark:text-primary-200 sm:text-xs sm:leading-relaxed">
+                  {reasonText}
+                </p>
+
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-neutral-100 pt-2.5 dark:border-neutral-800">
+                  <button
+                    type="button"
+                    onClick={() => handlePlayEp(episode)}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-primary-600 transition-colors hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
+                  >
+                    {isPlayingThis ? <Pause size={13} /> : <Play size={13} />}
+                    {isPlayingThis ? 'إيقاف مؤقت' : 'استمع الآن'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void dismissRecommendation('episode', episode.id)}
+                    aria-label={`إخفاء اقتراح ${episode.title}`}
+                    title="مش مهتم"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-[11px] font-bold text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 sm:ms-auto"
+                  >
+                    <X size={12} />
+                    <span>مش مهتم</span>
+                  </button>
                 </div>
               </Card>
             );
@@ -728,23 +728,23 @@ export function PersonalizedRecommendations({ mode = 'full' }: PersonalizedRecom
 
       {/* Recommended Hosts strip inside full/compact views */}
       {result.hosts.length > 0 && (
-        <div className="mt-4">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <h3 className="text-sm font-extrabold text-neutral-800 dark:text-neutral-200 flex items-center gap-1.5">
+        <div className="mt-6 border-t border-neutral-200/80 pt-5 dark:border-neutral-800/80">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-neutral-800 dark:text-neutral-200">
               <UserCheck size={15} className="text-primary-600" />
               مقدّمون مقترحون لك
             </h3>
-            <Link to="/hosts" className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline">
+            <Link to="/hosts" className="inline-flex min-h-9 items-center text-xs font-bold text-primary-600 hover:underline dark:text-primary-400">
               كل المقدّمين
             </Link>
           </div>
-          <div className={mode === 'compact' ? 'grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-4' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'}>
+          <div className={mode === 'compact' ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 2xl:grid-cols-4' : 'grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3'}>
             {result.hosts.map(({ host, reasonText }) => (
-              <Link key={host.id} to={`/hosts/${host.slug}`} className="block group">
-                <Card hover className="p-3.5 h-full">
+              <Link key={host.id} to={`/hosts/${host.slug}`} className="group block">
+                <Card hover className="h-full !p-3.5">
                   <div className="flex items-center gap-3">
-                    <div className="relative w-11 h-11 rounded-full overflow-hidden bg-primary-100 dark:bg-primary-900/30 shrink-0">
-                      <div className="w-full h-full flex items-center justify-center text-base font-extrabold text-primary-700 dark:text-primary-200">
+                    <div className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-full bg-primary-100 ring-1 ring-neutral-200/80 dark:bg-primary-900/30 dark:ring-neutral-700/80">
+                      <div className="flex h-full w-full items-center justify-center text-base font-extrabold text-primary-700 dark:text-primary-200">
                         {host.nameAr.charAt(0)}
                       </div>
                       {host.photoUrl && (
@@ -752,23 +752,23 @@ export function PersonalizedRecommendations({ mode = 'full' }: PersonalizedRecom
                           src={host.photoUrl}
                           alt={host.nameAr}
                           width={96}
-                          className="absolute inset-0 w-full h-full object-cover"
+                          className="absolute inset-0 h-full w-full object-cover"
                         />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1">
-                        <p className="font-bold text-sm text-neutral-900 dark:text-white truncate group-hover:text-primary-600 transition-colors">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-bold text-neutral-900 transition-colors group-hover:text-primary-600 dark:text-white">
                           {host.titleAr ? `${host.titleAr} ${host.nameAr}` : host.nameAr}
                         </p>
-                        {host.isVerified && <BadgeCheck size={14} className="text-primary-600 shrink-0" />}
+                        {host.isVerified && <BadgeCheck size={14} className="shrink-0 text-primary-600" />}
                       </div>
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+                      <p className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
                         {host.specialtyAr || host.categoryName || 'مقدّم بودكاست'}
                       </p>
                     </div>
                   </div>
-                  <p className="mt-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/70 px-2.5 py-1.5 text-[11px] font-medium text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                  <p className="mt-2.5 line-clamp-2 rounded-xl bg-primary-50/80 px-2.5 py-2 text-[11px] font-medium leading-5 text-primary-800 dark:bg-primary-950/30 dark:text-primary-200">
                     {reasonText}
                   </p>
                 </Card>

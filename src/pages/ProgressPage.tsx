@@ -597,7 +597,7 @@ export default function ProgressPage() {
 
       <Card>
         <CardHeader title="الإنجازات" subtitle={`${achievements.filter(a => a.unlocked).length} من ${achievements.length} وسام`} />
-        <div className="grid grid-cols-3 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {achievements.map((ach) => {
             const Icon = iconMap[ach.icon] || Award;
             return (

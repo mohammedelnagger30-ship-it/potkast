@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.potkast.app',
-  appName: 'Sada',
+  appName: 'صدى',
   webDir: 'dist',
   // Do not hard-code `android.webContentsDebuggingEnabled`. Capacitor already
   // enables WebView debugging for debuggable (debug) builds and disables it

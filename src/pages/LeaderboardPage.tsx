@@ -44,7 +44,7 @@ function RankBadge({ rank }: { rank: number }) {
   if (rank === 1) return <Crown size={22} className="text-yellow-500" aria-label="المركز الأول" />;
   if (rank === 2) return <Medal size={22} className="text-slate-400" aria-label="المركز الثاني" />;
   if (rank === 3) return <Medal size={22} className="text-orange-600" aria-label="المركز الثالث" />;
-  return <span className="text-sm font-extrabold text-neutral-500">{rank}</span>;
+  return <span className="text-sm font-extrabold text-neutral-600 dark:text-neutral-400">{rank}</span>;
 }
 
 function Avatar({ entry }: { entry: LeaderboardEntry }) {
@@ -190,7 +190,7 @@ export default function LeaderboardPage() {
             <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0">
               <Trophy size={28} />
             </div>
-            <div className="min-w-[200px] flex-1">
+            <div className="min-w-[160px] flex-1">
               <h2 className="sr-only">لوحة المتصدّرين</h2>
               <p className="text-sm text-primary-50">
                 {optedOut
@@ -225,27 +225,27 @@ export default function LeaderboardPage() {
         </Card>
       </div>
 
-      <div className="mb-5 grid grid-cols-3 gap-3">
-        <Card className="text-center">
+      <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
+        <Card className="text-center !p-3 sm:!p-5">
           <Users size={18} className="mx-auto mb-1 text-primary-600" />
           <p className="text-lg font-extrabold text-neutral-900 dark:text-white">
             {formatCount(payload?.participants || 0)}
           </p>
-          <p className="text-[11px] text-neutral-400">مشارك</p>
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">مشارك</p>
         </Card>
-        <Card className="text-center">
+        <Card className="text-center !p-3 sm:!p-5">
           <Trophy size={18} className="mx-auto mb-1 text-yellow-500" />
           <p className="text-lg font-extrabold text-neutral-900 dark:text-white">
             {me ? `#${formatCount(me.rank)}` : '—'}
           </p>
-          <p className="text-[11px] text-neutral-400">ترتيبك</p>
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">ترتيبك</p>
         </Card>
-        <Card className="text-center">
+        <Card className="text-center !p-3 sm:!p-5">
           <Zap size={18} className="mx-auto mb-1 text-accent-600" />
           <p className="text-lg font-extrabold text-neutral-900 dark:text-white">
             {me ? formatCount(me.score) : '—'}
           </p>
-          <p className="text-[11px] text-neutral-400">نقاطك</p>
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">نقاطك</p>
         </Card>
       </div>
 
@@ -260,14 +260,14 @@ export default function LeaderboardPage() {
               className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
                 timeframe === frame.value
                   ? 'bg-white dark:bg-neutral-900 text-primary-600 shadow-sm'
-                  : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300'
               }`}
             >
               {frame.label}
             </button>
           ))}
         </div>
-        <p className="text-xs text-neutral-400">{activeHint}</p>
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">{activeHint}</p>
       </div>
 
       {error && (
@@ -283,7 +283,7 @@ export default function LeaderboardPage() {
       {loading && !payload ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <div className="w-10 h-10 rounded-full border-4 border-primary-600 border-t-transparent animate-spin" />
-          <p className="text-sm text-neutral-400">جارٍ ترتيب المتصدّرين...</p>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">جارٍ ترتيب المتصدّرين...</p>
         </div>
       ) : (
         <>
@@ -293,7 +293,7 @@ export default function LeaderboardPage() {
                 <div className="w-12 h-12 rounded-2xl bg-primary-600 text-white flex items-center justify-center text-lg font-extrabold flex-shrink-0">
                   {me.rank}
                 </div>
-                <div className="min-w-[180px] flex-1">
+                <div className="min-w-[160px] flex-1">
                   <p className="font-bold text-neutral-900 dark:text-white">ترتيبك الحالي</p>
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold">
                     <span className="flex items-center gap-1 text-accent-600">
@@ -327,7 +327,7 @@ export default function LeaderboardPage() {
           )}
 
           {optedOut && (
-            <p className="mb-4 flex items-center gap-2 text-xs text-neutral-500">
+            <p className="mb-4 flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
               <EyeOff size={14} /> اسمك مخفي عن باقي المستخدمين.
             </p>
           )}
@@ -373,8 +373,8 @@ export default function LeaderboardPage() {
               </ul>
 
               <Card className="mt-5 flex items-start gap-2 border-neutral-100 bg-neutral-50/70 dark:border-neutral-800 dark:bg-neutral-900/40">
-                <Info size={16} className="mt-0.5 flex-shrink-0 text-neutral-400" />
-                <p className="text-xs leading-relaxed text-neutral-500">
+                <Info size={16} className="mt-0.5 flex-shrink-0 text-neutral-500 dark:text-neutral-400" />
+                <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
                   الترتيب من بيانات حقيقية داخل صدى فقط. النقاط تُكتسب من المهام المعتمدة والاستماع
                   والتعلّم وعجلة الجوائز. من يختار إخفاء اسمه لا يظهر للآخرين، ويظل ترتيبه ظاهراً
                   له وحده.
@@ -383,13 +383,13 @@ export default function LeaderboardPage() {
             </>
           ) : (
             <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="w-20 h-20 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-4">
+              <div className="w-20 h-20 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-4">
                 <Trophy size={36} />
               </div>
               <h3 className="text-lg font-bold text-neutral-700 dark:text-neutral-200">
                 لا يوجد متسابقون بعد
               </h3>
-              <p className="mt-1 text-sm text-neutral-400">أكمل مهاماً لتظهر في اللوحة</p>
+              <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">أكمل مهاماً لتظهر في اللوحة</p>
             </div>
           )}
         </>

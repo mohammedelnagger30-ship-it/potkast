@@ -43,12 +43,12 @@ export function WebLayout({ title, children, wide = true, hideHeader = false }: 
         <Breadcrumb title={title} />
         {!hideHeader && (
           <div className="mb-8 border-b border-neutral-200 pb-6 dark:border-neutral-800">
-            <h1 className="text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-white sm:text-4xl">
+            <h1 className="font-display text-3xl font-bold tracking-tight text-neutral-900 dark:text-white sm:text-4xl">
               {title}
             </h1>
           </div>
         )}
-        <div className="animate-fade-in">{children}</div>
+        <div>{children}</div>
       </main>
       <WebFooter />
       <AudioPlayer />

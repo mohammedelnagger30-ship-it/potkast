@@ -1,6 +1,7 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Sparkles, Moon, Sun, LogOut, ShieldCheck } from 'lucide-react';
-import { navItems } from './navConfig';
+import { BrandMark } from '@/components/BrandMark';
+import { groupedNavItems } from './navConfig';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { useAdminStatus } from '@/lib/admin';
@@ -15,9 +16,7 @@ export function Sidebar() {
     ? profile?.name || user.email?.split('@')[0] || 'مستخدم'
     : 'مرحباً بك';
   const initials = displayName.charAt(0);
-  const visibleNavItems = user
-    ? navItems
-    : navItems.filter((item) => ['/', '/podcasts', '/hosts'].includes(item.path));
+  const navGroups = groupedNavItems(Boolean(user));
 
   const handleSignOut = async () => {
     await signOut();
@@ -27,34 +26,35 @@ export function Sidebar() {
   return (
     <aside className="hidden lg:flex flex-col w-64 h-screen sticky top-0 border-l border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
       {/* Logo */}
-      <div className="flex items-center gap-3 px-6 h-20 border-b border-neutral-200 dark:border-neutral-800">
-        <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-primary-600 text-white shadow-glow">
-          <Sparkles size={22} />
-        </div>
-        <div>
-          <div className="text-xl font-extrabold text-neutral-900 dark:text-white">Sada</div>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">تطوير الذات</p>
-        </div>
+      <div className="flex items-center px-6 h-20 border-b border-neutral-200 dark:border-neutral-800">
+        <BrandMark size="md" tagline />
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-6 space-y-1 overflow-y-auto no-scrollbar">
-        {visibleNavItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.path === '/'}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-base transition-all duration-200 ${
-                isActive
-                  ? 'bg-primary-600 text-white shadow-sm'
-                  : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
-              }`
-            }
-          >
-            <item.icon size={22} />
-            {item.label}
-          </NavLink>
+      <nav className="flex-1 px-3 py-5 space-y-5 overflow-y-auto no-scrollbar">
+        {navGroups.map((group) => (
+          <div key={group.id} className="space-y-1">
+            <p className="px-4 pb-1 text-[11px] font-bold text-neutral-400 dark:text-neutral-500">
+              {group.label}
+            </p>
+            {group.items.map((item) => (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path === '/'}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 ${
+                    isActive
+                      ? 'bg-primary-600 text-primary-contrast shadow-sm'
+                      : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
+                  }`
+                }
+              >
+                <item.icon size={20} />
+                {item.label}
+              </NavLink>
+            ))}
+          </div>
         ))}
         {user && isAdmin && (
           <NavLink
@@ -81,7 +81,7 @@ export function Sidebar() {
           </div>
           <div className="min-w-0">
             <p className="text-sm font-bold text-neutral-900 dark:text-white truncate">{displayName}</p>
-            <p className="text-xs text-neutral-400 truncate">{user?.email || 'تصفّح واستمع مجاناً'}</p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">{user?.email || 'تصفّح واستمع مجاناً'}</p>
           </div>
         </div>
 

@@ -43,11 +43,11 @@ function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-14 text-center px-5">
-      <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
+      <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-3">
         {icon}
       </div>
       <p className="font-bold text-neutral-700 dark:text-neutral-300">{title}</p>
-      <p className="text-sm text-neutral-500 mt-1 max-w-md leading-relaxed">{text}</p>
+      <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1 max-w-md leading-relaxed">{text}</p>
       {action}
     </div>
   );
@@ -140,24 +140,24 @@ export default function DownloadsPage() {
           <p className="text-2xl font-extrabold text-neutral-900 dark:text-white">
             {formatCount(finished.length)}
           </p>
-          <p className="text-[11px] text-neutral-500">حلقة جاهزة بدون نت</p>
+          <p className="text-[11px] text-neutral-600 dark:text-neutral-400">حلقة جاهزة بدون نت</p>
         </div>
         <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4">
           <Loader2 size={18} className="text-accent-500 mb-2" />
           <p className="text-2xl font-extrabold text-neutral-900 dark:text-white">
             {formatCount(active.length)}
           </p>
-          <p className="text-[11px] text-neutral-500">جارٍ تنزيلها الآن</p>
+          <p className="text-[11px] text-neutral-600 dark:text-neutral-400">جارٍ تنزيلها الآن</p>
         </div>
         <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4">
           <HardDrive size={18} className="text-success-600 mb-2" />
           <p className="text-2xl font-extrabold text-neutral-900 dark:text-white">{formatBytes(savedBytes)}</p>
-          <p className="text-[11px] text-neutral-500">حجم الملفات المحفوظة</p>
+          <p className="text-[11px] text-neutral-600 dark:text-neutral-400">حجم الملفات المحفوظة</p>
         </div>
         <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4">
           <CheckCircle2 size={18} className="text-violet-500 mb-2" />
           <p className="text-2xl font-extrabold text-neutral-900 dark:text-white"><Percent value={progress.percent} /></p>
-          <p className="text-[11px] text-neutral-500">تقدّم الاستماع الكلي</p>
+          <p className="text-[11px] text-neutral-600 dark:text-neutral-400">تقدّم الاستماع الكلي</p>
         </div>
       </div>
 
@@ -175,7 +175,7 @@ export default function DownloadsPage() {
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="font-extrabold text-sm text-neutral-900 dark:text-neutral-100">التنزيل الذكي لمسارات التعلّم</h2>
-              <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+              <p className="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
                 ينزّل الحلقة التالية عند توفر Wi-Fi والشحن فقط. لا يحذف الملفات تلقائيًا، ويستثني أحدث حلقة محفوظة وصلت إليها في كل مسار من المسح الجماعي.
               </p>
             </div>
@@ -216,7 +216,7 @@ export default function DownloadsPage() {
                 size="sm"
                 variant="accent"
               />
-              <p className="mt-1.5 text-[11px] text-neutral-500">
+              <p className="mt-1.5 text-[11px] text-neutral-600 dark:text-neutral-400">
                 {formatBytes(smartStorageUsage)} من {formatBytes(smartSettings.budgetBytes)} مستخدمة أو محجوزة
               </p>
             </div>
@@ -234,11 +234,11 @@ export default function DownloadsPage() {
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-neutral-600 dark:text-neutral-400">
                 <span className="inline-flex items-center gap-1">
-                  <Wifi size={13} className={smartConditions?.wifi ? 'text-success-600' : 'text-neutral-400'} />
+                  <Wifi size={13} className={smartConditions?.wifi ? 'text-success-600' : 'text-neutral-500 dark:text-neutral-400'} />
                   {wifiCondition}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <BatteryCharging size={13} className={smartConditions?.charging ? 'text-success-600' : 'text-neutral-400'} />
+                  <BatteryCharging size={13} className={smartConditions?.charging ? 'text-success-600' : 'text-neutral-500 dark:text-neutral-400'} />
                   {chargingCondition}
                 </span>
               </div>
@@ -261,7 +261,7 @@ export default function DownloadsPage() {
               className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-xs font-bold transition-colors ${
                 tab === id
                   ? 'bg-white dark:bg-neutral-900 text-primary-700 dark:text-primary-400 shadow-sm'
-                  : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300'
               }`}
             >
               <Icon size={14} className={id === 'active' && count > 0 ? 'animate-spin' : ''} />
@@ -284,7 +284,7 @@ export default function DownloadsPage() {
             {finished.length > 0 && (
               <div className="flex flex-col sm:flex-row gap-3 mb-4">
                 <div className="relative flex-1">
-                  <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                  <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
                   <input
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
@@ -314,7 +314,7 @@ export default function DownloadsPage() {
                   finished.length === 0 ? (
                     <Link
                       to="/podcasts"
-                      className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                      className="mt-4 inline-flex min-h-9 items-center gap-1 text-sm font-bold text-primary-600 dark:text-primary-400 hover:underline"
                     >
                       تصفّح البودكاستات <ArrowRight size={14} />
                     </Link>
@@ -339,11 +339,11 @@ export default function DownloadsPage() {
                             <span className="block text-sm font-extrabold text-neutral-900 dark:text-neutral-100 truncate">
                               {group.title}
                             </span>
-                            <span className="block text-xs text-neutral-500 mt-0.5">
+                            <span className="block text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
                               {group.items.length} حلقات • {formatBytes(group.size)} • جاهزة بدون إنترنت
                             </span>
                           </span>
-                          {open ? <ChevronUp size={17} className="text-neutral-400" /> : <ChevronDown size={17} className="text-neutral-400" />}
+                          {open ? <ChevronUp size={17} className="text-neutral-500 dark:text-neutral-400" /> : <ChevronDown size={17} className="text-neutral-500 dark:text-neutral-400" />}
                         </button>
                         <button
                           onClick={() => void Promise.all(group.items.filter((row) => !row.protectedForPaths?.length).map((row) => remove(row.id)))}
@@ -368,7 +368,7 @@ export default function DownloadsPage() {
                               </button>
                               <div className="min-w-0 flex-1">
                                 <p className="text-sm font-bold text-neutral-800 dark:text-neutral-200 truncate">{row.episodeTitle}</p>
-                                <p className="text-[11px] text-neutral-500 flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                <p className="text-[11px] text-neutral-600 dark:text-neutral-400 flex items-center gap-1.5 mt-0.5 flex-wrap">
                                   <CheckCircle2 size={11} className="text-success-500" />
                                   محفوظة على جهازك
                                   {row.protectedForPaths?.length ? (
@@ -380,7 +380,7 @@ export default function DownloadsPage() {
                                   {row.size > 0 && <>• {formatBytes(row.size)}</>}
                                   <>• {row.storage === 'native' ? 'ملف على الجهاز' : 'داخل التطبيق (بدون إنترنت)'}</>
                                 </p>
-                                <p className="text-[10px] text-neutral-400 mt-0.5 truncate" title={downloadLocationLabel(row)}>
+                                <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-0.5 truncate" title={downloadLocationLabel(row)}>
                                   مكان الحفظ: {downloadLocationLabel(row)}
                                 </p>
                               </div>
@@ -402,7 +402,7 @@ export default function DownloadsPage() {
                               <button
                                 onClick={() => void remove(row.id)}
                                 title="حذف هذا التنزيل"
-                                className="p-2 rounded-lg text-neutral-400 hover:text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20 flex-shrink-0"
+                                className="p-2 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20 flex-shrink-0"
                               >
                                 <Trash2 size={16} />
                               </button>
@@ -436,7 +436,7 @@ export default function DownloadsPage() {
                       <Loader2 size={17} className="animate-spin text-primary-600 flex-shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold text-neutral-800 dark:text-neutral-200 truncate">{row.episodeTitle}</p>
-                        <p className="text-xs text-neutral-500 truncate">{row.podcastTitle}</p>
+                        <p className="text-xs text-neutral-600 dark:text-neutral-400 truncate">{row.podcastTitle}</p>
                       </div>
                       <span className="text-sm font-extrabold text-primary-600 flex-shrink-0">
                         {row.status === 'queued' ? 'في الانتظار' : formatPercent(pct)}
@@ -450,7 +450,7 @@ export default function DownloadsPage() {
                       </button>
                     </div>
                     <ProgressBar value={pct} size="sm" />
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500 mt-1.5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-600 dark:text-neutral-400 mt-1.5">
                       <span>{activeStatus(row)}</span>
                       <span>{row.storage === 'native' ? 'سيُحفظ كملف على الجهاز' : 'سيُحفظ داخل التطبيق للتشغيل بدون إنترنت'}</span>
                     </div>
@@ -500,11 +500,11 @@ export default function DownloadsPage() {
               مساحة التخزين على الجهاز
             </p>
             {storage.quota > 0 && (
-              <p className="text-xs text-neutral-500 mr-auto">من {formatBytes(storage.quota)}</p>
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 mr-auto">من {formatBytes(storage.quota)}</p>
             )}
           </div>
           <ProgressBar value={storagePct} size="sm" variant="accent" />
-          <p className="text-xs text-neutral-500 mt-2">
+          <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-2">
             {formatBytes(storage.usage)} مستخدمة. الملفات بتتخزن على جهازك فقط، ومش بتترفع لأي سيرفر.
           </p>
           <div className="mt-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/60 p-3 text-[11px] text-neutral-600 dark:text-neutral-400 space-y-1">
@@ -517,7 +517,7 @@ export default function DownloadsPage() {
           <div className="flex items-start justify-between gap-3 mb-3">
             <div>
               <h3 className="font-extrabold text-sm text-neutral-900 dark:text-neutral-100">تقدّمك الكلي</h3>
-              <p className="text-xs text-neutral-500 mt-0.5">من كل المحتوى المتاح</p>
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">من كل المحتوى المتاح</p>
             </div>
             <button
               onClick={() => void refresh()}
@@ -530,18 +530,18 @@ export default function DownloadsPage() {
             <p className="text-3xl font-extrabold text-primary-700 dark:text-primary-300"><Percent value={progress.percent} /></p>
             <div className="flex-1"><ProgressBar value={progress.percent} size="md" /></div>
           </div>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 py-2">
+          <div className="grid grid-cols-3 gap-2 text-center sm:gap-3">
+            <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 px-1 py-2">
               <p className="font-extrabold text-neutral-900 dark:text-white">{formatCount(progress.completedEpisodes)}</p>
-              <p className="text-[10px] text-neutral-500">مكتملة</p>
+              <p className="text-[11px] text-neutral-600 dark:text-neutral-400">مكتملة</p>
             </div>
-            <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 py-2">
+            <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 px-1 py-2">
               <p className="font-extrabold text-neutral-900 dark:text-white">{formatCount(progress.startedEpisodes)}</p>
-              <p className="text-[10px] text-neutral-500">بدأتها</p>
+              <p className="text-[11px] text-neutral-600 dark:text-neutral-400">بدأتها</p>
             </div>
-            <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 py-2">
+            <div className="rounded-xl bg-neutral-50 dark:bg-neutral-800/60 px-1 py-2">
               <p className="font-extrabold text-neutral-900 dark:text-white">{formatDuration(progress.listenedSeconds)}</p>
-              <p className="text-[10px] text-neutral-500">مدة التقدّم</p>
+              <p className="text-[11px] text-neutral-600 dark:text-neutral-400">مدة التقدّم</p>
             </div>
           </div>
           {progress.perHost.length > 0 && (
@@ -570,7 +570,7 @@ export default function DownloadsPage() {
       </div>
 
       {(active.length > 0 || finished.length > 0) && (
-        <p className="text-center text-xs text-neutral-400 mt-5 flex items-center justify-center gap-1">
+        <p className="text-center text-xs text-neutral-500 dark:text-neutral-400 mt-5 flex items-center justify-center gap-1">
           <Download size={13} /> كل التنزيلات محفوظة على جهازك وتشتغل حتى من غير إنترنت.
           <Clock size={13} className="mr-2" />
         </p>

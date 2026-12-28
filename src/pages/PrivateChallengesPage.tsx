@@ -319,7 +319,7 @@ export default function PrivateChallengesPage() {
             <h2 className="text-lg font-bold text-neutral-900 dark:text-white">دعوة إلى مجموعة خاصة</h2>
           </div>
           {previewLoading ? (
-            <p className="mt-3 text-sm text-neutral-500">جارٍ التحقق من الدعوة...</p>
+            <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-400">جارٍ التحقق من الدعوة...</p>
           ) : previewError ? (
             <p className="mt-3 text-sm text-error-700 dark:text-error-300">{previewError}</p>
           ) : preview && !preview.found ? (
@@ -488,7 +488,7 @@ export default function PrivateChallengesPage() {
         </Card>
       ) : groups.length === 0 ? (
         <Card className="py-10 text-center">
-          <UsersRound size={34} className="mx-auto mb-3 text-neutral-400" />
+          <UsersRound size={34} className="mx-auto mb-3 text-neutral-500 dark:text-neutral-400" />
           <h3 className="font-bold text-neutral-900 dark:text-white">لسه ما انضممتش لمجموعة</h3>
           <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
             أنشئ مجموعة وادعُ أصحابك، أو افتح رابط دعوة وصلك.
@@ -544,7 +544,7 @@ export default function PrivateChallengesPage() {
                   <div className="mt-4">
                     <div className="mb-2 flex items-center justify-between">
                       <h4 className="text-sm font-bold text-neutral-800 dark:text-neutral-200">ترتيب داعم</h4>
-                      <span className="text-[11px] text-neutral-500">عدد المهام المكتملة فقط</span>
+                      <span className="text-[11px] text-neutral-600 dark:text-neutral-400">عدد المهام المكتملة فقط</span>
                     </div>
                     <div className="space-y-2">
                       {group.members.map((member) => (
@@ -568,7 +568,7 @@ export default function PrivateChallengesPage() {
                             )}
                           </div>
                           {!member.activityHidden && member.completedTasks === 0 && (
-                            <span className="text-[11px] text-neutral-400">ابدأ وقت ما يناسبك</span>
+                            <span className="text-[11px] text-neutral-500 dark:text-neutral-400">ابدأ وقت ما يناسبك</span>
                           )}
                         </div>
                       ))}

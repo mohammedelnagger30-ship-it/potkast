@@ -19,7 +19,7 @@ export function HeroDemo() {
   const { currentTime, duration } = useAudioProgress();
   const [previews, setPreviews] = useState<(Episode & { podcast?: Podcast })[]>([]);
   const [previewIndex, setPreviewIndex] = useState(0);
-  const [loadingPreview, setLoadingPreview] = useState(true);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const heroViewed = useRef(false);
   const demoThresholdTracked = useRef(false);
   const preview = previews[previewIndex] || null;
@@ -100,6 +100,9 @@ export function HeroDemo() {
           <div className="pointer-events-none absolute -end-10 -top-16 h-48 w-48 rounded-full bg-primary-500/15 blur-3xl" />
           <div className="flex items-center gap-4">
             <div className="relative flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary-700/40 ring-1 ring-white/10">
+              {loadingPreview && (
+                <span className="absolute inset-0 animate-pulse bg-white/10" aria-hidden="true" />
+              )}
               <img
                 src={previewCover}
                 alt=""
@@ -113,7 +116,7 @@ export function HeroDemo() {
             </div>
             <div className="relative min-w-0 flex-1">
               <p
-                className="line-clamp-1 font-display text-base font-extrabold sm:text-lg"
+                className="line-clamp-2 font-display text-base font-bold leading-snug sm:text-lg"
                 dir="auto"
                 title={preview?.title || 'استمع إلى حلقة حقيقية'}
               >
@@ -132,7 +135,7 @@ export function HeroDemo() {
                 <button
                   type="button"
                   onClick={() => changePreview(-1)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-white/80 hover:bg-white/10"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 text-white/80 transition hover:border-white/30 hover:bg-white/10 active:scale-95"
                   aria-label="الحلقة المميزة السابقة"
                 >
                   <ArrowRight size={16} />
@@ -140,7 +143,7 @@ export function HeroDemo() {
                 <button
                   type="button"
                   onClick={() => changePreview(1)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-white/80 hover:bg-white/10"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 text-white/80 transition hover:border-white/30 hover:bg-white/10 active:scale-95"
                   aria-label="الحلقة المميزة التالية"
                 >
                   <ArrowLeft size={16} />
@@ -178,7 +181,7 @@ export function HeroDemo() {
               </div>
               <span className="absolute top-0 h-full w-0.5 bg-accent-300" style={{ insetInlineStart: `${THRESHOLD}%` }} aria-hidden="true" />
             </div>
-            <div className="mt-2 flex items-center justify-between text-xs font-semibold text-neutral-400">
+            <div className="mt-2 flex items-center justify-between text-xs font-semibold text-neutral-500 dark:text-neutral-400">
               <span>البداية</span>
               <span>عتبة الاكتمال <Percent value={THRESHOLD} /></span>
             </div>

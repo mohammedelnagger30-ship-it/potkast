@@ -92,6 +92,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (meta) meta.content = activeTheme.primary[theme === 'dark' ? 900 : 600];
 
+    const cap = (window as Window & {
+      Capacitor?: {
+        isNativePlatform?: () => boolean;
+        Plugins?: {
+          SystemBars?: { setStyle?: (opts: { style: 'DARK' | 'LIGHT' }) => Promise<void> };
+          SystemTheme?: { apply?: (opts: { dark: boolean; color: string }) => Promise<void> };
+        };
+      };
+    }).Capacitor;
+    if (cap?.isNativePlatform?.()) {
+      const dark = theme === 'dark';
+      if (cap.Plugins?.SystemTheme?.apply) {
+        void cap.Plugins.SystemTheme.apply({
+          dark,
+          color: dark ? '#0A0A0A' : '#FAFAFA',
+        }).catch(() => undefined);
+      } else {
+        void cap.Plugins?.SystemBars?.setStyle?.({
+          style: dark ? 'DARK' : 'LIGHT',
+        })?.catch(() => undefined);
+      }
+    }
+
     try {
       localStorage.setItem(THEME_KEY, theme);
       localStorage.setItem(COLOR_KEY, colorTheme);

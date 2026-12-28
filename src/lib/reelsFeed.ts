@@ -1,4 +1,5 @@
 ﻿import type { PlayableVideo } from '@/context/VideoPlayerContext';
+import { isRemovedHostSlug } from '@/lib/hostAliases';
 
 /**
  * Builds the vertical "ريلز صدى" feed from video catalogues that were already
@@ -34,7 +35,6 @@ const SLUG_TOPIC: Record<string, ReelTopicId> = {
   'ahmed-abdelmoneim': 'faith',
   'hazem-shouman': 'faith',
   'alaa-hamed': 'faith',
-  'abdulhamid-almuhajir': 'faith',
   'osama-gad': 'faith',
   'ilm-yunfa': 'faith',
   mujtama: 'faith',
@@ -160,16 +160,15 @@ export async function loadReelsFeed(refresh = false): Promise<PlayableVideo[] | 
   if (!refresh && inFlightFeed) return inFlightFeed.promise;
 
   const promise = (async () => {
-    const [hesham, immigrant, hegazy, muhajir, hostVideosMod, featuredVideosMod] = await Promise.all([
+    const [hesham, immigrant, hegazy, hostVideosMod, featuredVideosMod] = await Promise.all([
       import('@/lib/heshamEsmatVideos'),
       import('@/lib/theImmigrantVideos'),
       import('@/lib/ebrahimHegazyVideos'),
-      import('@/lib/abdulhamidAlmuhajirVideos'),
       import('@/lib/hostVideos'),
       import('@/lib/featuredHostVideos'),
     ]);
 
-    const featured: FeedSource[] = [
+    const featured: FeedSource[] = ([
       {
         slug: 'hesham-esmat',
         name: 'هشام عصمت',
@@ -188,13 +187,7 @@ export async function loadReelsFeed(refresh = false): Promise<PlayableVideo[] | 
         url: hegazy.EBRAHIM_HEGAZY_YOUTUBE_CHANNEL,
         videos: hegazy.EBRAHIM_HEGAZY_VIDEOS,
       },
-      {
-        slug: 'abdulhamid-almuhajir',
-        name: 'عبدالحميد المهاجر',
-        url: muhajir.ABDULHAMID_ALMUHAJIR_YOUTUBE_CHANNEL,
-        videos: muhajir.ABDULHAMID_ALMUHAJIR_VIDEOS,
-      },
-    ];
+    ] as FeedSource[]).filter((s) => !isRemovedHostSlug(s.slug));
 
     const featuredPresenters: FeedSource[] = Object.entries(featuredVideosMod.FEATURED_HOST_VIDEO_COLLECTIONS)
       .map(([slug, collection]) => ({

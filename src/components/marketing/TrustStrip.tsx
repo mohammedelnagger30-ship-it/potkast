@@ -66,10 +66,16 @@ export function TrustStrip() {
       aria-busy={loading}
       className="border-y border-neutral-200 bg-white/60 dark:border-neutral-800 dark:bg-neutral-900/40"
     >
-      <div className="mx-auto grid max-w-[1280px] grid-cols-3 gap-4 px-5 py-7 sm:px-8 sm:py-8">
-        <Stat label="حلقة" value={stats.episodes} loading={loading} />
-        <Stat label="بودكاست" value={stats.podcasts} loading={loading} />
-        <Stat label="مقدم" value={stats.hosts} loading={loading} />
+      <div className="mx-auto grid max-w-[1280px] grid-cols-3 px-5 py-7 sm:px-8 sm:py-8">
+        <div className="border-e border-neutral-200 dark:border-neutral-800">
+          <Stat label="حلقة" value={stats.episodes} loading={loading} />
+        </div>
+        <div className="border-e border-neutral-200 dark:border-neutral-800">
+          <Stat label="بودكاست" value={stats.podcasts} loading={loading} />
+        </div>
+        <div>
+          <Stat label="مقدم" value={stats.hosts} loading={loading} />
+        </div>
       </div>
     </section>
   );

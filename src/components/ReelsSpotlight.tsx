@@ -41,7 +41,7 @@ export function ReelsSpotlight({ compact = false }: { compact?: boolean }) {
       </div>
 
       <div className="relative grid items-center gap-8 px-5 py-8 sm:px-8 sm:py-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-6">
-        <div className="order-2 lg:order-1">
+        <div className="order-2 min-w-0 lg:order-1">
           <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-extrabold text-white/85 backdrop-blur">
             <Sparkles size={13} className="text-accent-300" />
             جديد · فيديو عمودي غامر
@@ -97,11 +97,13 @@ export function ReelsSpotlight({ compact = false }: { compact?: boolean }) {
             the teaser stays a short banner above today's plan. */}
         <div
           aria-hidden="true"
-          className={`order-1 items-center justify-center gap-3 lg:order-2 lg:justify-end ${
+          className={`order-1 min-w-0 items-center justify-center gap-2 sm:gap-3 lg:order-2 lg:justify-end ${
             compact ? 'hidden sm:flex' : 'flex'
           }`}
         >
-          <ReelFrame rotate="-rotate-6" scale="scale-90" delay="0s" accent="from-primary-500/70" />
+          <div className="hidden min-[360px]:block">
+            <ReelFrame rotate="-rotate-6" scale="scale-90" delay="0s" accent="from-primary-500/70" />
+          </div>
           <ReelFrame rotate="rotate-2" scale="scale-100" delay="0.15s" accent="from-accent-500/70" featured />
           <ReelFrame rotate="rotate-8" scale="scale-90" delay="0.3s" accent="from-primary-400/70" />
         </div>

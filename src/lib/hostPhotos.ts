@@ -17,6 +17,9 @@ const HOST_PHOTO_OVERRIDES: Record<string, string> = {
     'https://yt3.googleusercontent.com/-YrMDErnvI8v3sbcxybrGeXGDgG9gek4J4ox4jnHPvW9JPVwLG20TJxA_jTwbkEDoZWrK37UJA=s900-c-k-c0x00ffffff-no-rj',
   'ahmed-abdelmoneim':
     'https://raw.githubusercontent.com/dev-fos/islampodcast/main/%D8%A3%D8%AD%D9%85%D8%AF-%D8%B9%D8%A8%D8%AF%D8%A7%D9%84%D9%85%D9%86%D8%B9%D9%85/a-abdelmonem.jpg',
+  // unavatar.io intermittently 404s for X avatars (and wsrv.nl caches the
+  // failure), so the verified portrait is bundled with the app instead.
+  'mohamed-saadani': '/images/mohamed-saadani-portrait.jpg',
 };
 
 const HOST_PHOTO_FALLBACKS: Record<string, string> = {};

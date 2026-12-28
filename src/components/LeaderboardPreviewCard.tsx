@@ -11,7 +11,7 @@ function MiniRank({ rank }: { rank: number }) {
   if (rank === 1) return <Crown size={16} className="text-yellow-500" aria-label="المركز الأول" />;
   if (rank === 2) return <Medal size={16} className="text-slate-400" aria-label="المركز الثاني" />;
   if (rank === 3) return <Medal size={16} className="text-orange-600" aria-label="المركز الثالث" />;
-  return <span className="text-xs font-extrabold text-neutral-400">{rank}</span>;
+  return <span className="text-xs font-extrabold text-neutral-500 dark:text-neutral-400">{rank}</span>;
 }
 
 export function LeaderboardPreviewCard({ className = '' }: { className?: string } = {}) {
@@ -33,11 +33,11 @@ export function LeaderboardPreviewCard({ className = '' }: { className?: string 
   return (
     <Card className={`overflow-hidden border-primary-200 bg-gradient-to-br from-primary-50 to-white dark:border-primary-900/40 dark:from-primary-950/30 dark:to-neutral-900 ${className}`.trim()}>
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-primary-600 text-white flex items-center justify-center flex-shrink-0">
             <Trophy size={22} />
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="font-extrabold text-neutral-900 dark:text-white">ترتيبك بين المتصدّرين</h3>
             <p className="text-sm text-neutral-600 dark:text-neutral-300">
               {board
@@ -54,7 +54,7 @@ export function LeaderboardPreviewCard({ className = '' }: { className?: string 
         </div>
         <Link
           to="/leaderboard"
-          className="flex items-center gap-1 rounded-xl bg-white/80 dark:bg-neutral-800/70 px-3 py-2 text-xs font-bold text-primary-700 dark:text-primary-300 hover:bg-white dark:hover:bg-neutral-800 transition-all"
+          className="flex shrink-0 items-center gap-1 rounded-xl bg-white/80 dark:bg-neutral-800/70 px-3 py-2 text-xs font-bold text-primary-700 dark:text-primary-300 hover:bg-white dark:hover:bg-neutral-800 transition-all"
         >
           اللوحة كاملة <ArrowLeft size={14} />
         </Link>
@@ -87,7 +87,7 @@ export function LeaderboardPreviewCard({ className = '' }: { className?: string 
           ))}
         </div>
       ) : (
-        <p className="mt-4 text-sm text-neutral-500">جارٍ تجهيز الترتيب...</p>
+        <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-400">جارٍ تجهيز الترتيب...</p>
       )}
 
       {me && (

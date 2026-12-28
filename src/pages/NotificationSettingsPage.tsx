@@ -177,7 +177,7 @@ export default function NotificationSettingsPage() {
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                 settings?.push_enabled
                   ? 'bg-success-100 dark:bg-success-900/30 text-success-600'
-                  : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-400'
+                  : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400'
               }`}>
                 {settings?.push_enabled ? <Bell size={20} /> : <BellOff size={20} />}
               </div>
@@ -335,7 +335,7 @@ export default function NotificationSettingsPage() {
 
           <div>
             <p className="mb-2 text-xs font-bold text-neutral-500 dark:text-neutral-400">إيقاف مؤقت</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex flex-wrap gap-2">
               {[
                 { label: 'يوم واحد', days: 1 },
                 { label: 'أسبوع', days: 7 },
@@ -357,7 +357,7 @@ export default function NotificationSettingsPage() {
 
           <div>
             <p className="mb-2 text-xs font-bold text-neutral-500 dark:text-neutral-400">أعد تذكيري لاحقاً</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex flex-wrap gap-2">
               {[30, 60, 180].map((minutes) => (
                 <button
                   key={minutes}
@@ -439,7 +439,7 @@ export default function NotificationSettingsPage() {
           })}
         </div>
         {(settings?.categories || []).length === 0 && (
-          <p className="text-xs text-neutral-400 mt-3">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-3">
             لم تختر مجالات محددة — ستظهر نصائح من كل المجالات
           </p>
         )}

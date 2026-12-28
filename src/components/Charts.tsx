@@ -191,7 +191,7 @@ export function CalendarHeatmap({ days }: { days: HeatmapDay[] }) {
           {weeks.map((_, wi) => {
             const label = monthLabels.find((m) => m.weekIndex === wi);
             return (
-              <div key={wi} className="w-5 text-[9px] text-neutral-400 text-center">
+              <div key={wi} className="w-5 text-[9px] text-neutral-500 dark:text-neutral-400 text-center">
                 {label?.label || ''}
               </div>
             );
@@ -210,7 +210,7 @@ export function CalendarHeatmap({ days }: { days: HeatmapDay[] }) {
             </div>
           ))}
         </div>
-        <div className="flex items-center gap-1.5 mt-3 text-xs text-neutral-400">
+        <div className="flex items-center gap-1.5 mt-3 text-xs text-neutral-500 dark:text-neutral-400">
           <span>أقل</span>
           {levelColors.map((c, i) => (
             <div key={i} className={`w-3 h-3 rounded-sm ${c}`} />

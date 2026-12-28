@@ -6,7 +6,7 @@ export function FeaturesBento() {
   return (
     <section id="features" className="mx-auto max-w-[1280px] scroll-mt-24 px-5 py-20 sm:px-8 sm:py-24">
       <div className="mb-10 max-w-2xl">
-        <p className="mb-3 text-sm font-extrabold text-primary-700 dark:text-primary-400">المزايا</p>
+        <p className="section-kicker">المزايا</p>
         <h2 className="font-display text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-white sm:text-4xl">أدوات صغيرة، أثر يمكن رؤيته</h2>
         <p className="mt-3 text-base leading-arabic text-neutral-700 dark:text-neutral-300">
           كل ميزة هنا مبنية على حدث حقيقي في حسابك: استماع، مهمة، إنجاز، أو تذكير اخترته أنت.

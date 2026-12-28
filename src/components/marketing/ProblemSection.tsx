@@ -6,7 +6,7 @@ export function ProblemSection() {
     <section className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8 sm:py-24">
       <div className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr]">
         <div>
-          <p className="mb-4 text-sm font-extrabold text-primary-700 dark:text-primary-400">المشكلة التي نعرفها جميعاً</p>
+          <p className="section-kicker">المشكلة التي نعرفها جميعاً</p>
           <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-neutral-900 dark:text-white sm:text-4xl">
             نسمع كثيراً،
             <span className="mt-1 block text-primary-700 dark:text-primary-400">ونطبّق قليلاً.</span>
@@ -22,7 +22,7 @@ export function ProblemSection() {
               <Headphones size={20} className="text-primary-700 dark:text-primary-400" aria-hidden="true" />
               <span className="font-bold text-neutral-900 dark:text-white">استماع</span>
             </div>
-            <ArrowLeft size={22} className="text-neutral-400" aria-hidden="true" />
+            <ArrowLeft size={22} className="text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
             <div className="flex items-center gap-3 rounded-2xl bg-accent-50 px-4 py-3 dark:bg-accent-900/20">
               <PenLine size={20} className="text-accent-700 dark:text-accent-300" aria-hidden="true" />
               <span className="font-bold text-neutral-900 dark:text-white">تطبيق</span>

@@ -32,10 +32,11 @@ const RULES = [
 /** The strongest differentiator, explained plainly and without invention. */
 export function MeasuredListening() {
   return (
-    <section id="measured" className="scroll-mt-24 bg-primary-900 py-20 text-white dark:bg-primary-950 sm:py-24">
+    <section id="measured" className="relative scroll-mt-24 overflow-hidden bg-primary-900 py-20 text-white dark:bg-primary-950 sm:py-24">
+      <div className="pointer-events-none absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.14)_1px,transparent_0)] [background-size:24px_24px]" aria-hidden="true" />
       <div className="mx-auto grid max-w-[1280px] gap-12 px-5 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
-        <div>
-          <p className="mb-3 text-sm font-extrabold text-primary-200">الاستماع المحسوب</p>
+        <div className="relative">
+          <p className="mb-3 inline-flex min-h-7 items-center rounded-full border border-primary-300/20 bg-white/10 px-3 text-sm font-extrabold text-primary-100">الاستماع المحسوب</p>
           <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">لا عدّاد يتحرك من تلقاء نفسه</h2>
           <p className="mt-6 text-lg leading-arabic text-white">
             نقول لك بالضبط كيف نحسب الاستماع، لأن هذه هي القاعدة التي تُبنى عليها كل رقم في حسابك.

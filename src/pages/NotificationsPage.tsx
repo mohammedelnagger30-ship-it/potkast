@@ -226,7 +226,7 @@ export default function NotificationsPage() {
 
       <div className="mb-4 space-y-3">
         <div className="relative">
-          <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+          <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
           <input
             type="search"
             value={query}
@@ -290,7 +290,7 @@ export default function NotificationsPage() {
               >
                 <div className={`flex-shrink-0 w-11 h-11 rounded-2xl flex items-center justify-center ${
                   n.read
-                    ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-400'
+                    ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400'
                     : 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
                 }`}>
                   <Icon size={20} />
@@ -303,18 +303,18 @@ export default function NotificationsPage() {
                   {n.body && (
                     <p className="text-sm text-neutral-500 dark:text-neutral-400 break-words">{n.body}</p>
                   )}
-                  <p className="text-xs text-neutral-400 dark:text-neutral-500 mt-1">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
                     {formatRelativeTime(n.created_at)}
                   </p>
                   <div className="flex items-center gap-3 mt-1.5">
-                    <span className="text-[11px] font-semibold text-primary-500">
+                    <span className="text-[11px] font-semibold text-primary-600 dark:text-primary-400">
                       {typeLabels[n.type] || n.type}
                     </span>
                     {n.link && (
                       <Link
                         to={n.link}
                         onClick={() => { if (!n.read) void markAsRead(n.id); }}
-                        className="text-[11px] font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                        className="inline-flex min-h-9 items-center text-[11px] font-bold text-primary-600 dark:text-primary-400 hover:underline"
                       >
                         افتح {destinationLabel(n.link)} ←
                       </Link>
@@ -325,7 +325,7 @@ export default function NotificationsPage() {
                   {!n.read && (
                     <button
                       onClick={() => markAsRead(n.id)}
-                      className="text-xs text-primary-600 dark:text-primary-400 font-semibold hover:underline"
+                      className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-xs text-primary-600 dark:text-primary-400 font-semibold hover:underline"
                       title="تعليم كمقروء"
                     >
                       <Check size={16} />
@@ -333,7 +333,7 @@ export default function NotificationsPage() {
                   )}
                   <button
                     onClick={() => deleteNotification(n.id)}
-                    className="text-neutral-400 hover:text-error-500 transition-colors"
+                    className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-error-500 transition-colors"
                     title="حذف"
                   >
                     <Trash2 size={16} />
@@ -355,13 +355,13 @@ export default function NotificationsPage() {
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-20 h-20 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-4">
+          <div className="w-20 h-20 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-4">
             {notifications.length > 0 ? <Search size={36} /> : <Inbox size={36} />}
           </div>
           <h3 className="text-lg font-bold text-neutral-600 dark:text-neutral-300">
             {notifications.length > 0 ? 'لا توجد نتائج مطابقة' : 'لا توجد إشعارات'}
           </h3>
-          <p className="text-sm text-neutral-400 mt-1">
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
             {notifications.length > 0 ? 'جرّب تغيير الفلاتر أو مسح البحث' : 'ستظهر إشعاراتك هنا عند وصولها'}
           </p>
         </div>

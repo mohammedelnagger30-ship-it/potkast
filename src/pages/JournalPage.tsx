@@ -815,12 +815,12 @@ export default function JournalPage() {
                   setSelectedDate(null);
                   setRange('all');
                 }}
-                className="text-xs font-semibold text-primary-600 dark:text-primary-400 hover:underline"
+                className="inline-flex min-h-9 items-center text-xs font-semibold text-primary-600 dark:text-primary-400 hover:underline"
               >
                 كل الأيام
               </button>
             </div>
-            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+            <div className="grid grid-cols-7 gap-1 sm:gap-2">
               {lastSevenDays.map((day) => {
                 const dayEntries = entriesByDate.get(day) || [];
                 const isSelected = selectedDate === day;
@@ -835,7 +835,7 @@ export default function JournalPage() {
                         : 'border-neutral-100 dark:border-neutral-800 hover:border-primary-300 dark:hover:border-primary-700'
                     }`}
                   >
-                    <span className="block text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
+                    <span className="block text-[11px] leading-tight text-neutral-500 dark:text-neutral-400 truncate">
                       {dateFromKey(day).toLocaleDateString('ar-EG', { weekday: 'short' })}
                     </span>
                     <span className="block text-sm font-extrabold text-neutral-800 dark:text-neutral-100">
@@ -976,7 +976,7 @@ export default function JournalPage() {
                             {podcast?.title || 'البودكاست'}
                           </Link>
                         ) : (
-                          <span className="text-xs font-bold text-neutral-500">حلقة صوتية</span>
+                          <span className="text-xs font-bold text-neutral-600 dark:text-neutral-400">حلقة صوتية</span>
                         )}
                         <p className="mt-0.5 truncate text-sm font-extrabold text-neutral-900 dark:text-white">
                           {episode?.title || 'حلقة غير متاحة'}
@@ -1032,7 +1032,7 @@ export default function JournalPage() {
                               </button>
                               <button
                                 onClick={() => setConfirmDeleteEpisodeNoteId(null)}
-                                className="text-xs font-bold text-neutral-500 hover:underline"
+                                className="text-xs font-bold text-neutral-600 dark:text-neutral-400 hover:underline"
                               >
                                 تراجع
                               </button>
@@ -1108,7 +1108,7 @@ export default function JournalPage() {
                           className={`px-2.5 py-2 rounded-xl text-xs font-semibold transition-all ${
                             form.mood === key
                               ? `${meta.color} ring-2 ring-primary-400 ring-offset-1 dark:ring-offset-neutral-900`
-                              : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500'
+                              : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
                           }`}
                         >
                           <span className="text-base ml-1">{meta.emoji}</span>
@@ -1229,13 +1229,13 @@ export default function JournalPage() {
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-neutral-500">المزاج</span>
+              <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">المزاج</span>
               <button
                 onClick={() => setMoodFilter('all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   moodFilter === 'all'
                     ? 'bg-neutral-800 text-white dark:bg-neutral-200 dark:text-neutral-900'
-                    : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500'
+                    : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
                 }`}
               >
                 الكل
@@ -1246,10 +1246,10 @@ export default function JournalPage() {
                   <button
                     key={key}
                     onClick={() => setMoodFilter(moodFilter === key ? 'all' : key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       moodFilter === key
                         ? `${meta.color} ring-2 ring-primary-400 ring-offset-1 dark:ring-offset-neutral-900`
-                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500'
+                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
                     }`}
                   >
                     <span className="ml-1">{meta.emoji}</span>
@@ -1264,10 +1264,10 @@ export default function JournalPage() {
                   <button
                     key={option.key}
                     onClick={() => setRange(option.key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       range === option.key
                         ? 'bg-primary-600 text-white'
-                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-700'
+                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700'
                     }`}
                   >
                     {option.label}
@@ -1352,7 +1352,7 @@ export default function JournalPage() {
                         </button>
                         <button
                           onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-lg px-3 py-1.5 text-xs font-bold text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300"
+                          className="rounded-lg px-3 py-1.5 text-xs font-bold text-neutral-600 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300"
                         >
                           إلغاء
                         </button>

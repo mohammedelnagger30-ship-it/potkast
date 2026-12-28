@@ -425,7 +425,7 @@ export function PlayerMomentsPanel({
                 type="button"
                 onClick={() => onComposerOpenChange(false)}
                 aria-label="إغلاق"
-                className="text-neutral-400 hover:text-neutral-600"
+                className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-600"
               >
                 <X size={15} />
               </button>
@@ -435,7 +435,7 @@ export function PlayerMomentsPanel({
               onChange={(e) => setNoteInput(e.target.value)}
               rows={2}
               placeholder="اكتب ملاحظة أو فكرة مميزة عند هذه اللحظة..."
-              className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-primary-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white resize-none"
+              className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:border-primary-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white resize-none"
             />
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <button
@@ -474,7 +474,7 @@ export function PlayerMomentsPanel({
                 type="button"
                 onClick={() => setActionMode(null)}
                 aria-label="إغلاق"
-                className="text-neutral-400 hover:text-neutral-600"
+                className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-600"
               >
                 <X size={15} />
               </button>
@@ -488,14 +488,14 @@ export function PlayerMomentsPanel({
                   ? 'اكتب القاعدة أو الفكرة التي تريد تثبيتها...'
                   : 'اكتب خطوة عملية واضحة ستطبقها...'
               }
-              className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-primary-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white resize-none"
+              className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:border-primary-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-white resize-none"
             />
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => void handleSaveAction()}
                 disabled={savingAction}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-accent-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-accent-600 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-accent-500 px-3.5 py-1.5 text-xs font-bold text-accent-contrast hover:bg-accent-600 disabled:opacity-50"
               >
                 {savingAction ? <Loader2 size={13} className="animate-spin" /> : <Check size={14} />}
                 {actionMode === 'learning' ? 'حفظ التعلّم' : 'إضافة المهمة'}
@@ -515,9 +515,9 @@ export function PlayerMomentsPanel({
         {previousEpisodeReview && previousEpisodeReview.bookmarks.length > 0 && (
           <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/20">
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <History size={16} className="text-amber-600 dark:text-amber-400 shrink-0" />
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-extrabold text-amber-900 dark:text-amber-200">
                     مراجعة علامات الحلقة السابقة قبل المتابعة ({previousEpisodeReview.bookmarks.length})
                   </p>
@@ -530,7 +530,7 @@ export function PlayerMomentsPanel({
                 type="button"
                 onClick={onDismissPreviousReview}
                 aria-label="تمت المراجعة"
-                className="rounded-lg px-2 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/40"
+                className="min-h-9 rounded-lg px-3 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/40"
               >
                 تمت المراجعة
               </button>
@@ -594,7 +594,7 @@ export function PlayerMomentsPanel({
                         type="button"
                         onClick={() => void handleDeleteBookmark(bm.id)}
                         aria-label="حذف العلامة"
-                        className="rounded-lg p-1 text-neutral-400 hover:bg-error-50 hover:text-error-500 dark:hover:bg-error-900/20 shrink-0"
+                        className="rounded-lg p-1 text-neutral-500 dark:text-neutral-400 hover:bg-error-50 hover:text-error-500 dark:hover:bg-error-900/20 shrink-0"
                       >
                         <Trash2 size={14} />
                       </button>
@@ -671,7 +671,7 @@ export function PlayerMomentsPanel({
                 type="button"
                 onClick={onCancelTransition}
                 aria-label="إغلاق"
-                className="rounded-lg p-1 text-neutral-400 hover:text-neutral-700"
+                className="rounded-lg p-1 text-neutral-500 dark:text-neutral-400 hover:text-neutral-700"
               >
                 <X size={18} />
               </button>
@@ -704,7 +704,7 @@ export function PlayerMomentsPanel({
                     type="button"
                     onClick={() => void handleShareSnippet(bm.timestamp_seconds, bm.note)}
                     aria-label="مشاركة"
-                    className="rounded-lg p-1.5 text-neutral-400 hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-900/30 shrink-0"
+                    className="rounded-lg p-1.5 text-neutral-500 dark:text-neutral-400 hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-900/30 shrink-0"
                   >
                     <Share2 size={13} />
                   </button>

@@ -141,7 +141,7 @@ function createReportBlob(
 
   context.fillStyle = '#64748b';
   context.font = '18px sans-serif';
-  context.fillText('Sada · ملخصك يبقى على جهازك حتى تختار مشاركته', width - padding, y + 24);
+  context.fillText('صدى · ملخصك يبقى على جهازك حتى تختار مشاركته', width - padding, y + 24);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -211,7 +211,7 @@ function ReportPrintContent({
           <h2>اقتراح الأسبوع القادم</h2>
           <p>{getNextWeekPlan(report)}</p>
         </div>
-        <p className="weekly-report-print-footer">Sada · اختر بعناية ما تشاركه.</p>
+        <p className="weekly-report-print-footer">صدى · اختر بعناية ما تشاركه.</p>
       </div>
     </div>
   );
@@ -292,7 +292,7 @@ export function WeeklyProgressReport() {
       }
       await navigator.share({
         title: 'تقرير التقدم الأسبوعي',
-        text: 'ملخص تقدمي الأسبوعي في Sada',
+        text: 'ملخص تقدمي الأسبوعي في صدى',
         files: [file],
       });
     } catch (shareError) {
@@ -436,7 +436,7 @@ export function WeeklyProgressReport() {
                   );
                 })}
                 {report.learningPaths.length > 3 && (
-                  <p className="text-xs text-neutral-500">ومسارات أخرى: {report.learningPaths.length - 3}</p>
+                  <p className="text-xs text-neutral-600 dark:text-neutral-400">ومسارات أخرى: {report.learningPaths.length - 3}</p>
                 )}
               </div>
             )}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell, ChevronDown, LogOut, Moon, Search, Settings2, ShieldCheck,
   Sun, UserRound,
@@ -10,7 +10,7 @@ import { useAdminStatus } from '@/lib/admin';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import { BrandMark } from '@/components/BrandMark';
 import { formatCount } from '@/lib/formatNumber';
-import { webNavItems } from './navConfig';
+import { webNavItems, webNavItemsSignedIn } from './navConfig';
 
 /**
  * Website navigation. This is intentionally different from the APK shell:
@@ -22,12 +22,15 @@ export function WebHeader() {
   const { isAdmin } = useAdminStatus();
   const unread = useUnreadNotifications();
   const navigate = useNavigate();
+  const location = useLocation();
   const [query, setQuery] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const displayName = profile?.name?.trim() || user?.email?.split('@')[0] || 'صدى';
+  const headerNavItems = user ? webNavItemsSignedIn : webNavItems;
+  const isCatalogPage = location.pathname.startsWith('/podcasts') || location.pathname.startsWith('/hosts');
 
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
@@ -70,25 +73,35 @@ export function WebHeader() {
         first.focus();
       }
     };
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (accountMenuRef.current?.contains(target) || accountButtonRef.current?.contains(target)) return;
+      setAccountOpen(false);
+    };
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
   }, [accountOpen]);
 
+  // pt-[env(safe-area-inset-top)] clears the Android status bar / iOS notch (env is 0 on desktop web).
   return (
-    <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-white/85 backdrop-blur-xl dark:border-neutral-800/80 dark:bg-neutral-950/85">
+    <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-neutral-800/80 dark:bg-neutral-950/85">
       <div className="mx-auto flex h-[72px] w-full max-w-none items-center gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to="/" className="flex flex-shrink-0 items-center gap-2.5">
+        <Link to="/" className="flex min-h-11 flex-shrink-0 items-center gap-2.5 rounded-xl">
           <BrandMark tagline />
         </Link>
 
-        <nav aria-label="التنقل الرئيسي" className="hidden flex-1 items-center gap-1 lg:flex">
-          {webNavItems.map((item) => (
+        <nav aria-label="التنقل الرئيسي" className="hidden min-w-0 flex-1 items-center gap-1 xl:flex">
+          {headerNavItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
               end={item.path === '/'}
               className={({ isActive }) =>
-                `rounded-lg px-3 py-2 text-sm font-bold transition-colors ${
+                `flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 py-2 text-sm font-bold transition-colors ${
                   isActive
                     ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
                     : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white'
@@ -100,10 +113,10 @@ export function WebHeader() {
           ))}
         </nav>
 
-        <form onSubmit={submitSearch} role="search" className="mr-auto hidden w-56 xl:block">
+        {!isCatalogPage && <form onSubmit={submitSearch} role="search" className="mr-auto hidden w-56 xl:block">
           <label htmlFor="web-global-search" className="sr-only">ابحث في البودكاست</label>
           <div className="relative">
-            <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
             <input
               id="web-global-search"
               type="search"
@@ -113,7 +126,7 @@ export function WebHeader() {
               className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pr-9 pl-3 text-sm outline-none transition focus:border-primary-500 focus:bg-white focus:ring-2 focus:ring-primary-500/15 dark:border-neutral-800 dark:bg-neutral-900 dark:focus:bg-neutral-900"
             />
           </div>
-        </form>
+        </form>}
 
         <div className="flex flex-shrink-0 items-center gap-1 sm:gap-2">
           <button
@@ -149,7 +162,7 @@ export function WebHeader() {
               </Link>
               <Link
                 to="/auth?mode=signup"
-                className="inline-flex rounded-xl bg-primary-600 px-4 py-2 text-sm font-bold text-white hover:bg-primary-700"
+                className="inline-flex min-h-11 items-center rounded-xl bg-primary-600 px-4 py-2 text-sm font-bold text-white hover:bg-primary-700"
               >
                 ابدأ مجاناً
               </Link>
@@ -172,7 +185,7 @@ export function WebHeader() {
                   <UserRound size={16} />
                 )}
               </span>
-              <ChevronDown size={14} className={`hidden text-neutral-400 transition-transform sm:block ${accountOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown size={14} className={`hidden text-neutral-500 dark:text-neutral-400 transition-transform sm:block ${accountOpen ? 'rotate-180' : ''}`} />
             </button>
             {accountOpen && (
               <div
@@ -183,7 +196,7 @@ export function WebHeader() {
               >
                   <div className="border-b border-neutral-100 px-3 py-2.5 dark:border-neutral-800">
                     <p className="truncate text-sm font-extrabold text-neutral-900 dark:text-white" dir="auto">{displayName}</p>
-                    <p className="truncate text-[11px] text-neutral-400" dir="ltr">{user?.email}</p>
+                    <p className="truncate text-[11px] text-neutral-500 dark:text-neutral-400" dir="ltr">{user?.email}</p>
                   </div>
                   <NavLink role="menuitem" to="/profile" onClick={() => setAccountOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">
                     <UserRound size={17} /> الملف الشخصي
@@ -206,9 +219,9 @@ export function WebHeader() {
         </div>
       </div>
 
-      {/* Website section navigation on small screens; the APK uses a bottom bar instead. */}
-      <nav aria-label="أقسام الموقع" className="no-scrollbar flex gap-1 overflow-x-auto border-t border-neutral-100 px-4 py-2 lg:hidden dark:border-neutral-800/70">
-        {webNavItems.map((item) => (
+      {/* Website section navigation on small/medium screens; the APK uses a bottom bar instead. */}
+      <nav aria-label="أقسام الموقع" className="no-scrollbar flex gap-1 overflow-x-auto border-t border-neutral-100 px-4 py-2 xl:hidden dark:border-neutral-800/70">
+        {headerNavItems.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}

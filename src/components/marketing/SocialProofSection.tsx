@@ -75,7 +75,7 @@ export function SocialProofSection() {
         </p>
         <div
           aria-busy={stats.episodes === null || stats.podcasts === null || stats.hosts === null}
-          className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4"
+          className="mt-4 grid grid-cols-2 gap-0 divide-x divide-neutral-200 dark:divide-neutral-800 sm:grid-cols-4"
         >
           {proofItems.map((item) => (
             <div key={item.label} className="text-center">

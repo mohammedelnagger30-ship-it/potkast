@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { App as CapacitorApp } from '@capacitor/app';
 import { useAuth } from '@/context/AuthContext';
 import { syncMyTimezone } from '@/lib/appDate';
 import { supabase } from '@/lib/supabase';
@@ -47,6 +48,7 @@ const AdminPage = lazy(() => import('@/pages/AdminPage'));
 const FaqPage = lazy(() => import('@/pages/FaqPage'));
 const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'));
 const TermsPage = lazy(() => import('@/pages/TermsPage'));
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 function OnboardingGuard({
   children,
@@ -66,7 +68,11 @@ function OnboardingGuard({
     const returnTo = preserveReturnTo
       ? `${location.pathname}${location.search}`
       : undefined;
-    return <OnboardingPage returnTo={returnTo} />;
+    return (
+      <Suspense fallback={<AppLoading fullScreen label="جارٍ تجهيز رحلتك..." />}>
+        <OnboardingPage returnTo={returnTo} />
+      </Suspense>
+    );
   }
 
   return <>{children}</>;
@@ -128,6 +134,33 @@ function TimezoneSync() {
   return null;
 }
 
+function AndroidBackButtonHandler() {
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!isNativeApp) return undefined;
+    const handlePromise = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      const event = new CustomEvent('sada:back-button', { cancelable: true });
+      if (!window.dispatchEvent(event)) return;
+
+      const atRoot = location.pathname === '/' || location.pathname === '/auth';
+      if (!atRoot && canGoBack) {
+        window.history.back();
+        return;
+      }
+      void CapacitorApp.minimizeApp().catch(() => {
+        void CapacitorApp.exitApp().catch(() => undefined);
+      });
+    });
+
+    return () => {
+      void handlePromise.then((handle) => handle.remove()).catch(() => undefined);
+    };
+  }, [location.pathname]);
+
+  return null;
+}
+
 function AuthenticatedProviders({ children }: { children: ReactNode }) {
   return (
     <UpdateProvider>
@@ -145,6 +178,7 @@ function App() {
     <ErrorBoundary>
     <>
     <TimezoneSync />
+    <AndroidBackButtonHandler />
     <AudioPlayerProvider>
       <VideoPlayerProvider>
         <AuthenticatedProviders>
@@ -161,7 +195,9 @@ function App() {
         path="/onboarding"
         element={
           <ProtectedRoute>
-            <OnboardingPage />
+            <Suspense fallback={<AppLoading fullScreen label="جارٍ تجهيز رحلتك..." />}>
+              <OnboardingPage />
+            </Suspense>
           </ProtectedRoute>
         }
       />
@@ -199,7 +235,7 @@ function App() {
       <Route
         path="/challenges"
         element={
-          <ProtectedRoute preserveReturnTo>
+          <ProtectedRoute>
             <OnboardingGuard preserveReturnTo>
               <PrivateChallengesPage />
             </OnboardingGuard>
@@ -355,7 +391,7 @@ function App() {
       />
 
       {/* Fallback */}
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
           </Routes>
           </Suspense>
         </AuthenticatedProviders>

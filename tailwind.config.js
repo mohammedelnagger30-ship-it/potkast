@@ -34,7 +34,7 @@ export default {
           200: '#E7E5E4',
           300: '#D6D3D1',
           400: '#A8A29E',
-          500: '#78716C',
+          500: '#6E6863', // slightly darker than stone-500 so small meta text passes WCAG AA on off-white
           600: '#57534E',
           700: '#44403C',
           800: '#292524',
@@ -52,13 +52,14 @@ export default {
         glow: '0 0 20px rgb(var(--primary-600) / 0.18)',
       },
       animation: {
-        'fade-in': 'fadeIn 0.4s ease-out',
-        'fade-in-up': 'fadeInUp 0.5s ease-out',
+        'fade-in': 'fadeIn 0.16s ease-out',
+        'fade-in-up': 'fadeInUp 0.18s ease-out',
         'slide-in-right': 'slideInRight 0.3s ease-out',
         'slide-in-left': 'slideInLeft 0.3s ease-out',
         'scale-in': 'scaleIn 0.3s ease-out',
         'pulse-soft': 'pulseSoft 2s ease-in-out infinite',
         'reward-pop': 'rewardPop 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'bounce-slow': 'bounceSlow 2.4s ease-in-out infinite',
       },
       keyframes: {
         fadeIn: {
@@ -90,6 +91,10 @@ export default {
           '12%': { opacity: '1', transform: 'translateY(0) scale(1)' },
           '70%': { opacity: '1', transform: 'translateY(-4px) scale(1)' },
           '100%': { opacity: '0', transform: 'translateY(-28px) scale(0.96)' },
+        },
+        bounceSlow: {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-6px)' },
         },
       },
     },

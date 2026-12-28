@@ -106,7 +106,7 @@ export function ProfileIdentityCard({ compact = false }: { compact?: boolean }) 
         <button
           type="button"
           onClick={() => { setEditing((v) => !v); setMessage(null); }}
-          className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 px-3 py-1.5 text-xs font-bold transition-colors"
+          className="absolute top-4 left-4 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 px-3 py-1.5 text-xs font-bold transition-colors"
         >
           {editing ? <Check size={14} /> : <Pencil size={14} />}
           {editing ? 'إلغاء' : 'تعديل'}

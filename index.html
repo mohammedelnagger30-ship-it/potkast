@@ -137,33 +137,40 @@
       // No logo, app name, image or branding lives in this shell.
       (function () {
         var root = document.documentElement;
-        var read = function (key) {
-          try { return localStorage.getItem(key); } catch (e) { return null; }
+        var read = function (key, legacyKey) {
+          try {
+            var current = localStorage.getItem(key);
+            if (current !== null) return current;
+            return legacyKey ? localStorage.getItem(legacyKey) : null;
+          } catch (e) { return null; }
         };
 
-        var savedMode = read('nammy-theme');
+        var savedMode = read('sada-theme', 'nammy-theme');
         var dark = savedMode === 'dark' ||
           (!savedMode && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
         root.classList.toggle('dark', !!dark);
         root.style.colorScheme = dark ? 'dark' : 'light';
 
         var presets = {
-          emerald: ['#0F766E', '#D4A017'],
-          violet: ['#7C3AED', '#F43F5E'],
-          blue: ['#2563EB', '#D97706'],
-          rose: ['#E11D48', '#8B5CF6'],
-          sky: ['#0284C7', '#D4A017'],
-          amber: ['#D97706', '#0F766E']
+          emerald: ['#0F766E', '#D4A017', '#064E3B'],
+          violet: ['#7C3AED', '#F43F5E', '#4C1D95'],
+          blue: ['#2563EB', '#D97706', '#1E3A8A'],
+          rose: ['#E11D48', '#8B5CF6', '#881337'],
+          sky: ['#0284C7', '#D4A017', '#0C4A6E'],
+          amber: ['#D97706', '#0F766E', '#78350F']
         };
 
-        var savedTheme = read('nammy-color-theme');
-        var themeId = presets[savedTheme] || (savedTheme === 'custom' ? 'custom' : 'emerald');
-        var pair = presets[themeId] || presets.emerald;
+        var savedTheme = read('sada-color-theme', 'nammy-color-theme');
+        var themeId = presets[savedTheme] ? savedTheme : (savedTheme === 'custom' ? 'custom' : 'emerald');
+        var pair = (presets[themeId] || presets.emerald).slice();
 
         if (themeId === 'custom') {
           try {
-            var custom = JSON.parse(read('nammy-custom-colors') || '{}');
-            if (custom.primary) pair[0] = custom.primary;
+            var custom = JSON.parse(read('sada-custom-colors', 'nammy-custom-colors') || '{}');
+            if (custom.primary) {
+              pair[0] = custom.primary;
+              pair[2] = custom.primary;
+            }
             if (custom.accent) pair[1] = custom.accent;
           } catch (e) {}
         }
@@ -177,7 +184,7 @@
         root.style.setProperty('--boot-track', dark ? '#262626' : '#E5E5E5');
 
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.content = pair[0];
+        if (meta) meta.content = dark ? pair[2] : pair[0];
       })();
     </script>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

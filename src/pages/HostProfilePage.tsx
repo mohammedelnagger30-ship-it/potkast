@@ -24,7 +24,7 @@ import { PodcastCard } from '@/components/PodcastCard';
 import { DownloadButton } from '@/components/DownloadButton';
 import { OptimizedImage } from '@/components/OptimizedImage';
 import { hostCoverUrl, hostPhotoUrl } from '@/lib/hostPhotos';
-import { canonicalHostSlug } from '@/lib/hostAliases';
+import { canonicalHostSlug, isRemovedHostSlug } from '@/lib/hostAliases';
 import { podcastCoverUrl } from '@/lib/podcastArtwork';
 import { baselSurahFallbackArtUrl, surahArtUrl } from '@/lib/quranArtwork';
 import { byLatest, byPlays, bySeries } from '@/lib/episodeOrder';
@@ -106,11 +106,6 @@ let THE_IMMIGRANT_HOST: Host | null = null;
 let THE_IMMIGRANT_SOURCES: Array<{ url: string; label: string }> = [];
 let THE_IMMIGRANT_VIDEOS: VideoItem[] = [];
 let THE_IMMIGRANT_YOUTUBE_CHANNEL = '';
-let ABDULHAMID_ALMUHAJIR_SLUG = '';
-let ABDULHAMID_ALMUHAJIR_HOST: Host | null = null;
-let ABDULHAMID_ALMUHAJIR_SOURCES: Array<{ url: string; label: string }> = [];
-let ABDULHAMID_ALMUHAJIR_VIDEOS: VideoItem[] = [];
-let ABDULHAMID_ALMUHAJIR_YOUTUBE_CHANNEL = '';
 let ahmedCourseForEpisode = (episodeId: string): string => {
   void episodeId;
   return '';
@@ -226,16 +221,6 @@ async function loadCuratedHostData(slug: string) {
     THE_IMMIGRANT_SOURCES = profile.THE_IMMIGRANT_SOURCES;
     THE_IMMIGRANT_VIDEOS = videos.THE_IMMIGRANT_VIDEOS;
     THE_IMMIGRANT_YOUTUBE_CHANNEL = videos.THE_IMMIGRANT_YOUTUBE_CHANNEL;
-  } else if (slug === 'abdulhamid-almuhajir') {
-    const [profile, videos] = await Promise.all([
-      import('@/lib/abdulhamidAlmuhajir'),
-      import('@/lib/abdulhamidAlmuhajirVideos'),
-    ]);
-    ABDULHAMID_ALMUHAJIR_SLUG = profile.ABDULHAMID_ALMUHAJIR_SLUG;
-    ABDULHAMID_ALMUHAJIR_HOST = profile.ABDULHAMID_ALMUHAJIR_HOST;
-    ABDULHAMID_ALMUHAJIR_SOURCES = profile.ABDULHAMID_ALMUHAJIR_SOURCES;
-    ABDULHAMID_ALMUHAJIR_VIDEOS = videos.ABDULHAMID_ALMUHAJIR_VIDEOS;
-    ABDULHAMID_ALMUHAJIR_YOUTUBE_CHANNEL = videos.ABDULHAMID_ALMUHAJIR_YOUTUBE_CHANNEL;
   }
 }
 
@@ -267,6 +252,11 @@ export default function HostProfilePage() {
   useEffect(() => {
     const resolvedSlug = canonicalHostSlug(slug || '');
     let cancelled = false;
+    if (isRemovedHostSlug(resolvedSlug)) {
+      setHost(null);
+      setLoading(false);
+      return () => { cancelled = true; };
+    }
     void loadCuratedHostData(resolvedSlug).finally(() => {
       if (!cancelled) setCuratedRevision((revision) => revision + 1);
     });
@@ -278,18 +268,15 @@ export default function HostProfilePage() {
   const hostIsHegazy = host?.slug === EBRAHIM_HEGAZY_SLUG;
   const hostIsHesham = host?.slug === HESHAM_ESMAT_SLUG;
   const hostIsImmigrant = host?.slug === THE_IMMIGRANT_SLUG;
-  const hostIsAbdulhamid = host?.slug === ABDULHAMID_ALMUHAJIR_SLUG;
   // Only Ahmed and Basel have verified Quran recitations in Sada.
   const hostIsQuran = hostIsAhmed || hostIsBasel;
-  const hostIsVideoOnly = hostIsHesham || hostIsImmigrant || hostIsAbdulhamid;
+  const hostIsVideoOnly = hostIsHesham || hostIsImmigrant;
   const hostIsCurated = hostIsQuran || hostIsHegazy || hostIsVideoOnly;
   const hostVideoCollection = hostVideosFor(host?.slug);
   const hostVideoCount = hostIsHesham
     ? HESHAM_ESMAT_VIDEOS.length
     : hostIsImmigrant
       ? THE_IMMIGRANT_VIDEOS.length
-      : hostIsAbdulhamid
-        ? ABDULHAMID_ALMUHAJIR_VIDEOS.length
         : hostIsHegazy
           ? EBRAHIM_HEGAZY_VIDEOS.length
           : hostVideoCollection?.videos.length ?? 0;
@@ -366,9 +353,7 @@ export default function HostProfilePage() {
                 ? HESHAM_ESMAT_HOST
                 : resolvedSlug === 'the-immigrant'
                   ? THE_IMMIGRANT_HOST
-                  : resolvedSlug === 'abdulhamid-almuhajir'
-                    ? ABDULHAMID_ALMUHAJIR_HOST
-                    : resolvedSlug === 'mashhoor-aldubayan'
+                  : resolvedSlug === 'mashhoor-aldubayan'
                       ? MASHOOR_ALDUBAYAN_FALLBACK_HOST
                       : resolvedSlug === 'saja-aljulaud'
                         ? SAJA_ALJULAUD_FALLBACK_HOST
@@ -384,9 +369,8 @@ export default function HostProfilePage() {
       const isHegazy = hostRow.slug === EBRAHIM_HEGAZY_SLUG;
       const isHesham = hostRow.slug === HESHAM_ESMAT_SLUG || hostRow.slug === 'hesham-esmat';
       const isImmigrant = hostRow.slug === 'the-immigrant';
-      const isAbdulhamid = hostRow.slug === 'abdulhamid-almuhajir';
       const isCurated =
-        isAhmed || isBasel || isHegazy || isHesham || isImmigrant || isAbdulhamid;
+        isAhmed || isBasel || isHegazy || isHesham || isImmigrant;
       // The curated list works before the SQL migration is applied. Once the
       // episode_credits table exists, it becomes the source of truth and can
       // include future verified appearances without another app release.
@@ -526,7 +510,7 @@ export default function HostProfilePage() {
           if (ids.length > 0) {
             const { data: epData } = await supabase
               .from('episodes')
-              .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,source_podcast_id,source_podcast_title,source_podcast_cover')
+              .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url')
               .in('podcast_id', ids)
               .order('title', { ascending: true })
               .range(0, PAGE_SIZE - 1);
@@ -595,7 +579,7 @@ export default function HostProfilePage() {
       const offset = state.items.filter((e) => podMap.has(e.podcast_id)).length;
       const { data } = await supabase
         .from('episodes')
-        .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,source_podcast_id,source_podcast_title,source_podcast_cover')
+        .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url')
         .in('podcast_id', podIds)
         .order(order, { ascending: key === 'series' })
         .range(offset, offset + PAGE_SIZE - 1);
@@ -640,7 +624,7 @@ export default function HostProfilePage() {
       while (true) {
         const { data, error } = await supabase
           .from('episodes')
-          .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,source_podcast_id,source_podcast_title,source_podcast_cover')
+          .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url')
           .in('podcast_id', podIds)
           .order(order, { ascending: key === 'series' })
           .range(offset, offset + BULK_PAGE_SIZE - 1);
@@ -855,16 +839,16 @@ export default function HostProfilePage() {
           </div>
 
           {/* Stats row */}
-          <div className={`grid gap-2 mt-5 ${
+          <div className={`grid grid-cols-2 gap-2 mt-5 sm:gap-2.5 ${
             hostIsHesham
-              ? 'grid-cols-2 sm:grid-cols-4'
+              ? 'sm:grid-cols-4'
               : hostIsVideoOnly
-                ? 'grid-cols-3'
+                ? 'sm:grid-cols-3'
                 : hostIsQuran || hostHasPlaylistVideos
-                ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+                ? 'sm:grid-cols-3 lg:grid-cols-5'
                 : hostIsCurated
-                  ? 'grid-cols-3'
-                  : 'grid-cols-4'
+                  ? 'sm:grid-cols-3'
+                  : 'sm:grid-cols-4'
           }`}>
             {[
               {
@@ -894,7 +878,7 @@ export default function HostProfilePage() {
               <div key={i} className="flex flex-col items-center py-2.5 rounded-xl bg-neutral-50 dark:bg-neutral-800/60">
                 <s.icon size={16} className="text-primary-600 dark:text-primary-400 mb-1" />
                 <span className="text-sm font-extrabold text-neutral-900 dark:text-white">{s.value}</span>
-                <span className="text-[10px] text-neutral-500 dark:text-neutral-400">{s.label}</span>
+                <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{s.label}</span>
               </div>
             ))}
           </div>
@@ -1063,18 +1047,16 @@ export default function HostProfilePage() {
         </div>
       )}
 
-      {(hostIsImmigrant || hostIsAbdulhamid) && (
+            {hostIsImmigrant && (
         <div className="card-base p-5 mb-6 animate-fade-in-up">
-          <h2 className="font-extrabold text-neutral-900 dark:text-white mb-2">مصادر موثّقة ومحتوى على يوتيوب</h2>
+          <h2 className="font-extrabold text-neutral-900 dark:text-white mb-2">عن القناة وفيديوهاتها على يوتيوب</h2>
           <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
-            {hostIsImmigrant
-              ? 'قناة The Immigrant / المهاجر يقدّمها مصري مقيم في كندا منذ أكثر من 17 سنة، يناقش فيها تحديات الحياة اليومية والهجرة والعمل وتطوير الذات من واقع تجربته.'
-              : 'الشيخ عبدالحميد المهاجر خطيب حسيني من كربلاء المقدّسة، له محاضرات ودروس في الفقه واللغة والتفسير والآداب ومؤلفات في سيرة أهل البيت.'}
-            {' '}كل ما أضفناه هنا فيديوهات منشورة علناً على قناته الرسمية وتُشغّل بمشغّل يوتيوب الرسمي داخل صدى.
-            لم نجد ملفات صوت ثابتة منشورة باسمه، لذلك لا توجد حلقات صوت مختلقة ولا عدّاد استماع لهذه الفيديوهات.
+            قناة The Immigrant / المهاجر يقدّمها مصري مقيم في كندا منذ أكثر من 17 سنة، يناقش فيها تحديات الحياة اليومية والهجرة والعمل وتطوير الذات من واقع تجربته.
+            {' '}كل ما نعرضه هنا فيديوهات منشورة علناً على يوتيوب، تُشغّل بمشغّل يوتيوب الرسمي داخل صدى.
+            لا توجد ملفات صوت ثابتة منشورة باسم القناة يمكن تشغيلها هنا، لذلك لا تُضاف كحلقات صوت.
           </p>
           <div className="flex flex-wrap gap-2 mt-3">
-            {(hostIsImmigrant ? THE_IMMIGRANT_SOURCES : ABDULHAMID_ALMUHAJIR_SOURCES).map((source) => (
+            {THE_IMMIGRANT_SOURCES.map((source) => (
               <a
                 key={source.url}
                 href={source.url}
@@ -1121,17 +1103,6 @@ export default function HostProfilePage() {
           videos={THE_IMMIGRANT_VIDEOS}
           title="حلقاته على يوتيوب"
           description={`${THE_IMMIGRANT_VIDEOS.length} فيديو منشور على قناته الرسمية @helfeki76 — شاهد الفيديو أو بدّل إلى «صوت فقط» من المشغل، وليست حلقات صوت.`}
-        />
-      )}
-
-      {hostIsAbdulhamid && (
-        <YouTubeVideosSection
-          channelUrl={ABDULHAMID_ALMUHAJIR_YOUTUBE_CHANNEL}
-          channelName={host?.name_ar || 'عبدالحميد المهاجر'}
-          channelSlug={host?.slug || ABDULHAMID_ALMUHAJIR_SLUG}
-          videos={ABDULHAMID_ALMUHAJIR_VIDEOS}
-          title="محاضراته ومجالسه على يوتيوب"
-          description={`${ABDULHAMID_ALMUHAJIR_VIDEOS.length} فيديو منشور على قناته الرسمية @Al-muhajir — محاضرات ودروس ومجالس. شاهد الفيديو أو بدّل إلى «صوت فقط» من المشغل، وليست حلقات صوت.`}
         />
       )}
 
@@ -1313,7 +1284,7 @@ export default function HostProfilePage() {
 function EmptyState({ text }: { text: string }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
+      <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-3">
         <Mic size={28} />
       </div>
       <p className="text-neutral-500 dark:text-neutral-400 font-semibold">{text}</p>
@@ -1495,7 +1466,7 @@ function YouTubeVideosSection({
         </div>
       )}
 
-      <p className="mt-4 text-[11px] leading-relaxed text-neutral-400 dark:text-neutral-500">
+      <p className="mt-4 text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
         اضغط أي فيديو لتشغيله داخل صدى. من المشغل يمكنك التبديل بين «فيديو» و«صوت فقط»،
         واستكمال الاستماع أثناء تصفّح التطبيق.
       </p>
@@ -1602,7 +1573,7 @@ function QuranRecitationsSection({
                     : 'border-neutral-200 dark:border-neutral-700 bg-neutral-50/60 dark:bg-neutral-800/40'
                 }`}
               >
-                <span className="w-8 flex-shrink-0 text-center text-xs font-extrabold text-neutral-400">
+                <span className="w-8 flex-shrink-0 text-center text-xs font-extrabold text-neutral-500 dark:text-neutral-400">
                   {number !== undefined ? <bdi>{formatCount(number)}</bdi> : '—'}
                 </span>
                 {art && (
@@ -1877,7 +1848,7 @@ function FlatEpisodeList({
         </div>
       )}
       {!state.hasMore && state.items.length > 0 && (
-        <p className="text-center text-xs text-neutral-400 mt-3">
+        <p className="text-center text-xs text-neutral-500 dark:text-neutral-400 mt-3">
           تم عرض كل الحلقات (<bdi>{formatCount(state.items.length)}</bdi>) — كاملة.
         </p>
       )}
@@ -1903,7 +1874,7 @@ function EpisodeRow({
   return (
     <div className={`card-base p-4 flex items-center gap-4 transition-all ${isCurrent ? 'ring-2 ring-primary-500' : ''}`}>
       {number !== undefined && (
-        <span className="w-6 flex-shrink-0 text-center text-xs font-extrabold text-neutral-400">
+        <span className="w-6 flex-shrink-0 text-center text-xs font-extrabold text-neutral-500 dark:text-neutral-400">
           <bdi>{formatCount(number)}</bdi>
         </span>
       )}
@@ -1930,11 +1901,11 @@ function EpisodeRow({
         ))}
         <div className="flex items-center gap-3 mt-0.5">
           {ep.duration_seconds > 0 && (
-            <span className="text-xs text-neutral-400">{formatDuration(ep.duration_seconds)}</span>
+            <span className="text-xs text-neutral-500 dark:text-neutral-400">{formatDuration(ep.duration_seconds)}</span>
           )}
-          <span className="text-xs text-neutral-400">{formatRelativeTime(ep.published_at)}</span>
+          <span className="text-xs text-neutral-500 dark:text-neutral-400">{formatRelativeTime(ep.published_at)}</span>
           {showPlays && ep.plays_count > 0 && (
-            <span className="flex items-center gap-1 text-xs text-neutral-400">
+            <span className="flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
               <Headphones size={11} />
               {formatCount(ep.plays_count)}
             </span>

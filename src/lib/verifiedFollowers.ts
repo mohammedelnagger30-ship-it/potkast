@@ -76,11 +76,6 @@ export const VERIFIED_FOLLOWERS: Readonly<Record<string, VerifiedFollowers>> = {
     sourceUrl: 'https://www.youtube.com/@helfeki76',
     sourceLabel: 'قناته الرسمية على يوتيوب',
   },
-  'abdulhamid-almuhajir': {
-    count: 94800,
-    sourceUrl: 'https://www.youtube.com/@Al-muhajir',
-    sourceLabel: 'قناته الرسمية على يوتيوب',
-  },
 };
 
 type FollowerHost = Pick<

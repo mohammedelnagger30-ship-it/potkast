@@ -39,7 +39,7 @@ export function UpdatePrompt() {
           <button
             type="button"
             onClick={close}
-            className="w-8 h-8 rounded-lg text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center justify-center"
+            className="w-8 h-8 rounded-lg text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center justify-center"
             aria-label="إغلاق"
           >
             <X size={18} />
@@ -74,14 +74,14 @@ export function UpdatePrompt() {
           <Link
             to="/updates"
             onClick={close}
-            className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline px-2"
+            className="inline-flex min-h-9 items-center text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline px-2"
           >
             التفاصيل
           </Link>
           <button
             type="button"
             onClick={dismissUpdate}
-            className="mr-auto text-xs font-semibold text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300"
+            className="mr-auto inline-flex min-h-9 items-center text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300"
           >
             لاحقاً
           </button>

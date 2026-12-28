@@ -1,36 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Award, Bell, BookHeart, Check, CircleDot, Clock3, Download, Heart, LogOut,
-  RefreshCw, Route, Settings2, ShieldCheck, Trash2, Trophy, UserRound,
+  Bell, Check, Clock3, Heart, LogOut, Settings2, ShieldCheck, Trash2, UserRound,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
 import { NativeOnly, WebOnly } from '@/components/platform/FeatureGate';
 import { Badge, Button, Card, CardHeader } from '@/components/ui';
 import { ProfileIdentityCard } from '@/components/profile/ProfileIdentityCard';
-import { ProfileProgressCard } from '@/components/profile/ProfileProgressCard';
-import { UserPathsCard } from '@/components/profile/UserPathsCard';
 import { AppearanceCard } from '@/components/settings/AppearanceCard';
 import { TextScaleCard } from '@/components/settings/TextScaleCard';
 import { UpdateCard } from '@/components/updates/UpdateCard';
 import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer, useAudioProgress } from '@/context/AudioPlayerContext';
 import { interestLabels, interestOptions } from '@/lib/interests';
-import { isNativeApp } from '@/lib/platform';
 import { supabase } from '@/lib/supabase';
-
-const shortcuts = [
-  { icon: Download, label: 'التنزيلات والتقدّم', to: '/downloads' },
-  { icon: Heart, label: 'المفضلة', to: '/favorites' },
-  { icon: Award, label: 'إنجازاتي وأوسمتي', to: '/achievements' },
-  { icon: BookHeart, label: 'مذكراتي اليومية', to: '/journal' },
-  { icon: CircleDot, label: 'عجلة الحياة', to: '/life-wheel' },
-  { icon: Route, label: 'مسارات التعلّم', to: '/learning-paths' },
-  { icon: Trophy, label: 'لوحة المتصدّرين', to: '/leaderboard' },
-  { icon: Bell, label: 'إعدادات الإشعارات', to: '/notifications/settings' },
-  { icon: RefreshCw, label: 'تحديثات التطبيق', to: '/updates', nativeOnly: true },
-  { icon: UserRound, label: 'ملفي الشخصي', to: '/profile' },
-];
 
 export default function SettingsPage() {
   const { profile, signOut, updateProfile, refreshProfile } = useAuth();
@@ -221,7 +204,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => toggleInterest(id)}
                 aria-pressed={selected}
-                className={`rounded-full px-3 py-1.5 text-xs font-bold border transition-all ${
+                className={`min-h-9 rounded-full px-3 py-1.5 text-xs font-bold border transition-all ${
                   selected
                     ? 'border-primary-500 bg-primary-600 text-white'
                     : 'border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 hover:border-primary-400'
@@ -244,26 +227,27 @@ export default function SettingsPage() {
         </Button>
       </Card>
 
-      {/* Progress & paths */}
-      <ProfileProgressCard />
-      <UserPathsCard />
-
-      {/* Shortcuts */}
+      {/* Quick links to Profile & Notifications settings */}
       <Card className="mb-6">
-        <CardHeader title="وصول سريع" subtitle="كل أقسام حسابك" />
         <div className="grid sm:grid-cols-2 gap-2">
-          {shortcuts.filter((item) => !item.nativeOnly || isNativeApp).map(({ icon: Icon, label, to }) => (
-            <Link
-              key={to}
-              to={to}
-              className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition-colors"
-            >
-              <span className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 flex items-center justify-center flex-shrink-0">
-                <Icon size={17} />
-              </span>
-              <span className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{label}</span>
-            </Link>
-          ))}
+          <Link
+            to="/profile"
+            className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition-colors"
+          >
+            <span className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 flex items-center justify-center flex-shrink-0">
+              <UserRound size={17} />
+            </span>
+            <span className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">ملفي الشخصي وإنجازاتي</span>
+          </Link>
+          <Link
+            to="/notifications/settings"
+            className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition-colors"
+          >
+            <span className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 flex items-center justify-center flex-shrink-0">
+              <Bell size={17} />
+            </span>
+            <span className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">إعدادات الإشعارات</span>
+          </Link>
         </div>
       </Card>
 
@@ -293,7 +277,7 @@ export default function SettingsPage() {
         >
           {deletingAccount ? 'جارٍ حذف الحساب...' : 'حذف الحساب نهائيًا'}
         </Button>
-        <Badge variant="neutral" className="mr-2">Sada</Badge>
+        <Badge variant="neutral" className="mr-2">صدى</Badge>
       </Card>
     </Layout>
   );

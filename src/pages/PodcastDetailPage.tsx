@@ -293,7 +293,7 @@ export default function PodcastDetailPage() {
             const offset = serverOffsetRef.current;
             const { data } = await supabase
               .from('episodes')
-              .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,source_podcast_id,source_podcast_title,source_podcast_cover')
+              .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url')
               .eq('podcast_id', id)
               .order('title', { ascending: true })
               .range(offset, offset + 99);
@@ -640,7 +640,7 @@ export default function PodcastDetailPage() {
       {/* Back button */}
       <button
         onClick={() => navigate('/podcasts')}
-        className="flex items-center gap-1 text-sm font-semibold text-neutral-500 hover:text-primary-600 dark:text-neutral-400 dark:hover:text-primary-400 transition-all mb-4"
+        className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-neutral-500 hover:text-primary-600 dark:text-neutral-400 dark:hover:text-primary-400 transition-all mb-4"
       >
         <ArrowRight size={18} />
         عودة للبودكاست
@@ -757,7 +757,7 @@ export default function PodcastDetailPage() {
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-neutral-400 mb-0.5 flex items-center gap-1">
+                <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 mb-0.5 flex items-center gap-1">
                   المقدم
                   {host.is_verified && <BadgeCheck size={12} className="text-primary-600" />}
                 </p>
@@ -766,17 +766,17 @@ export default function PodcastDetailPage() {
                   {host.specialty_ar && <span className="font-normal text-neutral-500 dark:text-neutral-400"> — {host.specialty_ar}</span>}
                 </p>
               </div>
-              <ChevronLeft size={18} className="text-neutral-400 flex-shrink-0" />
+              <ChevronLeft size={18} className="text-neutral-500 dark:text-neutral-400 flex-shrink-0" />
             </Link>
           ) : podcast.host_bio && (
             <div className="mt-3 p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50">
-              <p className="text-xs font-semibold text-neutral-400 mb-1">عن المقدم</p>
+              <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 mb-1">عن المقدم</p>
               <p className="text-sm text-neutral-600 dark:text-neutral-400">{podcast.host_bio}</p>
             </div>
           )}
 
           {/* Stats */}
-          <div className="flex items-center gap-4 mt-4 text-sm text-neutral-500 dark:text-neutral-400">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-4 text-sm text-neutral-500 dark:text-neutral-400">
             <span className="flex items-center gap-1">
               <Clock size={14} />
               {episodes.length} {usesHostFeed ? 'حلقة من مكتبة المقدم' : 'حلقة'}
@@ -932,7 +932,7 @@ export default function PodcastDetailPage() {
 
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative min-w-0 flex-1">
-              <Search size={17} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+              <Search size={17} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
               <input
                 type="search"
                 value={episodeSearch}
@@ -952,7 +952,7 @@ export default function PodcastDetailPage() {
                     setVisibleEpisodes(EPISODES_PER_PAGE);
                   }}
                   aria-label="مسح البحث عن الحلقات"
-                  className="absolute left-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-neutral-400 transition hover:bg-neutral-200 hover:text-neutral-700 dark:hover:bg-neutral-700 dark:hover:text-neutral-200"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-neutral-500 dark:text-neutral-400 transition hover:bg-neutral-200 hover:text-neutral-700 dark:hover:bg-neutral-700 dark:hover:text-neutral-200"
                 >
                   <X size={16} />
                 </button>
@@ -1000,7 +1000,7 @@ export default function PodcastDetailPage() {
                 <h3 className="text-sm font-extrabold text-neutral-800 dark:text-neutral-100">
                   {season === null ? 'حلقات أخرى' : `الموسم ${season}`}
                 </h3>
-                <span className="text-xs font-semibold text-neutral-400">{seasonEpisodeCount} حلقة</span>
+                <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">{seasonEpisodeCount} حلقة</span>
               </div>
             )}
             <div
@@ -1055,12 +1055,12 @@ export default function PodcastDetailPage() {
                   )}
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                     {ep.duration_seconds > 0 && (
-                      <span className="flex items-center gap-1 text-[11px] text-neutral-400">
+                      <span className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
                         <Clock size={12} />
                         {formatDuration(ep.duration_seconds)}
                       </span>
                     )}
-                    <span className="text-[11px] text-neutral-400">{formatRelativeTime(ep.published_at)}</span>
+                    <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{formatRelativeTime(ep.published_at)}</span>
                     {ep.source_podcast_title && (
                       <span className="max-w-[15rem] truncate text-[11px] font-semibold text-primary-600 dark:text-primary-400">
                         من {ep.source_podcast_title}
@@ -1092,10 +1092,10 @@ export default function PodcastDetailPage() {
                     disabled={!user}
                     aria-label={favoriteEpisodeIds.has(ep.id) ? 'إزالة الحلقة من المفضلة' : 'إضافة الحلقة للمفضلة'}
                     title={user ? (favoriteEpisodeIds.has(ep.id) ? 'إزالة من المفضلة' : 'إضافة للمفضلة') : 'سجّل دخول لإضافة للمفضلة'}
-                    className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-40 sm:h-9 sm:w-9 sm:rounded-xl ${
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors disabled:opacity-40 sm:h-10 sm:w-10 sm:rounded-xl ${
                       favoriteEpisodeIds.has(ep.id)
                         ? 'bg-error-50 text-error-500 dark:bg-error-900/20'
-                        : 'text-neutral-400 hover:bg-neutral-100 hover:text-error-500 dark:hover:bg-neutral-800'
+                        : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 hover:text-error-500 dark:hover:bg-neutral-800'
                     }`}
                   >
                     <Heart size={16} fill={favoriteEpisodeIds.has(ep.id) ? 'currentColor' : 'none'} />
@@ -1125,8 +1125,8 @@ export default function PodcastDetailPage() {
                             };
                           })
                           .filter((v): v is NonNullable<typeof v> => v !== null))}
-                        className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors sm:h-9 sm:w-9 sm:rounded-xl ${
-                          currentVideo?.id === ytId ? 'bg-red-50 text-red-600 dark:bg-red-900/20' : 'text-neutral-400 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-800'
+                        className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors sm:h-10 sm:w-10 sm:rounded-xl ${
+                          currentVideo?.id === ytId ? 'bg-red-50 text-red-600 dark:bg-red-900/20' : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-800'
                         }`}
                         title="تشغيل فيديو الحلقة الحقيقي (يوتيوب)"
                         aria-label="تشغيل فيديو يوتيوب للحلقة"
@@ -1144,7 +1144,7 @@ export default function PodcastDetailPage() {
                       setNoteText(epNote?.content || '');
                     }}
                     aria-label={expandedEp === ep.id ? 'إخفاء التفاصيل' : 'عرض التفاصيل'}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 sm:h-9 sm:w-9 sm:rounded-xl"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 sm:h-10 sm:w-10 sm:rounded-xl"
                   >
                     <ChevronDown size={17} className={`transition-transform ${expandedEp === ep.id ? 'rotate-180' : ''}`} />
                   </button>
@@ -1167,7 +1167,7 @@ export default function PodcastDetailPage() {
                               {Math.floor(bm.timestamp_seconds / 60)}:{(bm.timestamp_seconds % 60).toString().padStart(2, '0')}
                             </span>
                             {bm.note && <span className="text-xs text-neutral-600 dark:text-neutral-400 flex-1 truncate">{bm.note}</span>}
-                            <button onClick={() => deleteBookmark(bm.id)} className="text-neutral-400 hover:text-error-500 flex-shrink-0">
+                            <button onClick={() => deleteBookmark(bm.id)} aria-label="حذف العلامة" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-error-500 flex-shrink-0">
                               <Trash2 size={12} />
                             </button>
                           </div>
@@ -1252,7 +1252,7 @@ export default function PodcastDetailPage() {
                 const offset = serverOffsetRef.current;
                 const { data } = await supabase
                   .from('episodes')
-                  .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url,source_podcast_id,source_podcast_title,source_podcast_cover')
+                  .select('id,podcast_id,title,description,audio_url,duration_seconds,plays_count,published_at,image_url')
                   .eq('podcast_id', id)
                   .order('title', { ascending: true })
                   .range(offset, offset + 99);
@@ -1328,7 +1328,7 @@ export default function PodcastDetailPage() {
 
       {seasonFilteredEpisodes.length === 0 && episodes.length > 0 && (
         <div className="rounded-2xl border border-dashed border-neutral-300 bg-white/70 px-4 py-10 text-center dark:border-neutral-700 dark:bg-neutral-900/50">
-          <Search size={24} className="mx-auto mb-2 text-neutral-400" />
+          <Search size={24} className="mx-auto mb-2 text-neutral-500 dark:text-neutral-400" />
           <p className="font-semibold text-neutral-600 dark:text-neutral-300">
             {episodeSearch ? 'لا توجد حلقات تطابق بحثك' : 'لا توجد حلقات في هذا القسم'}
           </p>
@@ -1346,7 +1346,7 @@ export default function PodcastDetailPage() {
       )}
       {episodes.length === 0 && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
+          <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-3">
             <Mic size={28} />
           </div>
           <p className="text-neutral-500 dark:text-neutral-400 font-semibold">لا توجد حلقات بعد</p>

@@ -8,7 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
 import { supabase } from '@/lib/supabase';
 import { localDateKey, localDateKeyFromIso, previousLocalDateKey } from '@/lib/appDate';
-import { AlertCircle, Check, CheckCircle2, Clock, Flame, Headphones, Plus, RefreshCw, ShieldCheck, Target, Trash2, X, Zap } from 'lucide-react';
+import { AlertCircle, CalendarDays, Check, CheckCircle2, ChevronDown, Clock, Flame, Headphones, Plus, RefreshCw, ShieldCheck, Target, Trash2, X, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge, Button } from '@/components/ui';
 import {
@@ -44,7 +44,7 @@ interface TabConfig {
 
 const tabs: TabConfig[] = [
   { key: 'daily', label: 'يومية', icon: Target },
-  { key: 'weekly', label: 'أسبوعية', icon: CheckCircle2 },
+  { key: 'weekly', label: 'أسبوعية', icon: CalendarDays },
   { key: 'challenges', label: 'تحديات', icon: Flame },
   { key: 'completed', label: 'مكتملة', icon: CheckCircle2 },
 ];
@@ -76,6 +76,7 @@ export default function MissionsPage() {
   const [guidedPathTitle, setGuidedPathTitle] = useState<string | null>(null);
   const [guidedPathId, setGuidedPathId] = useState<string | null>(null);
   const [guidedSessionId, setGuidedSessionId] = useState<string | null>(null);
+  const [guidedOpen, setGuidedOpen] = useState(false);
 
   useEffect(() => {
     setMomentTasks(user?.id ? readMomentTasks(user.id) : []);
@@ -484,7 +485,7 @@ export default function MissionsPage() {
       )}
 
       {/* Stats bar */}
-      <div className="mb-6 grid grid-cols-3 gap-3">
+      <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">
         <Card className="p-3 text-center sm:p-5">
           <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 mx-auto mb-1">
             <Target size={18} />
@@ -509,93 +510,106 @@ export default function MissionsPage() {
       </div>
 
       <Card className="mb-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+        <button
+          type="button"
+          onClick={() => setGuidedOpen((open) => !open)}
+          aria-expanded={guidedOpen}
+          className="flex w-full items-center justify-between gap-3 text-right"
+        >
+          <div className="min-w-0">
             <p className="flex items-center gap-2 text-sm font-extrabold text-neutral-900 dark:text-white">
-              <Target size={17} className="text-primary-600" />
+              <Target size={17} className="text-primary-600 shrink-0" />
               جلسة تعلّم موجهة
+              {guidedSessionId && (
+                <Badge variant="success" size="sm">نشطة</Badge>
+              )}
             </p>
-            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-              يرتب التطبيق حلقة ومهمة وتأملًا مناسبين للوقت ومسارك.
+            <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+              {guidedOpen ? 'يرتب التطبيق حلقة ومهمة وتأملًا مناسبين للوقت ومسارك.' : 'اضغط لترتيب حلقة ومهمة وتأمل حسب وقتك المتاح'}
             </p>
           </div>
-          {guidedSessionId && (
-            <Badge variant="success" size="sm">الجلسة نشطة</Badge>
-          )}
-        </div>
+          <ChevronDown
+            size={18}
+            className={`shrink-0 text-neutral-400 transition-transform duration-200 ${guidedOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
 
-        <div className="mt-4 flex flex-wrap gap-2">
-          {([15, 30, 45, 60] as GuidedSessionBudget[]).map((minutes) => (
-            <button
-              key={minutes}
-              type="button"
-              onClick={() => setGuidedBudget(minutes)}
-              className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
-                guidedBudget === minutes
-                  ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-                  : 'border-neutral-200 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300'
-              }`}
-            >
-              {minutes} دقيقة
-            </button>
-          ))}
-        </div>
+        {guidedOpen && (
+          <>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {([15, 30, 45, 60] as GuidedSessionBudget[]).map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  onClick={() => setGuidedBudget(minutes)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                    guidedBudget === minutes
+                      ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+                      : 'border-neutral-200 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300'
+                  }`}
+                >
+                  {minutes} دقيقة
+                </button>
+              ))}
+            </div>
 
-        {guidedLoading ? (
-          <div className="mt-4 flex items-center gap-2 text-sm text-neutral-500">
-            <RefreshCw size={16} className="animate-spin" /> جارٍ ترتيب الجلسة…
-          </div>
-        ) : (
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
-              <p className="text-[11px] text-neutral-400">الاستماع</p>
-              <p className="mt-1 text-sm font-bold text-neutral-800 dark:text-neutral-100">
-                {guidedEpisode?.title || 'حلقة توصية'}
-              </p>
-              <p className="mt-1 text-xs text-primary-600 dark:text-primary-400">
-                {guidedPlan.listeningMinutes} دقيقة{guidedPlan.partialListen ? ' من مقتطفات الحلقة' : ''}
-              </p>
+            {guidedLoading ? (
+              <div className="mt-4 flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+                <RefreshCw size={16} className="animate-spin" /> جارٍ ترتيب الجلسة…
+              </div>
+            ) : (
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">الاستماع</p>
+                  <p className="mt-1 text-sm font-bold text-neutral-800 dark:text-neutral-100">
+                    {guidedEpisode?.title || 'حلقة توصية'}
+                  </p>
+                  <p className="mt-1 text-xs text-primary-600 dark:text-primary-400">
+                    {guidedPlan.listeningMinutes} دقيقة{guidedPlan.partialListen ? ' من مقتطفات الحلقة' : ''}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">التطبيق العملي</p>
+                  <p className="mt-1 text-sm font-bold text-neutral-800 dark:text-neutral-100">
+                    {guidedMission?.title || 'مهمة قصيرة مقترحة'}
+                  </p>
+                  {guidedMission && <p className="mt-1 text-xs text-primary-600 dark:text-primary-400">{guidedPlan.missionMinutes} دقيقة</p>}
+                </div>
+                <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">التأمل</p>
+                  <p className="mt-1 text-sm leading-5 text-neutral-700 dark:text-neutral-200">
+                    {guidedPlan.reflectionPrompt}
+                  </p>
+                  <p className="mt-1 text-xs text-primary-600 dark:text-primary-400">{guidedPlan.reflectionMinutes} دقيقة</p>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {guidedSessionId ? (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  leftIcon={<CheckCircle2 size={16} />}
+                  onClick={() => void completeGuidedSession()}
+                  disabled={guidedSaving}
+                >
+                  أكملت الجلسة
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  leftIcon={<Headphones size={16} />}
+                  onClick={() => void createGuidedSession()}
+                  disabled={guidedLoading || guidedSaving || !guidedEpisode}
+                >
+                  ابدأ الجلسة
+                </Button>
+              )}
             </div>
-            <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
-              <p className="text-[11px] text-neutral-400">التطبيق العملي</p>
-              <p className="mt-1 text-sm font-bold text-neutral-800 dark:text-neutral-100">
-                {guidedMission?.title || 'مهمة قصيرة مقترحة'}
-              </p>
-              {guidedMission && <p className="mt-1 text-xs text-primary-600 dark:text-primary-400">{guidedPlan.missionMinutes} دقيقة</p>}
-            </div>
-            <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
-              <p className="text-[11px] text-neutral-400">التأمل</p>
-              <p className="mt-1 text-sm leading-5 text-neutral-700 dark:text-neutral-200">
-                {guidedPlan.reflectionPrompt}
-              </p>
-              <p className="mt-1 text-xs text-primary-600 dark:text-primary-400">{guidedPlan.reflectionMinutes} دقيقة</p>
-            </div>
-          </div>
+          </>
         )}
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          {guidedSessionId ? (
-            <Button
-              size="sm"
-              variant="primary"
-              leftIcon={<CheckCircle2 size={16} />}
-              onClick={() => void completeGuidedSession()}
-              disabled={guidedSaving}
-            >
-              أكملت الجلسة
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="primary"
-              leftIcon={<Headphones size={16} />}
-              onClick={() => void createGuidedSession()}
-              disabled={guidedLoading || guidedSaving || !guidedEpisode}
-            >
-              ابدأ الجلسة
-            </Button>
-          )}
-        </div>
       </Card>
 
       {/* Today's progress */}
@@ -642,19 +656,19 @@ export default function MissionsPage() {
                   fetchAvailableMissions(type);
                 }
               }}
-              className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+              className={`flex-1 min-w-0 flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-all ${
                 activeTab === tab.key
                   ? 'bg-white dark:bg-neutral-900 text-primary-600 dark:text-primary-400 shadow-sm'
                   : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300'
               }`}
             >
-              <tab.icon size={16} />
-              <span className="hidden sm:inline">{tab.label}</span>
+              <tab.icon size={15} className="shrink-0" />
+              <span className="truncate">{tab.label}</span>
               {count > 0 && (
                 <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                   activeTab === tab.key
                     ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                    : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-500'
+                    : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400'
                 }`}>
                   {count}
                 </span>
@@ -723,7 +737,7 @@ export default function MissionsPage() {
           {/* Empty state */}
           {filteredMissions.length === 0 && !((activeTab === 'weekly' || activeTab === 'challenges') && availableMissions.length > 0) && (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
+              <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-3">
                 <Target size={28} />
               </div>
               <p className="text-neutral-500 dark:text-neutral-400 font-semibold mb-1">
@@ -735,7 +749,7 @@ export default function MissionsPage() {
                   ? 'لا توجد مهام أسبوعية حالياً'
                   : 'لا توجد تحديات حالياً'}
               </p>
-              <p className="text-sm text-neutral-400">
+              <p className="text-sm text-neutral-500 dark:text-neutral-400">
                 {activeTab === 'daily'
                   ? 'ستظهر مهامك اليومية تلقائياً عند تسجيل الدخول'
                   : 'تصفّح المهام المتاحة وابدأ رحلتك'}
@@ -792,7 +806,7 @@ export default function MissionsPage() {
                         <Check size={13} strokeWidth={3} />
                       </button>
                       <div className="min-w-0 flex-1">
-                        <p className={`text-sm font-bold ${task.completed ? 'line-through text-neutral-500' : 'text-neutral-900 dark:text-white'}`}>
+                        <p className={`text-sm font-bold ${task.completed ? 'line-through text-neutral-600 dark:text-neutral-400' : 'text-neutral-900 dark:text-white'}`}>
                           {task.title}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
@@ -816,7 +830,7 @@ export default function MissionsPage() {
                       type="button"
                       onClick={() => user?.id && setMomentTasks(removeMomentTask(user.id, task.id))}
                       aria-label="حذف المهمة"
-                      className="rounded-lg p-1.5 text-neutral-400 hover:bg-error-50 hover:text-error-500 dark:hover:bg-error-900/20 shrink-0"
+                      className="rounded-lg p-1.5 text-neutral-500 dark:text-neutral-400 hover:bg-error-50 hover:text-error-500 dark:hover:bg-error-900/20 shrink-0"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -848,7 +862,7 @@ function AvailableMissionCard({ mission, onAccept }: { mission: Mission; onAccep
             {mission.xp_reward} نقطة
           </span>
           {mission.duration_minutes > 0 && (
-            <span className="flex items-center gap-0.5 text-xs text-neutral-400">
+            <span className="flex items-center gap-0.5 text-xs text-neutral-500 dark:text-neutral-400">
               <Clock size={12} />
               {formatDurationShort(mission.duration_minutes)}
             </span>

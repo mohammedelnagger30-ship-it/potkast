@@ -98,7 +98,7 @@ export function UserPathsCard({ limit = 3 }: { limit?: number }) {
         title="مسارات التعلّم"
         subtitle="رحلات منظّمة تجمع البودكاست والمهام والتأملات"
         action={
-          <Link to="/learning-paths" className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline">
+          <Link to="/learning-paths" className="inline-flex min-h-9 items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline">
             كل المسارات
             <ArrowLeft size={14} />
           </Link>

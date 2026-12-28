@@ -555,7 +555,7 @@ export function SmartDailyPlan({ todayMissions, userLevel, onMissionsChanged }: 
 
         {/* Time budget pills */}
         <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
-          <span className="text-[11px] font-semibold text-neutral-400">وقتك المتاح اليوم</span>
+          <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">وقتك المتاح اليوم</span>
           <div className="inline-flex rounded-xl bg-neutral-100 dark:bg-neutral-800 p-1" role="group" aria-label="اختر الوقت المتاح">
             {([15, 30] as const).map((budget) => (
               <button
@@ -563,7 +563,7 @@ export function SmartDailyPlan({ todayMissions, userLevel, onMissionsChanged }: 
                 type="button"
                 aria-pressed={timeBudget === budget}
                 onClick={() => handleSelectBudget(budget)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   timeBudget === budget
                     ? 'bg-white dark:bg-neutral-900 text-primary-600 dark:text-primary-400 shadow-sm'
                     : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200'
@@ -632,7 +632,7 @@ export function SmartDailyPlan({ todayMissions, userLevel, onMissionsChanged }: 
                       <span className="inline-flex items-center gap-0.5 text-xs font-bold text-accent-600 dark:text-accent-400">
                         <Zap size={12} />+{plan.mission.xpReward}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 text-xs text-neutral-400">
+                      <span className="inline-flex items-center gap-0.5 text-xs text-neutral-500 dark:text-neutral-400">
                         <Clock size={12} />
                         {plan.mission.plannedMinutes} د
                       </span>
@@ -645,7 +645,7 @@ export function SmartDailyPlan({ todayMissions, userLevel, onMissionsChanged }: 
                     <h3
                       className={`font-bold text-sm sm:text-base ${
                         missionDone
-                          ? 'line-through text-neutral-500'
+                          ? 'line-through text-neutral-600 dark:text-neutral-400'
                           : 'text-neutral-900 dark:text-white'
                       }`}
                     >
@@ -678,7 +678,7 @@ export function SmartDailyPlan({ todayMissions, userLevel, onMissionsChanged }: 
                           </Button>
                           <Link
                             to="/missions"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-primary-600 dark:text-neutral-400 px-2 py-1"
+                            className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-primary-600 dark:text-neutral-400 px-2 py-1"
                           >
                             صفحة المهام
                             <ArrowLeft size={13} />
@@ -746,7 +746,7 @@ export function SmartDailyPlan({ todayMissions, userLevel, onMissionsChanged }: 
                   </span>
                   {plan.episode && (
                     <>
-                      <span className="inline-flex items-center gap-0.5 text-xs text-neutral-400">
+                      <span className="inline-flex items-center gap-0.5 text-xs text-neutral-500 dark:text-neutral-400">
                         <Clock size={12} />
                         {plan.episode.plannedListenMinutes} د
                         {plan.episode.isPartialListen ? ` (من ${plan.episode.actualMinutes} د)` : ''}
@@ -840,7 +840,7 @@ export function SmartDailyPlan({ todayMissions, userLevel, onMissionsChanged }: 
                   <span className="text-[11px] font-bold text-pink-600 dark:text-pink-400">
                     3. {plan.reflection.title}
                   </span>
-                  <span className="inline-flex items-center gap-0.5 text-xs text-neutral-400">
+                  <span className="inline-flex items-center gap-0.5 text-xs text-neutral-500 dark:text-neutral-400">
                     <Clock size={12} />
                     {plan.reflection.plannedMinutes} د
                   </span>
@@ -886,7 +886,7 @@ export function SmartDailyPlan({ todayMissions, userLevel, onMissionsChanged }: 
                               text: `${plan.reflection.prompt}\n`,
                             },
                           }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-primary-600 dark:text-neutral-400 px-2 py-1"
+                          className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-primary-600 dark:text-neutral-400 px-2 py-1"
                         >
                           افتح في مذكراتي
                           <ArrowLeft size={13} />
@@ -919,7 +919,7 @@ export function SmartDailyPlan({ todayMissions, userLevel, onMissionsChanged }: 
                           }}
                           rows={2}
                           placeholder="اكتب جملتين تعبّران عن خلاصة اليوم..."
-                          className="w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-3 py-2 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 resize-none"
+                          className="w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-3 py-2 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 resize-none"
                         />
                         {reflectionError && (
                           <p className="text-xs font-semibold text-error-600 dark:text-error-400">

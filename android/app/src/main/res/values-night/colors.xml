@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="colorPrimary">#0F766E</color>
+    <color name="colorPrimaryDark">#022C22</color>
+    <color name="colorAccent">#D4A017</color>
     <!-- Matches the web boot shell in dark mode. -->
-    <color name="nammy_launch_background">#0A0A0A</color>
+    <color name="nammy_launch_background">#0C0A09</color>
 </resources>

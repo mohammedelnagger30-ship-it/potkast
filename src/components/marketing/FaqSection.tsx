@@ -8,7 +8,7 @@ export function FaqSection() {
     <section id="faq" className="mx-auto max-w-[1280px] scroll-mt-24 px-5 py-20 sm:px-8 sm:py-24">
       <div className="mx-auto max-w-[820px]">
         <div className="mb-9 text-center">
-          <p className="mb-3 text-sm font-extrabold text-primary-700 dark:text-primary-400">أسئلة قبل أن تبدأ</p>
+          <p className="section-kicker">أسئلة قبل أن تبدأ</p>
           <h2 className="font-display text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-white sm:text-4xl">ما الذي قد تريد معرفته؟</h2>
           <p className="mt-3 text-base leading-arabic text-neutral-700 dark:text-neutral-300">إجابات قصيرة وصادقة عن المنتج وبياناتك.</p>
         </div>

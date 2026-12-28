@@ -58,15 +58,16 @@ export default function LandingPage() {
       <main id="landing-main" tabIndex={-1} className="outline-none">
         {/* Hero */}
         <section className="relative overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 opacity-[0.32] [background-image:linear-gradient(to_right,rgb(var(--primary-600)/0.055)_1px,transparent_1px),linear-gradient(to_bottom,rgb(var(--primary-600)/0.055)_1px,transparent_1px)] [background-size:48px_48px] dark:opacity-[0.16]" />
           <div className="pointer-events-none absolute -start-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary-500/15 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-52 -end-40 h-[520px] w-[520px] rounded-full bg-accent-500/10 blur-3xl" />
-          <div className="relative mx-auto grid max-w-[1280px] items-center gap-8 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
+          <div className="relative mx-auto grid max-w-[1280px] items-center gap-8 px-5 py-12 sm:px-8 sm:py-16 xl:grid-cols-[1.02fr_0.98fr] xl:gap-14">
             <div className="max-w-2xl">
               <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary-200 bg-white/80 px-3.5 py-1.5 text-sm font-bold text-primary-700 shadow-sm dark:border-primary-800 dark:bg-neutral-900/80 dark:text-primary-300">
                 <Headphones size={15} aria-hidden="true" />
                 من البودكاست إلى التطبيق
               </p>
-              <h1 className="text-balance font-display text-4xl font-extrabold leading-[1.35] tracking-tight text-neutral-900 dark:text-white sm:text-5xl lg:text-[60px]">
+              <h1 className="text-balance font-display text-4xl font-bold leading-[1.25] tracking-tight text-neutral-900 dark:text-white sm:text-5xl lg:text-[44px] lg:leading-[1.25] xl:text-[60px] xl:leading-[1.25]">
                 استمع لما يلهمك،
                 <span className="mt-1 block pb-1 bg-gradient-to-l from-primary-700 via-primary-600 to-accent-700 bg-clip-text text-transparent dark:from-primary-200 dark:via-primary-300 dark:to-accent-200">
                   وحوّله إلى فعل.

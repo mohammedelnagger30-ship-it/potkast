@@ -27,7 +27,7 @@ export function AdminRoute({ children }: { children: ReactNode }) {
             شغّل الملف <code dir="ltr" className="text-primary-600 break-all">supabase/migrations/20261125190000_admin_dashboard.sql</code>{' '}
             في Supabase SQL Editor، ثم أعد فتح هذه الصفحة.
           </p>
-          <p className="text-xs text-neutral-400 break-all" dir="ltr">{error}</p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 break-all" dir="ltr">{error}</p>
         </Card>
       </Layout>
     );

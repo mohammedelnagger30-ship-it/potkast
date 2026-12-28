@@ -1,4 +1,3 @@
-import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.tsx';
@@ -93,17 +92,15 @@ if (typeof idleCallback === 'function') {
 
 try {
   createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <ThemeProvider>
-        <TextScaleProvider>
-          <AuthProvider>
-            <BrowserRouter>
-              <App />
-            </BrowserRouter>
-          </AuthProvider>
-        </TextScaleProvider>
-      </ThemeProvider>
-    </StrictMode>
+    <ThemeProvider>
+      <TextScaleProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </AuthProvider>
+      </TextScaleProvider>
+    </ThemeProvider>
   );
 } catch (error) {
   reportBootFailure(error);

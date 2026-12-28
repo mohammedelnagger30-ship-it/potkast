@@ -193,7 +193,7 @@ export default function PodcastsPage() {
   const queryParam = searchParams.get('q') || '';
   const [searchQuery, setSearchQuery] = useState(queryParam);
   useEffect(() => { setSearchQuery(queryParam); }, [queryParam]);
-  // `all`, a category name, or `topic:<key>` â€” one selection drives the strip.
+  // `all`, a category name, or `topic:<key>` — one selection drives the strip.
   const [selection, setSelection] = useState<string>('all');
   const [filterType, setFilterType] = useState<string>('all');
   const [filterLevel, setFilterLevel] = useState<FilterLevel>('all');
@@ -408,7 +408,7 @@ export default function PodcastsPage() {
   }, [user, favorites]);
 
   // The DB holds several rows per category name. Merge the duplicates, then
-  // show the richest categories first â€” a useful order that stays correct as
+  // show the richest categories first — a useful order that stays correct as
   // the catalog grows instead of an arbitrary alphabetical list.
   const categoryOptions = useMemo(() => {
     const merged = new Map<string, CategoryWithCount>();
@@ -450,7 +450,7 @@ export default function PodcastsPage() {
 
   // Everything except the level filter. The level chips are built from this
   // set, so they only offer levels that actually exist for the current search,
-  // category and type â€” with the number of podcasts each one will show.
+  // category and type — with the number of podcasts each one will show.
   const podcastsBeforeLevelFilter = useMemo(
     () =>
       allPodcasts.filter((p) => {
@@ -579,36 +579,12 @@ export default function PodcastsPage() {
 
   return (
     <Layout title="البودكاست">
-      {/* Hero banner */}
-      <div className="mb-7 animate-fade-in">
-        <div className="relative isolate overflow-hidden rounded-3xl border border-primary-700/20 bg-gradient-to-br from-primary-800 via-primary-700 to-primary-900 px-5 py-6 shadow-xl shadow-primary-950/10 sm:px-7 sm:py-8">
-          <div className="pointer-events-none absolute -left-10 -top-14 h-44 w-44 rounded-full bg-accent-400/15 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-20 right-1/3 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
-          <div className="relative flex items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white shadow-inner sm:h-16 sm:w-16">
-                <Headphones size={28} />
-              </div>
-              <div className="min-w-0">
-                <p className="mb-1 text-xs font-bold tracking-wide text-primary-100/80">استمع، اكتشف، وتعلّم</p>
-                <h2 className="text-xl font-extrabold text-white sm:text-2xl">بودكاست Sada</h2>
-                <p className="mt-1 text-sm text-primary-100/90">{allPodcasts.length} بودكاست في تطوير الذات</p>
-              </div>
-            </div>
-            <div className="hidden flex-shrink-0 items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-white sm:flex">
-              <Sparkles size={17} className="text-accent-300" />
-              <span className="text-sm font-bold">محتوى يلهم يومك</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Featured Hosts */}
       {!hasActiveFilters && <FeaturedHosts />}
 
       {/* Search bar */}
       <div className="relative mb-5">
-        <Search size={19} className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400" />
+        <Search size={19} className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
         <label htmlFor="podcast-search" className="sr-only">ابحث عن بودكاست أو مقدم</label>
         <input
           id="podcast-search"
@@ -616,13 +592,13 @@ export default function PodcastsPage() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="ابحث عن بودكاست أو مقدم..."
-          className="w-full rounded-2xl border border-neutral-200 bg-white py-3.5 pl-11 pr-12 text-neutral-900 shadow-sm shadow-neutral-900/5 transition-all placeholder:text-neutral-400 hover:border-neutral-300 focus:border-primary-500 focus:outline-none focus:ring-4 focus:ring-primary-500/10 dark:border-neutral-800 dark:bg-neutral-900 dark:text-white dark:hover:border-neutral-700"
+          className="w-full rounded-2xl border border-neutral-200 bg-white py-3.5 pl-11 pr-12 text-neutral-900 shadow-sm shadow-neutral-900/5 transition-all placeholder:text-neutral-500 dark:placeholder:text-neutral-400 hover:border-neutral-300 focus:border-primary-500 focus:outline-none focus:ring-4 focus:ring-primary-500/10 dark:border-neutral-800 dark:bg-neutral-900 dark:text-white dark:hover:border-neutral-700"
         />
         {searchQuery && (
           <button
             onClick={() => setSearchQuery('')}
             aria-label="مسح البحث"
-            className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+            className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-neutral-500 dark:text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
           >
             <X size={18} />
           </button>
@@ -633,7 +609,7 @@ export default function PodcastsPage() {
       <div className="mb-6 flex items-center gap-2 rounded-2xl border border-neutral-200/80 bg-neutral-100/70 p-2 dark:border-neutral-800 dark:bg-neutral-900/60">
         <button
           onClick={() => scrollChips('prev')}
-          className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-500 shadow-sm transition-all hover:border-primary-300 hover:text-primary-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-primary-700 dark:hover:text-primary-400 sm:flex"
+          className="hidden h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-500 shadow-sm transition-all hover:border-primary-300 hover:text-primary-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-primary-700 dark:hover:text-primary-400 sm:flex"
           aria-label="الفئات السابقة"
         >
           <ChevronRight size={17} />
@@ -677,7 +653,7 @@ export default function PodcastsPage() {
         </div>
         <button
           onClick={() => scrollChips('next')}
-          className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-500 shadow-sm transition-all hover:border-primary-300 hover:text-primary-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-primary-700 dark:hover:text-primary-400 sm:flex"
+          className="hidden h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-500 shadow-sm transition-all hover:border-primary-300 hover:text-primary-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-primary-700 dark:hover:text-primary-400 sm:flex"
           aria-label="الفئات التالية"
         >
           <ChevronLeft size={17} />
@@ -728,7 +704,7 @@ export default function PodcastsPage() {
             </div>
             <div>
               <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-2">
-                المستوى <span className="text-xs font-normal text-neutral-400">(حسب البودكاستات المتاحة)</span>
+                المستوى <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400">(حسب البودكاستات المتاحة)</span>
               </p>
               <div className="flex flex-wrap gap-2">
                 {levelOptions.map((option) => (
@@ -785,8 +761,17 @@ export default function PodcastsPage() {
         </div>
       )}
       {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="w-10 h-10 rounded-full border-4 border-primary-600 border-t-transparent animate-spin" />
+        <div aria-label="جارٍ تحميل البودكاست" aria-busy="true">
+          <div className="mb-4 h-5 w-28 animate-pulse rounded-md bg-neutral-200 dark:bg-neutral-800" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            {Array.from({ length: 12 }, (_, index) => (
+              <div key={index} className="card-base p-3">
+                <div className="aspect-square animate-pulse rounded-xl bg-neutral-200 dark:bg-neutral-800" />
+                <div className="mt-3 h-4 w-4/5 animate-pulse rounded bg-neutral-200 dark:bg-neutral-800" />
+                <div className="mt-2 h-3 w-2/3 animate-pulse rounded bg-neutral-100 dark:bg-neutral-800/70" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : loadError && allPodcasts.length === 0 ? (
         <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-error-200 bg-error-50 px-5 py-8 text-center text-error-700 dark:border-error-900/50 dark:bg-error-900/20 dark:text-error-300">
@@ -812,7 +797,7 @@ export default function PodcastsPage() {
           {activeTopic && activeTopic !== 'communication-arts' ? (
             filteredTopicEpisodes.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center">
-                <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
+                <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-3">
                   <Search size={28} />
                 </div>
                 <p className="text-neutral-500 dark:text-neutral-400 font-semibold">
@@ -841,7 +826,7 @@ export default function PodcastsPage() {
             )
           ) : filteredPodcasts.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
+              <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-3">
                 <Search size={28} />
               </div>
               <p className="text-neutral-500 dark:text-neutral-400 font-semibold">
@@ -931,7 +916,7 @@ export default function PodcastsPage() {
             </CarouselSection>
           ) : null}
 
-          {/* Curated topic rails â€” real episodes, never a relabelled podcast */}
+          {/* Curated topic rails — real episodes, never a relabelled podcast */}
           {topicEpisodes['body-language'].length > 0 && (
             <CarouselSection
               title="لغة الجسد"
@@ -939,7 +924,7 @@ export default function PodcastsPage() {
               action={
                 <button
                   onClick={() => selectFilter('topic:body-language')}
-                  className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap"
+                  className="inline-flex min-h-9 items-center text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap"
                 >
                   عرض الكل
                 </button>
@@ -958,7 +943,7 @@ export default function PodcastsPage() {
               action={
                 <button
                   onClick={() => selectFilter('topic:communication-arts')}
-                  className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap"
+                  className="inline-flex min-h-9 items-center text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap"
                 >
                   عرض الكل
                 </button>
@@ -979,7 +964,7 @@ export default function PodcastsPage() {
               action={
                 <button
                   onClick={() => selectFilter(group.name)}
-                  className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap"
+                  className="inline-flex min-h-9 items-center text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap"
                 >
                   عرض الكل ({group.podcasts.length})
                 </button>

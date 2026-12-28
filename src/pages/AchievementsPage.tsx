@@ -106,7 +106,7 @@ export default function AchievementsPage() {
     ctx.fillStyle = 'rgba(255,255,255,0.6)';
     ctx.font = 'bold 16px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('Sada — رحلة تطوير الذات', w - 30, 35);
+    ctx.fillText('صدى — رحلة تطوير الذات', w - 30, 35);
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 28px sans-serif';
@@ -139,7 +139,7 @@ export default function AchievementsPage() {
 
     ctx.fillStyle = 'rgba(255,255,255,0.5)';
     ctx.font = '12px sans-serif';
-    ctx.fillText(profile?.name || 'مستخدم Sada', w / 2, 370);
+    ctx.fillText(profile?.name || 'مستخدم صدى', w / 2, 370);
   };
 
   const shareAchievement = (ach: Achievement) => {
@@ -167,7 +167,7 @@ export default function AchievementsPage() {
       const file = new File([blob], 'achievement.png', { type: 'image/png' });
       if (navigator.share && navigator.canShare({ files: [file] })) {
         await navigator.share({
-          title: 'وسامي في Sada',
+          title: 'وسامي في صدى',
           text: `فازحت بوسام: ${sharingAch?.label}`,
           files: [file],
         });
@@ -214,21 +214,21 @@ export default function AchievementsPage() {
           const Icon = iconMap[ach.icon] || Award;
           const colors = achievementColors[ach.id] || achievementColors.first_step;
           return (
-            <Card key={ach.id} className={`flex flex-col items-center text-center ${ach.unlocked ? '' : 'opacity-60'}`}>
+            <Card key={ach.id} className={`flex flex-col items-center !p-4 text-center sm:!p-5 ${ach.unlocked ? '' : 'opacity-60'}`}>
               <div className={`relative w-20 h-20 rounded-full flex items-center justify-center mb-3 ${
                 ach.unlocked
                   ? `bg-gradient-to-br ${colors.bg} text-white shadow-lg`
-                  : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-400'
+                  : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400'
               }`}>
                 {ach.unlocked ? <Icon size={32} /> : <Lock size={24} />}
                 {ach.unlocked && (
                   <div className={`absolute -inset-1 rounded-full ring-2 ${colors.ring} opacity-50`} />
                 )}
               </div>
-              <p className={`font-bold text-sm mb-1 ${ach.unlocked ? 'text-neutral-900 dark:text-white' : 'text-neutral-400'}`}>
+              <p className={`font-bold text-sm mb-1 ${ach.unlocked ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'}`}>
                 {ach.label}
               </p>
-              <p className="text-xs text-neutral-400 mb-2">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-2">
                 {metricLabels[ach.metric]}: {ach.threshold}
               </p>
               {ach.unlocked ? (
@@ -252,7 +252,7 @@ export default function AchievementsPage() {
           <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-neutral-900 dark:text-white">بطاقة الإنجاز</h3>
-              <button onClick={() => setSharingAch(null)} className="text-neutral-400 hover:text-neutral-600">
+              <button onClick={() => setSharingAch(null)} className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-600">
                 <X size={20} />
               </button>
             </div>

@@ -30,7 +30,7 @@ export function CatalogSection() {
     <section id="catalog" className="mx-auto max-w-[1280px] scroll-mt-24 px-5 py-20 sm:px-8 sm:py-24">
       <div className="mb-9 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <p className="mb-3 text-sm font-extrabold text-primary-700 dark:text-primary-400">الكتالوج والمقدمون</p>
+          <p className="section-kicker">الكتالوج والمقدمون</p>
           <h2 className="font-display text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-white sm:text-4xl">المقدمون</h2>
           <p className="mt-3 text-base leading-arabic text-neutral-700 dark:text-neutral-300">
             أصوات وتجارب من الكتالوج المتاح داخل صدى.

@@ -3,6 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
+  // Two parallel workers each trigger a cold Vite dev transform of the whole
+  // bundle, which can starve first-paint past the 30s test timeout.
+  workers: 1,
   reporter: 'line',
   use: {
     baseURL: 'http://127.0.0.1:5179',

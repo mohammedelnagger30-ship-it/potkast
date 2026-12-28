@@ -103,6 +103,17 @@ public class MediaNotificationPlugin extends Plugin {
         try {
             getContext().startService(intent);
             call.resolve();
+        } catch (IllegalStateException ex) {
+            if (Boolean.TRUE.equals(call.getBoolean("playing"))) {
+                try {
+                    ContextCompat.startForegroundService(getContext(), intent);
+                    call.resolve();
+                    return;
+                } catch (Exception ignored) {
+                    // Fall through to reject cleanly below.
+                }
+            }
+            call.reject("Could not update media notification", ex);
         } catch (Exception ex) {
             call.reject("Could not update media notification", ex);
         }

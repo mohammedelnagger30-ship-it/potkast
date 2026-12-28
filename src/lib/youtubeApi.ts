@@ -23,6 +23,7 @@ export interface YouTubePlayer {
   getVolume: () => number;
   setPlaybackRate: (rate: number) => void;
   destroy: () => void;
+  getIframe?: () => HTMLIFrameElement;
 }
 
 export interface YouTubePlayerEvent {

@@ -13,6 +13,12 @@ const HOST_ALIASES: Record<string, string> = {
   'ahmad-al-shugairi': 'ahmed-al-shugairi',
 };
 
+export const REMOVED_HOST_SLUGS = new Set(['abdulhamid-almuhajir']);
+
+export function isRemovedHostSlug(slug?: string | null) {
+  return REMOVED_HOST_SLUGS.has((slug || '').toLowerCase());
+}
+
 export function canonicalHostSlug(slug?: string | null): string {
   if (!slug) return '';
   return HOST_ALIASES[slug] || slug;

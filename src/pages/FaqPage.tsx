@@ -33,7 +33,7 @@ export default function FaqPage() {
               if (event.currentTarget.open) trackEvent('faq_open', { question: item.question });
             }}
           >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-lg font-extrabold text-neutral-900 dark:text-white">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-lg font-bold text-neutral-900 dark:text-white">
               {item.question}
               <ChevronDown size={20} className="flex-shrink-0 text-primary-600 transition-transform group-open:rotate-180 dark:text-primary-400" aria-hidden="true" />
             </summary>

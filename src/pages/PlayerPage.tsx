@@ -276,7 +276,7 @@ export default function PlayerPage() {
       <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary-200/50 blur-3xl dark:bg-primary-900/20" />
       <div className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-accent-200/40 blur-3xl dark:bg-accent-900/10" />
 
-      <div className="relative mx-auto flex min-h-screen w-full max-w-2xl flex-col px-4 pb-14 pt-4 sm:px-8 sm:pt-6">
+      <div className="relative mx-auto flex min-h-screen w-full max-w-2xl flex-col px-4 pb-[calc(3.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:px-8 sm:pt-6">
         {/* 1 — Header */}
         <header className="mb-6 flex items-center justify-between">
           <button
@@ -445,7 +445,7 @@ export default function PlayerPage() {
                 disabled={queue.length <= 1}
                 aria-label="الحلقة السابقة"
                 title="الحلقة السابقة"
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-neutral-500 transition-colors hover:bg-white hover:text-primary-600 disabled:opacity-30 dark:hover:bg-neutral-800"
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white hover:text-primary-600 disabled:opacity-30 dark:hover:bg-neutral-800"
               >
                 <SkipForward size={22} />
               </button>
@@ -453,7 +453,7 @@ export default function PlayerPage() {
                 onClick={() => skip(-15)}
                 aria-label="رجوع 15 ثانية"
                 title="رجوع 15 ثانية"
-                className="flex h-12 w-12 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-white hover:text-primary-600 dark:hover:bg-neutral-800"
+                className="flex h-12 w-12 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white hover:text-primary-600 dark:hover:bg-neutral-800"
               >
                 <Rewind size={24} />
               </button>
@@ -474,7 +474,7 @@ export default function PlayerPage() {
                 onClick={() => skip(15)}
                 aria-label="تقديم 15 ثانية"
                 title="تقديم 15 ثانية"
-                className="flex h-12 w-12 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-white hover:text-primary-600 dark:hover:bg-neutral-800"
+                className="flex h-12 w-12 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white hover:text-primary-600 dark:hover:bg-neutral-800"
               >
                 <FastForward size={24} />
               </button>
@@ -486,7 +486,7 @@ export default function PlayerPage() {
                 disabled={queue.length <= 1}
                 aria-label="الحلقة التالية"
                 title="الحلقة التالية"
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-neutral-500 transition-colors hover:bg-white hover:text-primary-600 disabled:opacity-30 dark:hover:bg-neutral-800"
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white hover:text-primary-600 disabled:opacity-30 dark:hover:bg-neutral-800"
               >
                 <SkipBack size={22} />
               </button>
@@ -675,11 +675,11 @@ export default function PlayerPage() {
                 التقط فكرة
               </button>
 
-              <div className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 shadow-sm dark:border-neutral-700 dark:bg-neutral-900">
+              <div className="hidden lg:flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 shadow-sm dark:border-neutral-700 dark:bg-neutral-900">
                 <button
                   onClick={() => setVolume(volume > 0 ? 0 : 1)}
                   aria-label={volume > 0 ? 'كتم الصوت' : 'تشغيل الصوت'}
-                  className="text-neutral-500 transition-colors hover:text-primary-600"
+                  className="text-neutral-600 dark:text-neutral-400 transition-colors hover:text-primary-600"
                 >
                   {volume > 0 ? <Volume2 size={17} /> : <VolumeX size={17} />}
                 </button>
@@ -908,7 +908,7 @@ function UpNext({
             <span className="block truncate text-sm font-extrabold text-primary-700 dark:text-primary-300">
               {queue[queueIndex]?.title}
             </span>
-            <span className="block text-[11px] font-bold text-primary-500 dark:text-primary-400">يُشغّل الآن</span>
+            <span className="block text-[11px] font-bold text-primary-600 dark:text-primary-400">يُشغّل الآن</span>
           </span>
         </div>
 

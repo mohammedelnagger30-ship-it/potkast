@@ -96,11 +96,11 @@ export function MissionCard({ userMission, onComplete, onStart, onAccept, saving
               isCompleted
                 ? 'bg-success-500 text-white'
                 : isExpired
-                ? 'bg-neutral-200 dark:bg-neutral-700 text-neutral-500'
+                ? 'bg-neutral-200 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400'
                 : isInProgress
                 ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
                 : !canStart && !needsAccept
-                ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-400'
+                ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400'
                 : 'bg-primary-600 text-white shadow-md shadow-primary-600/20 ring-4 ring-primary-100 hover:bg-primary-700 dark:ring-primary-900/30'
             }`}
             aria-label={isCompleted ? 'مكتملة' : isInProgress ? 'إرسال الإثبات' : needsAccept ? 'قبول المهمة' : canStart ? 'ابدأ المهمة' : 'غير متاحة'}
@@ -114,7 +114,7 @@ export function MissionCard({ userMission, onComplete, onStart, onAccept, saving
               <div className="min-w-0">
                 <h3
                   className={`font-bold text-neutral-900 dark:text-neutral-100 ${
-                    isCompleted ? 'line-through text-neutral-400 dark:text-neutral-500' : ''
+                    isCompleted ? 'line-through text-neutral-500 dark:text-neutral-400' : ''
                   }`}
                 >
                   {mission.title}
@@ -137,13 +137,13 @@ export function MissionCard({ userMission, onComplete, onStart, onAccept, saving
                 {mission.xp_reward} نقطة
               </span>
               {mission.duration_minutes > 0 && (
-                <span className="flex items-center gap-0.5 text-xs text-neutral-400">
+                <span className="flex items-center gap-0.5 text-xs text-neutral-500 dark:text-neutral-400">
                   <Clock size={12} />
                   {formatDurationShort(mission.duration_minutes)}
                 </span>
               )}
               {!!mission.min_level && mission.min_level > 1 && (
-                <span className="text-xs text-neutral-400">المستوى {mission.min_level}+</span>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">المستوى {mission.min_level}+</span>
               )}
               {isCompleted && (
                 <Badge variant="success" size="sm">
@@ -183,7 +183,7 @@ export function MissionCard({ userMission, onComplete, onStart, onAccept, saving
                   <p className="text-xs font-bold text-primary-700 dark:text-primary-300 truncate">
                     {mission.linked_episode.title}
                   </p>
-                  <p className="text-[10px] text-primary-500 dark:text-primary-400">حلقة مرتبطة — استمع قبل إرسال الإثبات</p>
+                  <p className="text-[10px] text-primary-600 dark:text-primary-400">حلقة مرتبطة — استمع قبل إرسال الإثبات</p>
                 </div>
                 <Mic size={14} className="text-primary-400 mr-auto flex-shrink-0" />
               </button>
@@ -194,7 +194,7 @@ export function MissionCard({ userMission, onComplete, onStart, onAccept, saving
               <div className="mt-3">
                 <button
                   onClick={() => setShowProof(!showProof)}
-                  className="flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-primary-600 dark:text-neutral-400 transition-all"
+                  className="flex min-h-9 items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-primary-600 dark:text-neutral-400 transition-all"
                 >
                   {showProof ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                   إثبات الإنجاز (مطلوب)
@@ -206,19 +206,19 @@ export function MissionCard({ userMission, onComplete, onStart, onAccept, saving
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="اكتب ما أنجزته في هذه المهمة (١٠ أحرف على الأقل)..."
                       rows={3}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all resize-none"
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all resize-none"
                     />
                     <div className="relative">
-                      <Link2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                      <Link2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
                       <input
                         value={proofUrl}
                         onChange={(e) => setProofUrl(e.target.value)}
                         placeholder="رابط إثبات اختياري"
                         type="url"
-                        className="w-full px-3 py-2 pr-9 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500"
+                        className="w-full px-3 py-2 pr-9 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:outline-none focus:border-primary-500"
                       />
                     </div>
-                    <p className="text-[11px] leading-relaxed text-neutral-400 flex items-start gap-1">
+                    <p className="text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400 flex items-start gap-1">
                       <ShieldCheck size={13} className="flex-shrink-0 mt-0.5" />
                       التحقق التلقائي يراجع وقت المهمة{mission.linked_episode ? ' واستماعك للحلقة المرتبطة' : ''} قبل إرسالها للأدمن. النقاط لا تُصرف إلا بعد الاعتماد.
                     </p>
@@ -229,7 +229,7 @@ export function MissionCard({ userMission, onComplete, onStart, onAccept, saving
 
             {isCompleted && userMission.notes && (
               <div className="mt-2 p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 animate-fade-in">
-                <p className="text-xs font-semibold text-neutral-400 mb-1">إثباتك المعتمد:</p>
+                <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 mb-1">إثباتك المعتمد:</p>
                 <p className="text-sm text-neutral-600 dark:text-neutral-400">{userMission.notes}</p>
               </div>
             )}
@@ -260,7 +260,7 @@ export function MissionCard({ userMission, onComplete, onStart, onAccept, saving
                   {saving ? 'جارٍ الإرسال...' : 'إرسال الإثبات للمراجعة'}
                 </Button>
                 {!noteValid && (
-                  <p className="text-[11px] text-neutral-400">اكتب إثباتاً من ١٠ أحرف على الأقل لتفعيل الزر.</p>
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">اكتب إثباتاً من ١٠ أحرف على الأقل لتفعيل الزر.</p>
                 )}
               </div>
             )}

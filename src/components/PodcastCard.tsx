@@ -116,7 +116,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
 
   if (compact) {
     return (
-      <article className="group flex-shrink-0 w-40 lg:w-48">
+      <article className="group w-40 flex-shrink-0 lg:w-48">
         <div className="relative w-full aspect-square rounded-2xl overflow-hidden mb-2 bg-neutral-200 dark:bg-neutral-800">
           <Link
             to={`/podcasts/${podcast.id}`}
@@ -142,7 +142,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
             onTouchStart={() => { void episodesFor(podcast.id); }}
             disabled={starting}
             aria-label={isCurrentPodcast && isPlaying ? 'إيقاف مؤقت' : 'تشغيل البودكاست'}
-            className="absolute bottom-2 left-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-white opacity-100 shadow-lg transition-all duration-200 active:scale-90 disabled:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+            className="absolute bottom-2 left-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-white shadow-lg transition-all duration-150 active:scale-90 disabled:opacity-70"
           >
             {starting ? (
               <Loader2 size={18} className="animate-spin" />
@@ -201,7 +201,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
           onTouchStart={() => { void episodesFor(podcast.id); }}
           disabled={starting}
           aria-label={isCurrentPodcast && isPlaying ? 'إيقاف مؤقت' : 'تشغيل البودكاست'}
-          className="absolute bottom-2 left-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-white opacity-100 shadow-lg transition-all duration-200 active:scale-90 disabled:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+          className="absolute bottom-2 left-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-white shadow-lg transition-all duration-150 active:scale-90 disabled:opacity-70"
         >
           {starting ? (
             <Loader2 size={20} className="animate-spin" />
@@ -219,7 +219,7 @@ export function PodcastCard({ podcast, onToggleFavorite, compact = false, episod
             className={`absolute top-2 left-2 z-10 w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all ${
               podcast.is_favorited
                 ? 'bg-error-500/90 text-white'
-                : 'bg-black/30 text-white opacity-0 group-hover:opacity-100'
+                : 'bg-black/35 text-white opacity-90 sm:opacity-0 sm:group-hover:opacity-100'
             }`}
           >
             <Heart size={16} fill={podcast.is_favorited ? 'currentColor' : 'none'} />

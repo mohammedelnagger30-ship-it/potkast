@@ -27,3 +27,5 @@ supabase/.temp/
 .vercel
 .env*
 .cdp_inspect.mjs
+test-results/
+playwright-report/

@@ -5,7 +5,7 @@ import { trackEvent } from '@/lib/analytics';
 export function ClosingCta() {
   return (
     <section className="mx-auto max-w-[1280px] px-5 pb-20 sm:px-8">
-      <div className="relative overflow-hidden rounded-3xl bg-primary-700 px-6 py-12 sm:px-12 sm:py-14">
+      <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-primary-800 via-primary-700 to-primary-900 px-6 py-12 shadow-[0_24px_70px_-32px_rgba(15,118,110,0.55)] sm:px-12 sm:py-14">
         <div className="pointer-events-none absolute -end-20 -top-20 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
         <div className="relative grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
           <div>
@@ -18,7 +18,7 @@ export function ClosingCta() {
               <Link
                 to="/auth"
                 onClick={() => trackEvent('cta_primary_click', { placement: 'closing' })}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-base font-extrabold text-primary-800 transition hover:bg-neutral-100"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 py-3 text-base font-extrabold text-primary-800 shadow-lg transition hover:-translate-y-0.5 hover:bg-neutral-100 active:translate-y-0"
               >
                 أنشئ حسابك مجاناً <ArrowLeft size={18} aria-hidden="true" />
               </Link>

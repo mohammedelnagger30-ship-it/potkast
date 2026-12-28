@@ -319,7 +319,7 @@ export function EpisodeReviewManager() {
             <div className="space-y-4">
               <fieldset className="space-y-3 rounded-xl border border-neutral-200 p-3 dark:border-neutral-700">
                 <legend className="px-1 text-sm font-bold">اختصارات تخطي المقدمة والخاتمة</legend>
-                <p className="text-xs leading-relaxed text-neutral-500">
+                <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
                   أدخل الوقت بالثواني. تظهر أزرار التخطي للمستمع عند توفر هذه العلامات.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -384,7 +384,7 @@ export function EpisodeReviewManager() {
                   نشر للمستمعين
                 </label>
               </div>
-              <p className="text-xs leading-5 text-neutral-500">
+              <p className="text-xs leading-5 text-neutral-600 dark:text-neutral-400">
                 لا تنشر إلا بعد مراجعة النقاط والإجابات ومطابقة المصدر. يلزم تعبئة النقاط الثلاث، وفكرة التطبيق، وسؤال التأمل، وثلاثة أسئلة بأربعة اختيارات لكل سؤال.
               </p>
             </div>
@@ -406,7 +406,7 @@ export function EpisodeReviewManager() {
         </div>
       )}
       {!loading && episodes.length === 0 && !error && (
-        <p className="mt-4 flex items-center gap-2 text-sm text-neutral-500"><BookOpenCheck size={16} /> لا توجد حلقات للاختيار.</p>
+        <p className="mt-4 flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400"><BookOpenCheck size={16} /> لا توجد حلقات للاختيار.</p>
       )}
     </Card>
   );

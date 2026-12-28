@@ -5,6 +5,7 @@ import { HostCard } from '@/components/HostCard';
 import { PersonalizedRecommendations } from '@/components/PersonalizedRecommendations';
 import { loadHostCatalog, type HostCatalogRow } from '@/lib/hostCatalog';
 import { matchesAnyArabicSearch } from '@/lib/arabicSearch';
+import { isRemovedHostSlug } from '@/lib/hostAliases';
 import {
   AHMED_ARABI_COURSES,
   AHMED_ARABI_EPISODE_IDS,
@@ -22,7 +23,6 @@ import {
 } from '@/lib/ebrahimHegazy';
 import { HESHAM_ESMAT_HOST } from '@/lib/heshamEsmat';
 import { THE_IMMIGRANT_HOST } from '@/lib/theImmigrant';
-import { ABDULHAMID_ALMUHAJIR_HOST } from '@/lib/abdulhamidAlmuhajir';
 import {
   MASHOOR_ALDUBAYAN_FALLBACK_HOST,
   SAJA_ALJULAUD_FALLBACK_HOST,
@@ -106,7 +106,7 @@ export default function HostsPage() {
       return;
     }
 
-    const mapped: HostStats[] = rows.map((host): HostStats => {
+    const mapped: HostStats[] = rows.filter((host) => !isRemovedHostSlug(host.slug)).map((host): HostStats => {
       // A presenter belongs to a topic when their profile says so OR, more
       // reliably, when one of their actual podcasts is filed under it.
       const categories = [...new Set([
@@ -179,11 +179,6 @@ export default function HostsPage() {
       podcasts_count: 0,
       episodes_count: 0,
       categories: [THE_IMMIGRANT_HOST.category?.name_ar || 'الشخصية القوية'],
-    });
-    upsertCurated(ABDULHAMID_ALMUHAJIR_HOST, {
-      podcasts_count: 0,
-      episodes_count: 0,
-      categories: [ABDULHAMID_ALMUHAJIR_HOST.category?.name_ar || 'روحاني / ديني'],
     });
     upsertCurated(MASHOOR_ALDUBAYAN_FALLBACK_HOST, {
       podcasts_count: 1,
@@ -312,35 +307,22 @@ export default function HostsPage() {
 
   return (
     <Layout title="المقدمون">
-      {/* Hero */}
-      <div className="mb-6 animate-fade-in">
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-700 to-primary-900 p-6">
-          <div className="absolute -bottom-6 -right-6 w-32 h-32 bg-accent-500/20 rounded-full blur-2xl" />
-          <div className="relative">
-            <h2 className="text-xl font-extrabold text-white">المقدمون والخبراء</h2>
-            <p className="text-primary-100 text-sm mt-1">
-              {hosts.length} مقدم وخبير، مصنّفين من تخصصاتهم ومحتواهم المتاح
-            </p>
-          </div>
-        </div>
-      </div>
-
       {/* Search */}
       <div className="mb-4 relative">
-        <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+        <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="ابحث عن مقدم أو تخصص..."
           aria-label="ابحث عن مقدم أو تخصص"
-          className="w-full pr-11 pl-11 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
+          className="w-full pr-11 pl-11 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
         />
         {searchQuery && (
           <button
             onClick={() => setSearchQuery('')}
             aria-label="مسح البحث"
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-600"
           >
             <X size={18} />
           </button>
@@ -353,7 +335,7 @@ export default function HostsPage() {
           onClick={() => setSelectedFacet('all')}
           title={HOST_FACETS[0].description}
           aria-pressed={selectedFacet === 'all'}
-          className={`flex-shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all ${
+          className={`flex-shrink-0 inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all ${
             selectedFacet === 'all'
               ? 'bg-primary-600 text-white'
               : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
@@ -367,7 +349,7 @@ export default function HostsPage() {
             onClick={() => setSelectedFacet(topic.id)}
             title={topic.description}
             aria-pressed={selectedFacet === topic.id}
-            className={`flex-shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all ${
+            className={`flex-shrink-0 inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all ${
               selectedFacet === topic.id
                 ? 'bg-primary-600 text-white'
                 : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
@@ -380,7 +362,7 @@ export default function HostsPage() {
 
       {/* Sort */}
       <div className="flex items-center gap-2 mb-5">
-        <ArrowUpDown size={16} className="text-neutral-400" />
+        <ArrowUpDown size={16} className="text-neutral-500 dark:text-neutral-400" />
         <span className="text-xs font-bold text-neutral-500 dark:text-neutral-400 whitespace-nowrap">ترتيب</span>
         <div className="flex gap-2 overflow-x-auto no-scrollbar">
           {sortOptions.map((opt) => (
@@ -389,7 +371,7 @@ export default function HostsPage() {
               onClick={() => setSortBy(opt.value)}
               title={opt.hint}
               aria-pressed={sortBy === opt.value}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
+              className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
                 sortBy === opt.value
                   ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300'
                   : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
@@ -404,19 +386,28 @@ export default function HostsPage() {
       {!loading && !hasFilters && <PersonalizedRecommendations mode="hosts-only" />}
 
       {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="w-10 h-10 rounded-full border-4 border-primary-600 border-t-transparent animate-spin" />
+        <div aria-label="جارٍ تحميل المقدمين" aria-busy="true">
+          <div className="mb-5 h-5 w-32 animate-pulse rounded-md bg-neutral-200 dark:bg-neutral-800" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            {Array.from({ length: 12 }, (_, index) => (
+              <div key={index} className="rounded-2xl border border-neutral-200 bg-white p-5 text-center dark:border-neutral-800 dark:bg-neutral-900">
+                <div className="mx-auto aspect-square w-20 max-w-full animate-pulse rounded-full bg-neutral-200 dark:bg-neutral-800" />
+                <div className="mx-auto mt-3 h-4 w-3/4 animate-pulse rounded bg-neutral-200 dark:bg-neutral-800" />
+                <div className="mx-auto mt-2 h-3 w-2/3 animate-pulse rounded bg-neutral-100 dark:bg-neutral-800/70" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 mb-3">
+          <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400 mb-3">
             <Search size={28} />
           </div>
           <p className="text-neutral-500 dark:text-neutral-400 font-semibold">لا توجد نتائج مطابقة</p>
           {hasFilters && (
             <button
               onClick={resetFilters}
-              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-bold text-white"
+              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary-600 px-4 py-2 text-sm font-bold text-white"
             >
               <RotateCcw size={15} />
               عرض كل المقدمين

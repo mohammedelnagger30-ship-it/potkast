@@ -27,9 +27,125 @@ import { useAuth } from '@/context/AuthContext';
 
 const speedOptions = [0.75, 1, 1.25, 1.5, 2];
 
+function PodcastSeekBar({ onSeek }: { onSeek: (time: number) => void }) {
+  const { currentTime, duration } = useAudioProgress();
+  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+  return (
+    <div
+      data-player-seek
+      role="slider"
+      tabIndex={0}
+      aria-label="موضع التشغيل"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(duration)}
+      aria-valuenow={Math.round(currentTime)}
+      aria-valuetext={`${formatTime(currentTime)} من ${formatTime(duration)}`}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowRight') { event.preventDefault(); onSeek(currentTime + 5); }
+        if (event.key === 'ArrowLeft') { event.preventDefault(); onSeek(currentTime - 5); }
+        if (event.key === 'Home') { event.preventDefault(); onSeek(0); }
+        if (event.key === 'End') { event.preventDefault(); onSeek(duration); }
+      }}
+      className="relative h-6 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+      onClick={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const pct = (rect.right - e.clientX) / rect.width;
+        onSeek(pct * duration);
+      }}
+    >
+      <div className="absolute inset-x-0 top-2 h-1 bg-neutral-200 dark:bg-neutral-800">
+        <div
+          className="absolute inset-y-0 right-0 bg-primary-600"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function PodcastTimeLabel({ className }: { className?: string }) {
+  const { currentTime, duration } = useAudioProgress();
+  return (
+    <span className={className} dir="ltr">
+      {formatTime(currentTime)} / {formatTime(duration)}
+    </span>
+  );
+}
+
+function PodcastCurrentTime({ className }: { className?: string }) {
+  const { currentTime } = useAudioProgress();
+  return (
+    <span className={className} dir="ltr">
+      {formatTime(currentTime)}
+    </span>
+  );
+}
+
+function CaptureIdeaButton({
+  onNeedAuth,
+  onCapture,
+}: {
+  onNeedAuth: () => void;
+  onCapture: (timestamp: string) => void;
+}) {
+  const { user } = useAuth();
+  const { currentTime } = useAudioProgress();
+  return (
+    <button
+      onClick={() => {
+        if (!user) { onNeedAuth(); return; }
+        onCapture(formatTime(currentTime));
+      }}
+      className="flex items-center justify-center w-9 h-9 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
+      aria-label="التقاط فكرة عند الوقت الحالي"
+      title="التقاط فكرة"
+    >
+      <NotebookPen size={18} />
+    </button>
+  );
+}
+
+function VideoDockSeekBar({ onSeek }: { onSeek: (time: number) => void }) {
+  const { currentTime, duration } = useVideoProgress();
+  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label="موضع الفيديو"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(duration)}
+      aria-valuenow={Math.round(currentTime)}
+      aria-valuetext={`${formatTime(currentTime)} من ${formatTime(duration)}`}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowRight') { event.preventDefault(); onSeek(currentTime + 5); }
+        if (event.key === 'ArrowLeft') { event.preventDefault(); onSeek(currentTime - 5); }
+        if (event.key === 'Home') { event.preventDefault(); onSeek(0); }
+        if (event.key === 'End') { event.preventDefault(); onSeek(duration); }
+      }}
+      className="relative h-5 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+      onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        onSeek(((rect.right - event.clientX) / rect.width) * duration);
+      }}
+    >
+      <div className="absolute inset-x-0 top-2 h-1 bg-neutral-200 dark:bg-neutral-800">
+        <div
+          className="absolute inset-y-0 right-0 bg-primary-600"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function VideoDockTime() {
+  const { currentTime } = useVideoProgress();
+  return <span className="shrink-0 tabular-nums">{formatTime(currentTime)}</span>;
+}
+
 export function AudioPlayer() {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const {
     currentEpisode,
     currentPodcast,
@@ -49,9 +165,7 @@ export function AudioPlayer() {
     playPrev,
     stop,
   } = useAudioPlayer();
-  const { currentTime, duration } = useAudioProgress();
   const videoPlayer = useVideoPlayer();
-  const videoProgress = useVideoProgress();
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const shell = useAppShell();
 
@@ -62,13 +176,8 @@ export function AudioPlayer() {
     navigate('/player');
   };
 
-  const captureIdea = () => {
+  const captureIdea = (timestamp: string) => {
     if (!currentEpisode) return;
-    if (!user) {
-      navigate('/auth');
-      return;
-    }
-    const timestamp = formatTime(currentTime);
     navigate('/journal', {
       state: {
         journalCapture: {
@@ -87,93 +196,55 @@ export function AudioPlayer() {
 
   if (videoPlayer.currentVideo && videoPlayer.mode === 'audio') {
     const video = videoPlayer.currentVideo;
-    const videoProgressPercent =
-      videoProgress.duration > 0
-        ? Math.min(100, (videoProgress.currentTime / videoProgress.duration) * 100)
-        : 0;
     const videoDockPosition = desktopShell
       ? 'fixed bottom-4 inset-x-4 z-[85] mx-auto max-w-4xl sm:bottom-6'
-      : 'fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-[85] lg:bottom-0 lg:inset-x-0 lg:right-0 lg:w-[calc(100%-16rem)]';
+      : 'fixed bottom-[calc(62px+env(safe-area-inset-bottom))] inset-x-0 z-[85] lg:bottom-0 lg:right-64 lg:left-0 lg:w-auto';
     const thumbnail = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
 
     return (
       <div className={videoDockPosition}>
         <div className={surfaceClass}>
-          <div
-            role="slider"
-            tabIndex={0}
-            aria-label="موضع الفيديو"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(videoProgress.duration)}
-            aria-valuenow={Math.round(videoProgress.currentTime)}
-            aria-valuetext={`${formatTime(videoProgress.currentTime)} من ${formatTime(videoProgress.duration)}`}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowRight') {
-                event.preventDefault();
-                videoPlayer.seek(videoProgress.currentTime + 5);
-              }
-              if (event.key === 'ArrowLeft') {
-                event.preventDefault();
-                videoPlayer.seek(videoProgress.currentTime - 5);
-              }
-              if (event.key === 'Home') {
-                event.preventDefault();
-                videoPlayer.seek(0);
-              }
-              if (event.key === 'End') {
-                event.preventDefault();
-                videoPlayer.seek(videoProgress.duration);
-              }
-            }}
-            className="relative h-5 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-            onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              videoPlayer.seek(((rect.right - event.clientX) / rect.width) * videoProgress.duration);
-            }}
-          >
-            <div className="absolute inset-x-0 top-2 h-1 bg-neutral-200 dark:bg-neutral-800">
-              <div
-                className="absolute inset-y-0 right-0 bg-primary-600 transition-all duration-150"
-                style={{ width: `${videoProgressPercent}%` }}
-              />
-            </div>
-          </div>
+          <VideoDockSeekBar onSeek={videoPlayer.seek} />
 
-          <div className="flex items-center gap-3 px-3 py-2.5 lg:px-6 lg:py-3">
+          <div className="flex items-center gap-2 px-2.5 py-2 sm:gap-3 sm:px-3 sm:py-2.5 lg:px-6 lg:py-3">
             <Link
               to={`/reels?v=${encodeURIComponent(video.id)}`}
-              className="flex min-w-0 flex-1 items-center gap-3"
-              aria-label={`العودة لمشاهدة ${video.title}`}
+              className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3"
+              aria-label={`فتح الفيديو: ${video.title}`}
             >
               <img
                 src={thumbnail}
                 alt=""
                 loading="lazy"
                 referrerPolicy="no-referrer"
-                className="h-11 w-11 flex-shrink-0 rounded-lg object-cover lg:h-12 lg:w-12"
+                className="h-10 w-10 flex-shrink-0 rounded-lg object-cover sm:h-11 sm:w-11 lg:h-12 lg:w-12"
               />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-bold text-neutral-900 dark:text-white">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-bold leading-tight text-neutral-900 dark:text-white sm:text-sm">
                   {video.title}
                 </span>
-                <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-neutral-500 dark:text-neutral-400">
-                  <Video size={12} />
-                  {videoPlayer.error ? (
-                    <span className="truncate text-error-500">{videoPlayer.error}</span>
-                  ) : videoPlayer.isBuffering ? (
-                    'جارٍ تجهيز الفيديو...'
-                  ) : (
-                    video.channelName || 'صوت من يوتيوب'
-                  )}
+                <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400 sm:text-xs">
+                  <Video size={11} className="shrink-0" />
+                  <span className="truncate">
+                    {videoPlayer.error ? (
+                      <span className="text-error-500">{videoPlayer.error}</span>
+                    ) : videoPlayer.isBuffering ? (
+                      'جارٍ تحميل الفيديو...'
+                    ) : (
+                      video.channelName || 'فيديو من الريلز'
+                    )}
+                  </span>
+                  <span className="shrink-0 text-neutral-300 dark:text-neutral-600">•</span>
+                  <VideoDockTime />
                 </span>
               </span>
             </Link>
 
-            <div className="flex flex-shrink-0 items-center gap-1">
+            <div className="flex flex-shrink-0 items-center gap-0.5 sm:gap-1">
               <button
                 type="button"
                 onClick={() => videoPlayer.skip(-15)}
-                className="hidden h-9 w-9 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 sm:flex"
+                className="hidden h-9 w-9 items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-400 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 sm:flex"
                 aria-label="رجوع 15 ثانية"
               >
                 <Rewind size={17} />
@@ -181,21 +252,21 @@ export function AudioPlayer() {
               <button
                 type="button"
                 onClick={videoPlayer.togglePlay}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-600 text-white shadow-sm transition hover:bg-primary-700 active:scale-95"
-                aria-label={videoPlayer.isPlaying ? 'إيقاف الفيديو' : 'تشغيل الفيديو'}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-600 text-white shadow-sm transition hover:bg-primary-700 active:scale-95 sm:h-10 sm:w-10"
+                aria-label={videoPlayer.isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
               >
                 {videoPlayer.isBuffering ? (
-                  <Loader2 size={18} className="animate-spin" />
+                  <Loader2 size={17} className="animate-spin" />
                 ) : videoPlayer.isPlaying ? (
-                  <Pause size={18} fill="currentColor" />
+                  <Pause size={17} fill="currentColor" />
                 ) : (
-                  <Play size={18} fill="currentColor" className="mr-0.5" />
+                  <Play size={17} fill="currentColor" className="mr-0.5" />
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => videoPlayer.skip(15)}
-                className="hidden h-9 w-9 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 sm:flex"
+                className="hidden h-9 w-9 items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-400 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 sm:flex"
                 aria-label="تقديم 15 ثانية"
               >
                 <FastForward size={17} />
@@ -203,16 +274,16 @@ export function AudioPlayer() {
               <button
                 type="button"
                 onClick={() => videoPlayer.setVolume(videoPlayer.volume > 0 ? 0 : 1)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800"
-                aria-label={videoPlayer.volume > 0 ? 'كتم صوت الفيديو' : 'تشغيل صوت الفيديو'}
+                className="hidden h-9 w-9 items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-400 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 sm:flex"
+                aria-label={videoPlayer.volume > 0 ? 'كتم الصوت' : 'تشغيل الصوت'}
               >
                 {videoPlayer.volume > 0 ? <Volume2 size={17} /> : <VolumeX size={17} />}
               </button>
               <button
                 type="button"
                 onClick={videoPlayer.stop}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-error-500 dark:hover:bg-neutral-800"
-                aria-label="إغلاق الفيديو"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 transition hover:bg-neutral-100 hover:text-error-500 dark:hover:bg-neutral-800"
+                aria-label="إغلاق"
               >
                 <X size={17} />
               </button>
@@ -225,7 +296,6 @@ export function AudioPlayer() {
 
   if (!currentEpisode) return null;
 
-  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
   const coverUrl = currentPodcast ? podcastCoverUrl(currentPodcast, currentEpisode.image_url) : '';
   const podcastTitle = currentPodcast?.title || '';
   const host = currentPodcast?.host;
@@ -234,7 +304,7 @@ export function AudioPlayer() {
   // views use the full-width bar above the bottom navigation.
   const positionClass = desktopShell
     ? 'fixed bottom-4 inset-x-4 z-50 mx-auto max-w-4xl cursor-pointer sm:bottom-6'
-    : 'fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-50 cursor-pointer lg:bottom-0 lg:inset-x-0 lg:right-0 lg:w-[calc(100%-16rem)]';
+    : 'fixed bottom-[calc(62px+env(safe-area-inset-bottom))] inset-x-0 z-50 cursor-pointer lg:bottom-0 lg:right-64 lg:left-0 lg:w-auto';
 
   return (
     <>
@@ -245,42 +315,12 @@ export function AudioPlayer() {
       >
         <div className={surfaceClass}>
           {/* Progress bar (top line) — a real slider for keyboard users. */}
-          <div
-            data-player-seek
-            role="slider"
-            tabIndex={0}
-            aria-label="موضع التشغيل"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(duration)}
-            aria-valuenow={Math.round(currentTime)}
-            aria-valuetext={`${formatTime(currentTime)} من ${formatTime(duration)}`}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowRight') { event.preventDefault(); seek(currentTime + 5); }
-              if (event.key === 'ArrowLeft') { event.preventDefault(); seek(currentTime - 5); }
-              if (event.key === 'Home') { event.preventDefault(); seek(0); }
-              if (event.key === 'End') { event.preventDefault(); seek(duration); }
-            }}
-            className="relative h-6 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              // The elapsed segment is drawn from the right in RTL layouts.
-              // Therefore the right edge represents 0% and the left edge 100%.
-              const pct = (rect.right - e.clientX) / rect.width;
-              seek(pct * duration);
-            }}
-          >
-            <div className="absolute inset-x-0 top-2 h-1 bg-neutral-200 dark:bg-neutral-800">
-              <div
-                className="absolute inset-y-0 right-0 bg-primary-600 transition-all duration-150"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
+          <PodcastSeekBar onSeek={seek} />
 
           {/* Main content */}
-          <div className="flex items-center gap-3 px-3 py-2.5 lg:px-6 lg:py-3">
+          <div className="flex items-center gap-2 px-2.5 py-2 sm:gap-3 sm:px-3 sm:py-2.5 lg:px-6 lg:py-3">
             {/* Cover + info */}
-            <div className="flex items-center gap-3 min-w-16 flex-1 lg:flex-none lg:w-64">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 lg:flex-none lg:w-64">
               {coverUrl ? (
                 <OptimizedImage
                   src={coverUrl}
@@ -288,55 +328,49 @@ export function AudioPlayer() {
                   width={96}
                   priority
                   sizes="48px"
-                  className="w-11 h-11 lg:w-12 lg:h-12 rounded-lg object-cover flex-shrink-0"
+                  className="h-10 w-10 flex-shrink-0 rounded-lg object-cover sm:h-11 sm:w-11 lg:h-12 lg:w-12"
                 />
               ) : (
-                <div className="w-11 h-11 lg:w-12 lg:h-12 rounded-lg bg-primary-600 flex items-center justify-center text-white flex-shrink-0">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white sm:h-11 sm:w-11 lg:h-12 lg:w-12">
                   <Play size={20} fill="currentColor" />
                 </div>
               )}
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-neutral-900 dark:text-white truncate">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-bold leading-tight text-neutral-900 dark:text-white sm:text-sm">
                   {currentEpisode.title}
                 </p>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+                <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400 sm:text-xs">
                   {isBuffering ? (
-                    <span className="inline-flex items-center gap-1 text-primary-600 dark:text-primary-400">
-                      <Loader2 size={11} className="animate-spin" />
-                      جارٍ تجهيز الصوت...
+                    <span className="inline-flex min-w-0 items-center gap-1 truncate text-primary-600 dark:text-primary-400">
+                      <Loader2 size={11} className="shrink-0 animate-spin" />
+                      <span className="truncate">جاري تحميل الصوت...</span>
                     </span>
                   ) : (
-                    podcastTitle
-                  )}
-                  {!isBuffering && host?.slug && (
-                    <> • <Link to={`/hosts/${host.slug}`} className="hover:text-primary-600 dark:hover:text-primary-400 transition-colors">{host.name_ar}</Link></>
+                    <>
+                      <span className="truncate">{podcastTitle}</span>
+                      {host?.slug && (
+                        <>
+                          <span className="shrink-0 text-neutral-300 dark:text-neutral-600">·</span>
+                          <Link to={`/hosts/${host.slug}`} className="shrink-0 truncate hover:text-primary-600 dark:hover:text-primary-400 transition-colors">{host.name_ar}</Link>
+                        </>
+                      )}
+                    </>
                   )}
                 </p>
               </div>
             </div>
 
-            {/* Explicit keyboard route to the full player on small screens. */}
-            <button
-              onClick={() => navigate('/player')}
-              aria-label="فتح المشغل الكامل"
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800 lg:hidden"
-            >
-              <Maximize2 size={16} />
-            </button>
-
             {/* Center controls */}
             <div className="flex items-center gap-1 lg:gap-2 mx-auto">
-              <button
-                onClick={captureIdea}
-                className="flex items-center justify-center w-9 h-9 rounded-lg text-neutral-500 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
-                aria-label="التقاط فكرة عند الوقت الحالي"
-                title="التقاط فكرة"
-              >
-                <NotebookPen size={18} />
-              </button>
+              <div className="hidden sm:flex">
+                <CaptureIdeaButton
+                  onNeedAuth={() => navigate('/auth')}
+                  onCapture={captureIdea}
+                />
+              </div>
               <button
                 onClick={playPrev}
-                className="hidden lg:flex items-center justify-center w-9 h-9 rounded-lg text-neutral-500 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
+                className="hidden lg:flex items-center justify-center w-9 h-9 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
                 aria-label="السابق"
               >
                 <SkipForward size={18} />
@@ -344,7 +378,7 @@ export function AudioPlayer() {
 
               <button
                 onClick={() => skip(-15)}
-                className="flex items-center justify-center w-9 h-9 rounded-lg text-neutral-500 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
+                className="hidden sm:flex items-center justify-center w-9 h-9 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
                 aria-label="رجوع 15 ثانية"
               >
                 <Rewind size={18} />
@@ -366,7 +400,7 @@ export function AudioPlayer() {
 
               <button
                 onClick={() => skip(15)}
-                className="flex items-center justify-center w-9 h-9 rounded-lg text-neutral-500 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
+                className="hidden sm:flex items-center justify-center w-9 h-9 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
                 aria-label="تقديم 15 ثانية"
               >
                 <FastForward size={18} />
@@ -374,7 +408,7 @@ export function AudioPlayer() {
 
               <button
                 onClick={playNext}
-                className="hidden lg:flex items-center justify-center w-9 h-9 rounded-lg text-neutral-500 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
+                className="hidden lg:flex items-center justify-center w-9 h-9 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-primary-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
                 aria-label="التالي"
               >
                 <SkipBack size={18} />
@@ -384,9 +418,7 @@ export function AudioPlayer() {
             {/* Right controls */}
             <div className="hidden lg:flex items-center gap-3 w-64 justify-end">
               {/* Time */}
-              <span className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums" dir="ltr">
-                {formatTime(currentTime)} / {formatTime(duration)}
-              </span>
+              <PodcastTimeLabel className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums" />
 
               {/* Repeat */}
               <button
@@ -394,7 +426,7 @@ export function AudioPlayer() {
                 className={`flex items-center justify-center w-8 h-8 rounded-lg transition-all ${
                   repeatMode !== 'none'
                     ? 'text-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300'
                 }`}
                 aria-label="تكرار"
               >
@@ -442,7 +474,7 @@ export function AudioPlayer() {
                 <button
                   onClick={() => setVolume(volume > 0 ? 0 : 1)}
                   aria-label={volume > 0 ? 'كتم الصوت' : 'تشغيل الصوت'}
-                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
+                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
                 >
                   {volume > 0 ? <Volume2 size={18} /> : <VolumeX size={18} />}
                 </button>
@@ -463,7 +495,7 @@ export function AudioPlayer() {
               {/* Full player */}
               <button
                 onClick={() => navigate('/player')}
-                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800"
+                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 transition hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800"
                 aria-label="فتح المشغل الكامل"
                 title="فتح المشغل الكامل"
               >
@@ -473,7 +505,7 @@ export function AudioPlayer() {
               {/* Close */}
               <button
                 onClick={stop}
-                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-error-500 dark:hover:bg-neutral-800 dark:hover:text-error-400"
+                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 transition hover:bg-neutral-100 hover:text-error-500 dark:hover:bg-neutral-800 dark:hover:text-error-400"
                 aria-label="إغلاق"
               >
                 <X size={18} />
@@ -482,13 +514,11 @@ export function AudioPlayer() {
 
             {/* Mobile: time + speed */}
             <div className="flex lg:hidden items-center gap-2 flex-shrink-0">
-              <span className="text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums" dir="ltr">
-                {formatTime(currentTime)}
-              </span>
+              <PodcastCurrentTime className="text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums" />
               {queue.length > 1 && (
                 <button
                   onClick={playNext}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 hover:text-primary-600 dark:hover:bg-neutral-800"
                   aria-label="تشغيل التالي"
                   title="تشغيل التالي"
                 >
@@ -501,13 +531,13 @@ export function AudioPlayer() {
                   const nextIdx = (idx + 1) % speedOptions.length;
                   setPlaybackRate(speedOptions[nextIdx]);
                 }}
-                className="hidden sm:block px-2 h-7 rounded-lg text-[10px] font-bold text-neutral-600 dark:text-neutral-300 bg-neutral-100 dark:bg-neutral-800"
+                className="hidden sm:flex items-center justify-center px-2 min-h-9 rounded-lg text-[10px] font-bold text-neutral-600 dark:text-neutral-300 bg-neutral-100 dark:bg-neutral-800"
               >
                 {playbackRate}x
               </button>
               <button
                 onClick={() => navigate('/player')}
-                className="text-neutral-400 hover:text-primary-600 transition-all"
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-primary-600 transition-all"
                 aria-label="فتح المشغل الكامل"
                 title="فتح المشغل الكامل"
               >
@@ -515,7 +545,7 @@ export function AudioPlayer() {
               </button>
               <button
                 onClick={stop}
-                className="text-neutral-400 hover:text-error-500 transition-all"
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-error-500 transition-all"
                 aria-label="إغلاق المشغّل"
                 title="إغلاق المشغّل"
               >

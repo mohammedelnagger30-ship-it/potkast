@@ -102,7 +102,7 @@ function WeeklyMetric({
         <>
           <div className="mb-2 flex items-baseline justify-between gap-2">
             <p className="text-base font-extrabold text-neutral-900 dark:text-white">
-              {displayCurrent}<span className="ms-1 text-xs font-medium text-neutral-500">{unit}</span>
+              {displayCurrent}<span className="ms-1 text-xs font-medium text-neutral-600 dark:text-neutral-400">{unit}</span>
             </p>
             <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
               من {displayTarget} {unit}
@@ -251,7 +251,7 @@ export function WeeklyGoalsCard() {
     return (
       <Card className="mb-6 py-10 text-center">
         <Loader2 className="mx-auto animate-spin text-primary-600" size={24} />
-        <p className="mt-2 text-sm text-neutral-500">جارٍ تحميل أهداف الأسبوع...</p>
+        <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">جارٍ تحميل أهداف الأسبوع...</p>
       </Card>
     );
   }

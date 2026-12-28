@@ -89,7 +89,7 @@ export function HowItWorks() {
     <section id="how" className="scroll-mt-24 border-y border-neutral-200 bg-white/70 py-20 dark:border-neutral-800 dark:bg-neutral-900/40 sm:py-24">
       <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
         <div className="max-w-2xl">
-          <p className="mb-3 text-sm font-extrabold text-primary-700 dark:text-primary-400">الطريقة</p>
+          <p className="section-kicker">الطريقة</p>
           <h2 className="font-display text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-white sm:text-4xl">من الاستماع إلى الأثر — في ثلاث محطات</h2>
         </div>
 

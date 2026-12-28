@@ -5,10 +5,8 @@ import { AppLoading } from './AppLoading';
 
 export function ProtectedRoute({
   children,
-  preserveReturnTo = false,
 }: {
   children: ReactNode;
-  preserveReturnTo?: boolean;
 }) {
   const { session, loading } = useAuth();
   const location = useLocation();
@@ -18,9 +16,7 @@ export function ProtectedRoute({
   }
 
   if (!session) {
-    const destination = preserveReturnTo
-      ? `/auth?returnTo=${encodeURIComponent(`${location.pathname}${location.search}`)}`
-      : '/auth';
+    const destination = `/auth?returnTo=${encodeURIComponent(`${location.pathname}${location.search}`)}`;
     return <Navigate to={destination} replace />;
   }
 

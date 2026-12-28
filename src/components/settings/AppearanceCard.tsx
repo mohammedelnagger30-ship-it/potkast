@@ -25,7 +25,7 @@ function ColorField({
       />
       <span className="min-w-0">
         <span className="block text-xs font-bold text-neutral-700 dark:text-neutral-300">{label}</span>
-        <span className="block text-[11px] font-mono text-neutral-400" dir="ltr">
+        <span className="block text-[11px] font-mono text-neutral-500 dark:text-neutral-400" dir="ltr">
           {value.toUpperCase()}
         </span>
       </span>
@@ -86,7 +86,7 @@ export function AppearanceCard({ compact = false }: { compact?: boolean }) {
 
       <div className="flex items-center gap-2 mb-3">
         <span className="text-sm font-bold text-neutral-700 dark:text-neutral-300">ثيمات الألوان</span>
-        <span className="text-[11px] text-neutral-400 mr-auto">{options.length} ثيمات</span>
+        <span className="text-[11px] text-neutral-500 dark:text-neutral-400 mr-auto">{options.length} ثيمات</span>
       </div>
 
       {/* Presets + custom swatch */}
@@ -144,7 +144,7 @@ export function AppearanceCard({ compact = false }: { compact?: boolean }) {
           <button
             type="button"
             onClick={() => setColorTheme('emerald')}
-            className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-500 hover:text-primary-600 flex-shrink-0"
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-400 hover:text-primary-600 flex-shrink-0"
           >
             <RotateCcw size={12} />
             إعادة ضبط
@@ -163,10 +163,10 @@ export function AppearanceCard({ compact = false }: { compact?: boolean }) {
             <button
               type="button"
               onClick={() => setColorTheme('custom')}
-              className={`text-[11px] font-bold ${
+              className={`inline-flex min-h-9 items-center text-[11px] font-bold ${
                 colorTheme === 'custom'
                   ? 'text-primary-600 dark:text-primary-400'
-                  : 'text-neutral-400 hover:text-primary-600'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:text-primary-600'
               }`}
             >
               {colorTheme === 'custom' ? 'مفعّل الآن' : 'تفعيل المخصص'}
@@ -185,7 +185,7 @@ export function AppearanceCard({ compact = false }: { compact?: boolean }) {
               onChange={(accent) => updateCustom({ accent })}
             />
           </div>
-          <p className="text-[11px] text-neutral-400 mt-2">
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-2">
             اختار لونين وبنولّد منهم 11 درجة لونية لكل واحد، مع نص بلون متباين يقرأ بوضوح.
           </p>
         </div>
@@ -198,7 +198,7 @@ export function AppearanceCard({ compact = false }: { compact?: boolean }) {
           <div className="h-9 bg-primary-600 text-primary-contrast flex items-center px-3 gap-1.5">
             <span className="w-2 h-2 rounded-full bg-current opacity-60" />
             <span className="w-2 h-2 rounded-full bg-current opacity-40" />
-            <span className="mr-auto text-[10px] font-extrabold">Sada</span>
+            <span className="mr-auto text-[10px] font-extrabold">صدى</span>
           </div>
           <div className="p-3">
             <div className="flex items-center gap-2 mb-3">

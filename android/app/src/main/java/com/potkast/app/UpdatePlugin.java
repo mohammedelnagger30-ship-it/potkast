@@ -179,17 +179,29 @@ public class UpdatePlugin extends Plugin {
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
 
         try {
-            // Keep the update inside the app's own files dir. Asking the system
-            // for the public Downloads dir logs "Failed to ensure /dev/null/..."
-            // on devices without external storage and needs extra permissions.
-            File updateDir = new File(getContext().getFilesDir(), "updates");
+            // DownloadManager executes in a separate system process and rejects
+            // internal getFilesDir() on most Android devices. App-specific
+            // external storage requires no runtime storage permission on API 24+
+            // and is writable by DownloadManager across Android 7 through 16.
+            File baseDir = null;
+            if (Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
+                baseDir = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            }
+            if (baseDir == null) {
+                baseDir = getContext().getFilesDir();
+            }
+            File updateDir = new File(baseDir, "updates");
             if (!updateDir.exists() && !updateDir.mkdirs()) {
                 throw new IllegalStateException("Could not prepare update directory");
             }
             String safeName = fileName == null ? "sada-update.apk" : fileName.replaceAll("[^A-Za-z0-9._-]", "_");
             if (safeName.isEmpty()) safeName = "sada-update.apk";
             if (!safeName.endsWith(".apk")) safeName = safeName + ".apk";
-            request.setDestinationUri(Uri.fromFile(new File(updateDir, safeName)));
+            File targetApk = new File(updateDir, safeName);
+            if (targetApk.exists() && !targetApk.delete()) {
+                // Best effort cleanup before DownloadManager writes the new release.
+            }
+            request.setDestinationUri(Uri.fromFile(targetApk));
             request.setAllowedOverMetered(true);
             request.setAllowedOverRoaming(true);
             request.addRequestHeader("User-Agent", "Sada-Updater/1.0");
@@ -349,8 +361,8 @@ public class UpdatePlugin extends Plugin {
                 return;
             }
 
-            Intent intent = new Intent(Intent.ACTION_INSTALL_PACKAGE);
-            intent.setData(uri);
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/vnd.android.package-archive");
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(intent);
             call.resolve();

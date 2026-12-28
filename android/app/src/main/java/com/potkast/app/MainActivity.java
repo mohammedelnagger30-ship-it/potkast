@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TextScalePlugin.class);
         registerPlugin(MediaNotificationPlugin.class);
         registerPlugin(AudioDownloadPlugin.class);
+        registerPlugin(SystemThemePlugin.class);
 
         super.onCreate(savedInstanceState);
         allowPlaybackFromMediaNotification();

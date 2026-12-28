@@ -14,7 +14,7 @@ export function ProfileProgressCard({ limitHosts = 5 }: { limitHosts?: number })
         title="تقدّمك في الاستماع"
         subtitle="صورة سريعة لكل اللي سمعتَه حتى الآن"
         action={
-          <Link to="/progress" className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline">
+          <Link to="/progress" className="inline-flex min-h-9 items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline">
             التفاصيل
             <ArrowLeft size={14} />
           </Link>

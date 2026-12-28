@@ -151,7 +151,7 @@ export function EpisodeTranscriptManager() {
           <label className="block text-xs font-bold text-neutral-500 dark:text-neutral-400">
             ابحث عن الحلقة
             <span className="relative mt-1.5 block">
-              <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+              <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -210,7 +210,7 @@ export function EpisodeTranscriptManager() {
               className="w-full rounded-xl border border-neutral-200 bg-neutral-50 p-3 font-mono text-xs leading-6 text-neutral-800 outline-none focus:border-primary-400 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
             />
 
-            <p className="text-[11px] leading-5 text-neutral-400">
+            <p className="text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">
               يقبل WebVTT وSRT؛ سيحوّل التطبيق المقاطع إلى توقيتات دقيقة. لا يُنشأ التفريغ آلياً من الصوت—استورد نصاً مراجعاً.
             </p>
 

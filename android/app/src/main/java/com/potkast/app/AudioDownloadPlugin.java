@@ -270,14 +270,17 @@ public class AudioDownloadPlugin extends Plugin {
             long bytes = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
             long total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
             int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
-            Uri uri = dm.getUriForDownloadedFile(id);
-            if (uri == null) {
-                File file = destination(episodeId);
-                if (file != null && file.exists()) uri = Uri.fromFile(file);
-            }
-            if (status == DownloadManager.STATUS_SUCCESSFUL && total <= 0 && uri != null) {
-                File file = new File(uri.getPath());
-                total = file.exists() ? file.length() : 0;
+            File localFile = destination(episodeId);
+            Uri uri = (localFile != null && localFile.exists() && localFile.length() > 0)
+                    ? Uri.fromFile(localFile)
+                    : dm.getUriForDownloadedFile(id);
+            if (status == DownloadManager.STATUS_SUCCESSFUL && total <= 0) {
+                if (localFile != null && localFile.exists()) {
+                    total = localFile.length();
+                } else if (uri != null && "file".equals(uri.getScheme()) && uri.getPath() != null) {
+                    File file = new File(uri.getPath());
+                    total = file.exists() ? file.length() : 0;
+                }
             }
             call.resolve(statusObject(id, episodeId, status, bytes, total, reason, uri));
         } finally {

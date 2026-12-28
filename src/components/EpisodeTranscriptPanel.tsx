@@ -135,7 +135,7 @@ export function EpisodeTranscriptPanel({
         <TextSearch size={18} className="text-primary-600 dark:text-primary-400" />
         <div>
           <h3 className="text-sm font-extrabold text-neutral-900 dark:text-white">تفريغ الحلقة</h3>
-          <p className="text-[11px] text-neutral-400">
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
             {loading ? 'جارٍ تحميل المقاطع…' : `${segments.length} مقطعاً زمنياً`}
           </p>
         </div>
@@ -144,7 +144,7 @@ export function EpisodeTranscriptPanel({
       {segments.length > 0 && (
         <>
           <label className="relative mb-3 block">
-            <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
             <input
               value={query}
               onChange={(event) => {
@@ -158,7 +158,7 @@ export function EpisodeTranscriptPanel({
             />
           </label>
 
-          <p className="mb-2 text-[11px] text-neutral-400" aria-live="polite">
+          <p className="mb-2 text-[11px] text-neutral-500 dark:text-neutral-400" aria-live="polite">
             {normalizedQuery ? `${results.length} نتيجة` : 'اضغط على أي مقطع للانتقال إلى وقته'}
           </p>
 
@@ -195,7 +195,7 @@ export function EpisodeTranscriptPanel({
                     disabled={savingAt !== null}
                     title="حفظ كمقتطف"
                     aria-label={`حفظ المقطع عند ${formatTime(segment.start_ms / 1000)} كمقتطف`}
-                    className="shrink-0 rounded-lg p-1.5 text-neutral-400 transition-colors hover:bg-white hover:text-primary-600 disabled:opacity-50 dark:hover:bg-neutral-800"
+                    className="shrink-0 rounded-lg p-1.5 text-neutral-500 dark:text-neutral-400 transition-colors hover:bg-white hover:text-primary-600 disabled:opacity-50 dark:hover:bg-neutral-800"
                   >
                     {savingAt === segment.start_ms
                       ? <Loader2 size={16} className="animate-spin" />
@@ -205,7 +205,7 @@ export function EpisodeTranscriptPanel({
               );
             })}
             {results.length === 0 && (
-              <p className="rounded-xl bg-neutral-50 px-3 py-5 text-center text-sm text-neutral-400 dark:bg-neutral-900">
+              <p className="rounded-xl bg-neutral-50 px-3 py-5 text-center text-sm text-neutral-500 dark:text-neutral-400 dark:bg-neutral-900">
                 لا توجد مقاطع تطابق البحث.
               </p>
             )}

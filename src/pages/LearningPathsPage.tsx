@@ -417,7 +417,7 @@ export default function LearningPathsPage() {
                   </p>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-2 sm:gap-3 md:w-[360px]">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-3 md:w-[360px]">
                 <StatBox label="مساراتي" value={stats.enrolled} />
                 <StatBox label="مجتازة" value={stats.completed} />
                 <StatBox label="التقدم" value={formatPercent(Math.round(stats.progress))} />
@@ -699,19 +699,19 @@ export default function LearningPathsPage() {
                       <ProgressBar value={progressPct} size="sm" variant="accent" />
                       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <div className="rounded-xl bg-success-50 px-3 py-2 text-success-800 dark:bg-success-900/20 dark:text-success-300">
-                          <p className="text-[10px] font-bold">أتقنت</p>
+                          <p className="text-[11px] font-bold">أتقنت</p>
                           <p className="mt-0.5 text-sm font-extrabold">{masteredCount} خطوات</p>
                         </div>
                         <div className="rounded-xl bg-amber-50 px-3 py-2 text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-                          <p className="text-[10px] font-bold">تحتاج مراجعة</p>
+                          <p className="text-[11px] font-bold">تحتاج مراجعة</p>
                           <p className="mt-0.5 text-sm font-extrabold">{reviewCount} خطوات</p>
                         </div>
                         <div className="rounded-xl bg-neutral-50 px-3 py-2 text-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-200">
-                          <p className="text-[10px] font-bold">متبقي</p>
+                          <p className="text-[11px] font-bold">متبقي</p>
                           <p className="mt-0.5 text-sm font-extrabold">{Math.max(0, steps.length - masteredCount)} خطوات</p>
                         </div>
                         <div className="rounded-xl bg-primary-50 px-3 py-2 text-primary-800 dark:bg-primary-900/20 dark:text-primary-300">
-                          <p className="text-[10px] font-bold">الخطوة التالية</p>
+                          <p className="text-[11px] font-bold">الخطوة التالية</p>
                           <p className="mt-0.5 line-clamp-2 text-xs font-extrabold">{nextStep?.title || 'اكتمل المسار'}</p>
                         </div>
                       </div>
@@ -741,7 +741,7 @@ export default function LearningPathsPage() {
                               ? 'border-amber-500 bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
                               : status === 'next'
                                 ? 'border-primary-500 bg-primary-50 text-primary-700 ring-2 ring-primary-100 dark:bg-primary-900/30 dark:text-primary-300 dark:ring-primary-900'
-                                : 'border-neutral-300 bg-neutral-100 text-neutral-400 dark:border-neutral-700 dark:bg-neutral-800';
+                                : 'border-neutral-300 bg-neutral-100 text-neutral-500 dark:text-neutral-400 dark:border-neutral-700 dark:bg-neutral-800';
                           return (
                             <button
                               key={step.id}
@@ -805,7 +805,7 @@ export default function LearningPathsPage() {
                                   aria-label={isComplete ? 'اكتملت الخطوة بعد الاستماع' : 'تكتمل الخطوة تلقائياً بعد الاستماع إلى 90٪ من الحلقة'}
                                   title={locked ? 'أكمل الخطوة السابقة أولاً' : isComplete ? 'اكتملت بعد الاستماع' : 'تكتمل تلقائياً بعد الاستماع إلى 90٪ من الحلقة'}
                                 >
-                                  {isComplete ? <CheckCircle2 size={24} className="text-success-600" /> : locked ? <Lock size={22} className="text-neutral-400" /> : <Circle size={24} className="text-neutral-300 dark:text-neutral-600" />}
+                                  {isComplete ? <CheckCircle2 size={24} className="text-success-600" /> : locked ? <Lock size={22} className="text-neutral-500 dark:text-neutral-400" /> : <Circle size={24} className="text-neutral-300 dark:text-neutral-600" />}
                                 </span>
                               ) : isKnown || (isUnclear && isComplete) ? (
                                 <span
@@ -827,7 +827,7 @@ export default function LearningPathsPage() {
                                   aria-label={isComplete ? 'إلغاء الإكمال' : locked ? 'أكمل الخطوة السابقة لفتح هذه الخطوة' : 'تحديد كمكتمل'}
                                   title={locked ? 'أكمل الخطوة السابقة أولاً' : undefined}
                                 >
-                                  {isComplete ? <CheckCircle2 size={24} className="text-success-600" /> : locked ? <Lock size={22} className="text-neutral-400" /> : <Circle size={24} className="text-neutral-300 dark:text-neutral-600" />}
+                                  {isComplete ? <CheckCircle2 size={24} className="text-success-600" /> : locked ? <Lock size={22} className="text-neutral-500 dark:text-neutral-400" /> : <Circle size={24} className="text-neutral-300 dark:text-neutral-600" />}
                                 </button>
                               )}
 
@@ -837,11 +837,11 @@ export default function LearningPathsPage() {
 
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-xs font-bold text-neutral-400">الخطوة {step.step_order}</span>
+                                  <span className="text-xs font-bold text-neutral-500 dark:text-neutral-400">الخطوة {step.step_order}</span>
                                   <span className="text-xs font-semibold text-primary-600 dark:text-primary-400">{stepTypeLabel[type]}</span>
                                   {step.xp_reward > 0 && !isKnown && <span className="text-xs font-bold text-accent-600">+{step.xp_reward} XP</span>}
                                 </div>
-                                <p className={`mt-1 font-bold ${isComplete ? 'text-neutral-500 line-through' : 'text-neutral-900 dark:text-white'}`}>{step.title}</p>
+                                <p className={`mt-1 font-bold ${isComplete ? 'text-neutral-600 dark:text-neutral-400 line-through' : 'text-neutral-900 dark:text-white'}`}>{step.title}</p>
                                 {isKnown && (
                                   <p className="mt-1 text-xs font-semibold text-success-700 dark:text-success-300">
                                     تم تجاوز الشرح الذي تعرفه مسبقاً — لا تُمنح نقاط خبرة لهذا التخطي.

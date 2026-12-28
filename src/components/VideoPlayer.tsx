@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FastForward,
@@ -57,6 +57,20 @@ export function VideoPlayer() {
   const { currentTime, duration, credit } = useVideoProgress();
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
 
+  useEffect(() => {
+    if (!currentVideo || immersive || mode === 'audio') return undefined;
+    const onBack = (event: Event) => {
+      event.preventDefault();
+      if (showSpeedMenu) {
+        setShowSpeedMenu(false);
+        return;
+      }
+      stop();
+    };
+    window.addEventListener('sada:back-button', onBack);
+    return () => window.removeEventListener('sada:back-button', onBack);
+  }, [currentVideo, immersive, mode, showSpeedMenu, stop]);
+
   if (!currentVideo) return null;
 
   // The immersive feed draws its own full-screen controls above this player.
@@ -70,7 +84,7 @@ export function VideoPlayer() {
 
   return (
     <div className="fixed inset-0 z-[90] flex flex-col bg-gradient-to-t from-black/85 via-black/10 to-black/65">
-      <header className="pointer-events-auto flex items-start justify-between gap-3 p-3 text-white sm:p-5">
+      <header className="pointer-events-auto flex items-start justify-between gap-3 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white sm:p-5 sm:pt-[calc(1.25rem+env(safe-area-inset-top))]">
         <div className="flex min-w-0 items-start gap-2">
           <button
             onClick={stop}

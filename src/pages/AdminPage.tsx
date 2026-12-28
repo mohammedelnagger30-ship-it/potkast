@@ -593,8 +593,8 @@ export default function AdminPage() {
                         <span className="font-semibold">{formatListeningTimePrecise(lifetimeSeconds(u))}</span>
                       </td>
                       <td className="px-3 py-3 text-neutral-600 dark:text-neutral-300">{nf(u.missionsCompleted)}</td>
-                      <td className="px-3 py-3 text-xs text-neutral-500">{dateTime(u.lastActiveAt)}</td>
-                      <td className="px-3 py-3 text-xs text-neutral-500">{dateOnly(u.createdAt)}</td>
+                      <td className="px-3 py-3 text-xs text-neutral-600 dark:text-neutral-400">{dateTime(u.lastActiveAt)}</td>
+                      <td className="px-3 py-3 text-xs text-neutral-600 dark:text-neutral-400">{dateOnly(u.createdAt)}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <button
@@ -882,7 +882,7 @@ export default function AdminPage() {
               <p className="flex items-start gap-2"><CheckCircle2 size={17} className="text-success-500 mt-0.5 flex-shrink-0" /> صلاحية الأدمن محصورة في قاعدة البيانات بهذا الإيميل، وليست قابلة للتغيير من التطبيق.</p>
               <p className="flex items-start gap-2"><CheckCircle2 size={17} className="text-success-500 mt-0.5 flex-shrink-0" /> كل إجراءات الأدمن بتتحقق من الصلاحية على السيرفر قبل التنفيذ.</p>
               <p className="flex items-start gap-2"><CheckCircle2 size={17} className="text-success-500 mt-0.5 flex-shrink-0" /> غير كلمة مرور الأدمن من Supabase Auth، ويفضّل تفعيل Email Confirmation.</p>
-              <p className="flex items-start gap-2"><ShieldCheck size={17} className="text-primary-500 mt-0.5 flex-shrink-0" /> الحساب الحالي: <span dir="ltr" className="font-semibold break-all">{user?.email}</span></p>
+              <p className="flex items-start gap-2"><ShieldCheck size={17} className="text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" /> الحساب الحالي: <span dir="ltr" className="font-semibold break-all">{user?.email}</span></p>
             </div>
           </Card>
         </div>
@@ -919,14 +919,14 @@ export default function AdminPage() {
                 onClick={() => void refreshDetail()}
                 aria-label="تحديث بيانات المستخدم"
                 title="تحديث بيانات المستخدم"
-                className={`p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 flex-shrink-0 ${refreshingRef.current ? 'opacity-50' : ''}`}
+                className={`p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 flex-shrink-0 ${refreshingRef.current ? 'opacity-50' : ''}`}
               >
                 <RefreshCw size={18} />
               </button>
               <button
                 onClick={() => { setSelectedId(null); detailInitRef.current = null; }}
                 aria-label="إغلاق التفاصيل"
-                className="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 flex-shrink-0"
+                className="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 flex-shrink-0"
               >
                 <X size={20} />
               </button>
@@ -1004,7 +1004,7 @@ export default function AdminPage() {
                     {reportFor(selected)?.byCategory.map((c) => (
                       <div key={c.category} className="flex items-center justify-between gap-3 text-xs">
                         <span className="font-semibold text-neutral-700 dark:text-neutral-300 truncate">{c.category}</span>
-                        <span className="text-neutral-500 whitespace-nowrap">{formatListeningTimePrecise(c.seconds)}</span>
+                        <span className="text-neutral-600 dark:text-neutral-400 whitespace-nowrap">{formatListeningTimePrecise(c.seconds)}</span>
                       </div>
                     ))}
                   </div>
@@ -1278,7 +1278,7 @@ function XpProvenanceModal({
           <button
             onClick={onClose}
             aria-label="إغلاق دفتر النقاط"
-            className="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 flex-shrink-0"
+            className="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 flex-shrink-0"
           >
             <X size={20} />
           </button>

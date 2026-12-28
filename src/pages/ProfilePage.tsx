@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Award, Bell, BookHeart, Calendar, CircleDot, Download, Heart, LogOut, Moon, Route,
+  Award, Bell, BookHeart, Calendar, CircleDot, Download, Heart, LogOut, Route,
   Settings2, Trophy, Zap,
 } from 'lucide-react';
 import { Layout } from '@/components/layout';
@@ -122,7 +122,7 @@ export default function ProfilePage() {
               <p className="text-sm font-bold text-neutral-800 dark:text-neutral-200">
                 {available && !dismissed
                   ? `نسخة جديدة متاحة: ${latest?.version}`
-                  : `Sada — النسخة ${currentVersion}`}
+                  : `صدى — النسخة ${currentVersion}`}
               </p>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 {available && !dismissed
@@ -161,31 +161,26 @@ export default function ProfilePage() {
       </Card>
 
       <Card>
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-500 flex items-center justify-center">
-              <Moon size={17} />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-neutral-800 dark:text-neutral-200">
-                المظهر الحالي: {theme === 'dark' ? 'ليلي' : 'نهاري'}
-              </p>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                تقدر تغيّر المظهر والثيم من الإعدادات
-              </p>
-            </div>
+        <Link
+          to="/settings"
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition-colors"
+        >
+          <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 flex items-center justify-center shrink-0">
+            <Settings2 size={17} />
           </div>
-          <Link
-            to="/settings"
-            className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline"
-          >
-            فتح الإعدادات
-          </Link>
-        </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-neutral-800 dark:text-neutral-200">
+              الإعدادات وتفضيلات التذكير
+            </p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              الهدف اليومي، التذكير، المظهر ({theme === 'dark' ? 'ليلي' : 'نهاري'})، وحجم النص
+            </p>
+          </div>
+        </Link>
         <button
           type="button"
           onClick={() => void signOut()}
-          className="mt-4 flex items-center gap-3 w-full px-3 py-3 rounded-xl hover:bg-error-50 dark:hover:bg-error-900/20 transition-all text-error-600 dark:text-error-400"
+          className="mt-2 flex items-center gap-3 w-full px-3 py-3 rounded-xl hover:bg-error-50 dark:hover:bg-error-900/20 transition-all text-error-600 dark:text-error-400"
         >
           <div className="w-9 h-9 rounded-xl bg-error-100 dark:bg-error-900/30 flex items-center justify-center">
             <LogOut size={18} />

@@ -32,8 +32,8 @@ export function HostCard({
 
   if (compact) {
     return (
-      <Link to={`/hosts/${host.slug}`} className={`flex-shrink-0 w-32 group text-center ${className}`}>
-        <div className="relative w-28 h-28 mx-auto mb-2">
+      <Link to={`/hosts/${host.slug}`} className={`w-36 flex-shrink-0 group text-center sm:w-40 ${className}`}>
+        <div className="relative mx-auto mb-2 h-28 w-28 sm:h-32 sm:w-32">
           <div className="w-full h-full rounded-full p-[3px] bg-gradient-to-br from-primary-500 to-accent-500 group-hover:scale-105 transition-transform duration-300">
             <div className="relative w-full h-full rounded-full overflow-hidden bg-neutral-200 dark:bg-neutral-800">
               <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary-100 to-accent-100 text-primary-700 dark:from-primary-900/50 dark:to-accent-900/40 dark:text-primary-200 text-2xl font-extrabold" aria-hidden="true">
@@ -62,9 +62,9 @@ export function HostCard({
             </span>
           )}
         </div>
-        <p className="min-h-[2.75rem] text-sm font-bold leading-snug text-neutral-900 dark:text-white line-clamp-2 break-words">{title}</p>
+        <p className="min-h-[2.75rem] text-sm font-bold leading-snug text-neutral-900 dark:text-white line-clamp-2">{name}</p>
         {host.specialty_ar && (
-          <p className="text-sm leading-snug text-neutral-500 dark:text-neutral-400 line-clamp-2 break-words">{host.specialty_ar}</p>
+          <p className="text-sm leading-snug text-neutral-500 dark:text-neutral-400 line-clamp-2">{host.specialty_ar}</p>
         )}
       </Link>
     );
@@ -73,10 +73,10 @@ export function HostCard({
   return (
     <Link
       to={`/hosts/${host.slug}`}
-      className={`card-base p-5 card-hover group flex h-full flex-col items-center text-center animate-fade-in-up ${className}`}
+      className={`card-base p-6 card-hover group flex h-full flex-col items-center text-center animate-fade-in-up ${className}`}
     >
-      <div className="relative mb-3">
-        <div className="w-20 h-20 rounded-full p-[3px] bg-gradient-to-br from-primary-500 to-accent-500 group-hover:scale-105 transition-transform duration-300">
+      <div className="relative mb-4">
+        <div className="w-24 h-24 rounded-full p-[3px] bg-gradient-to-br from-primary-500 to-accent-500 shadow-[0_10px_30px_-14px_rgba(15,118,110,0.55)] group-hover:scale-105 transition-transform duration-300">
           <div className="relative w-full h-full rounded-full overflow-hidden bg-neutral-200 dark:bg-neutral-800">
             <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary-100 to-accent-100 text-primary-700 dark:from-primary-900/50 dark:to-accent-900/40 dark:text-primary-200 text-2xl font-extrabold" aria-hidden="true">
               {name.charAt(0)}
@@ -105,7 +105,7 @@ export function HostCard({
         )}
       </div>
 
-      <h3 className="font-bold leading-snug text-neutral-900 dark:text-white line-clamp-2 break-words">{title}</h3>
+      <h3 className="font-bold leading-snug text-neutral-900 dark:text-white line-clamp-2">{title}</h3>
       {host.specialty_ar && (
         <p className="mt-0.5 text-sm leading-snug text-neutral-600 dark:text-neutral-300 line-clamp-2">
           {host.specialty_ar}

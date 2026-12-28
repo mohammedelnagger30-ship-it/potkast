@@ -75,14 +75,14 @@ export default function FavoritesPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-neutral-400">جارٍ التحميل...</div>
+        <div className="text-sm text-neutral-500 dark:text-neutral-400">جارٍ التحميل...</div>
       ) : (
         <div className="space-y-8">
           <section>
             <div className="mb-3 flex items-center gap-2">
               <Heart size={18} className="text-error-500" />
               <h2 className="text-base font-extrabold text-neutral-900 dark:text-white">بودكاست مفضلة</h2>
-              <span className="text-xs text-neutral-400">({podcasts.length})</span>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">({podcasts.length})</span>
             </div>
             {podcasts.length === 0 ? (
               <Card className="text-sm text-neutral-500 dark:text-neutral-400">لا توجد بودكاستات في المفضلة.</Card>
@@ -97,7 +97,7 @@ export default function FavoritesPage() {
                         <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">{p.host?.name_ar || p.host_name}</p>
                       </div>
                     </Link>
-                    <button onClick={() => removePodcast(p.id)} aria-label="إزالة من المفضلة" className="rounded-lg p-2 text-neutral-400 hover:bg-error-50 hover:text-error-500 dark:hover:bg-error-900/20">
+                    <button onClick={() => removePodcast(p.id)} aria-label="إزالة من المفضلة" className="rounded-lg p-2 text-neutral-500 dark:text-neutral-400 hover:bg-error-50 hover:text-error-500 dark:hover:bg-error-900/20">
                       <Trash2 size={16} />
                     </button>
                   </Card>
@@ -110,7 +110,7 @@ export default function FavoritesPage() {
             <div className="mb-3 flex items-center gap-2">
               <Headphones size={18} className="text-primary-600" />
               <h2 className="text-base font-extrabold text-neutral-900 dark:text-white">حلقات مفضلة</h2>
-              <span className="text-xs text-neutral-400">({episodes.filter((r) => r.episode).length})</span>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">({episodes.filter((r) => r.episode).length})</span>
             </div>
             {episodes.filter((r) => r.episode).length === 0 ? (
               <Card className="text-sm text-neutral-500 dark:text-neutral-400">لا توجد حلقات في المفضلة.</Card>
@@ -130,10 +130,10 @@ export default function FavoritesPage() {
                       </button>
                       <div className="min-w-0 flex-1">
                         <Link to={ep.podcast?.id ? `/podcasts/${ep.podcast.id}` : '#'} className="block truncate text-sm font-bold text-neutral-900 dark:text-white hover:text-primary-600">{ep.title}</Link>
-                        <p className="truncate text-[11px] text-neutral-400">{ep.podcast?.title || ''}{ep.duration_seconds > 0 ? ` • ${formatDuration(ep.duration_seconds)}` : ''} • {formatRelativeTime(ep.published_at)}</p>
+                        <p className="truncate text-[11px] text-neutral-500 dark:text-neutral-400">{ep.podcast?.title || ''}{ep.duration_seconds > 0 ? ` • ${formatDuration(ep.duration_seconds)}` : ''} • {formatRelativeTime(ep.published_at)}</p>
                       </div>
                       <DownloadButton episode={ep} podcast={ep.podcast} compact />
-                      <button onClick={() => removeEpisode(ep.id)} aria-label="إزالة من المفضلة" className="rounded-lg p-2 text-neutral-400 hover:bg-error-50 hover:text-error-500 dark:hover:bg-error-900/20">
+                      <button onClick={() => removeEpisode(ep.id)} aria-label="إزالة من المفضلة" className="rounded-lg p-2 text-neutral-500 dark:text-neutral-400 hover:bg-error-50 hover:text-error-500 dark:hover:bg-error-900/20">
                         <Trash2 size={16} />
                       </button>
                     </Card>

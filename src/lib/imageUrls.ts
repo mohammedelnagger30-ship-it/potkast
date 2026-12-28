@@ -18,7 +18,6 @@ const MAX_CACHE_ENTRIES = 800;
 // the proxy can replace them with a blank placeholder, so pass both through.
 const DIRECT_IMAGE_HOSTS = new Set([
   'graph.facebook.com',
-  'yt3.googleusercontent.com',
   'i.ytimg.com',
   'upload.wikimedia.org',
   'commons.wikimedia.org',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Download, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
@@ -20,6 +20,21 @@ export function PublicHeader() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMenuOpen(false);
+      document.querySelector<HTMLButtonElement>('button[aria-controls="public-mobile-menu"]')?.focus();
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [menuOpen]);
+
   // NavLink only looks at the pathname, so every `/#section` item would look
   // active on the landing page. Compare the hash too and mark the real one only.
   const isLinkActive = (to: string) => {
@@ -29,7 +44,7 @@ export function PublicHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-white/90 backdrop-blur-xl dark:border-neutral-800/80 dark:bg-neutral-950/90">
+    <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-neutral-800/80 dark:bg-neutral-950/90">
       <div className="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-8">
         <Link to="/" className="flex min-h-11 min-w-11 items-center gap-2.5 rounded-xl" aria-label="صدى — تطوير الذات بالبودكاست — الصفحة الرئيسية">
           <BrandMark />

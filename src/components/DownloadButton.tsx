@@ -71,8 +71,9 @@ export function DownloadButton({
     );
   }
 
+  // min-h-9/min-w-9 keeps compact icon buttons comfortably tappable on touch screens.
   const base = `inline-flex items-center justify-center gap-1 flex-shrink-0 rounded-lg transition-colors ${
-    compact ? 'p-1.5' : 'px-2.5 py-1.5 text-xs font-bold'
+    compact ? 'min-h-9 min-w-9 p-2' : 'min-h-9 px-2.5 py-1.5 text-xs font-bold'
   }`;
 
   if (busy) {
@@ -123,7 +124,7 @@ export function DownloadButton({
     <button
       onClick={() => downloadEpisode(episode, podcast)}
       title="تنزيل الحلقة للتشغيل بدون إنترنت"
-      className={`${base} text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30`}
+      className={`${base} text-neutral-500 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30`}
     >
       <Download size={compact ? 18 : 16} />
       {!compact && 'تنزيل'}

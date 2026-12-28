@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Mail, Lock, User as UserIcon, Eye, EyeOff, Loader2, Moon, Sun } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Mail, Lock, User as UserIcon, Eye, EyeOff, Loader2, Moon, Sun, Headphones } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/ui';
@@ -37,15 +37,38 @@ function getPostAuthDestination(search: string): string {
   if (!returnTo) return '/';
   try {
     const destination = new URL(returnTo, window.location.origin);
-    if (destination.origin !== window.location.origin || destination.pathname !== '/challenges') {
+    if (destination.origin !== window.location.origin) {
       return '/';
     }
-    const invite = destination.searchParams.get('invite');
-    if (!invite) return '/challenges';
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invite)) {
-      return '/';
+    const allowedPaths = new Set([
+      '/missions',
+      '/challenges',
+      '/progress',
+      '/downloads',
+      '/favorites',
+      '/notifications',
+      '/profile',
+      '/settings',
+      '/notifications/settings',
+      '/journal',
+      '/life-wheel',
+      '/learning-paths',
+      '/leaderboard',
+      '/achievements',
+      '/admin',
+      '/player',
+      '/onboarding',
+    ]);
+    if (!allowedPaths.has(destination.pathname)) return '/';
+    if (destination.pathname === '/challenges') {
+      const invite = destination.searchParams.get('invite');
+      if (!invite) return '/challenges';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invite)) {
+        return '/';
+      }
+      return `/challenges?invite=${encodeURIComponent(invite)}`;
     }
-    return `/challenges?invite=${encodeURIComponent(invite)}`;
+    return `${destination.pathname}${destination.search}`;
   } catch {
     return '/';
   }
@@ -71,7 +94,16 @@ export default function AuthPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  usePageMetadata(mode === 'signup' ? 'إنشاء حساب' : 'تسجيل الدخول', 'صدى — ابدأ رحلتك في تطوير الذات مع بودكاست ومهام حقيقية.');
+  usePageMetadata(
+    mode === 'signup'
+      ? 'إنشاء حساب'
+      : mode === 'forgot'
+        ? 'استعادة كلمة المرور'
+        : mode === 'reset'
+          ? 'تعيين كلمة مرور جديدة'
+          : 'تسجيل الدخول',
+    'صدى — ابدأ رحلتك في تطوير الذات مع بودكاست ومهام حقيقية.',
+  );
   const postAuthDestination = getPostAuthDestination(location.search);
 
   useEffect(() => {
@@ -87,6 +119,41 @@ export default function AuthPage() {
     e.preventDefault();
     setError(null);
     setNotice(null);
+
+    const normalizedEmail = email.trim();
+    if (mode === 'forgot') {
+      if (!normalizedEmail) {
+        setError('أدخل بريدك الإلكتروني.');
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        setError('أدخل بريدًا إلكترونيًا بصيغة صحيحة، مثل name@example.com.');
+        return;
+      }
+    } else if (mode === 'reset') {
+      if (newPassword.length < 6) {
+        setError('كلمة المرور الجديدة يجب أن تتكون من 6 أحرف على الأقل.');
+        return;
+      }
+    } else {
+      if (mode === 'signup' && !name.trim()) {
+        setError('أدخل اسمك قبل إنشاء الحساب.');
+        return;
+      }
+      if (!normalizedEmail) {
+        setError('أدخل بريدك الإلكتروني.');
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        setError('أدخل بريدًا إلكترونيًا بصيغة صحيحة، مثل name@example.com.');
+        return;
+      }
+      if (password.length < 6) {
+        setError('كلمة المرور يجب أن تتكون من 6 أحرف على الأقل.');
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {
@@ -95,7 +162,7 @@ export default function AuthPage() {
           setError('أدخل بريدك الإلكتروني.');
           return;
         }
-        const { error: resetError } = await resetPassword(email.trim());
+        const { error: resetError } = await resetPassword(normalizedEmail);
         if (resetError) setError(friendlyError(resetError));
         else setNotice('أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.');
       } else if (mode === 'reset') {
@@ -117,7 +184,7 @@ export default function AuthPage() {
         }
         trackEvent('signup_start');
         const { error: signUpError, needsConfirmation } = await signUp(
-          email,
+          normalizedEmail,
           password,
           name.trim(),
           postAuthDestination === '/' ? undefined : postAuthDestination,
@@ -134,7 +201,7 @@ export default function AuthPage() {
           navigate(postAuthDestination, { replace: true });
         }
       } else {
-        const { error: signInError } = await signIn(email, password);
+        const { error: signInError } = await signIn(normalizedEmail, password);
         if (signInError) {
           setError(friendlyError(signInError));
         } else {
@@ -153,7 +220,7 @@ export default function AuthPage() {
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-neutral-50 to-primary-50 dark:from-neutral-950 dark:to-neutral-900">
       {/* Top bar */}
-      <div className="flex items-center justify-between px-6 py-4">
+      <div className="flex items-center justify-between px-6 py-4 pt-[calc(1rem+env(safe-area-inset-top))]">
         <button
           type="button"
           onClick={() => navigate('/')}
@@ -172,7 +239,7 @@ export default function AuthPage() {
       </div>
 
       {/* Auth card */}
-      <main className="flex-1 flex items-center justify-center px-4 pb-12">
+      <main className="flex-1 flex items-center justify-center px-4 pb-[calc(3rem+env(safe-area-inset-bottom))]">
         <div className="w-full max-w-md animate-fade-in-up">
           <div className="text-center mb-8">
             <h1 className="text-2xl font-extrabold text-neutral-900 dark:text-white mb-2">
@@ -197,21 +264,21 @@ export default function AuthPage() {
 
           <div className="card-base p-6 lg:p-8">
             {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               {mode === 'signup' && (
                 <div>
                   <label htmlFor="auth-name" className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
                     الاسم
                   </label>
                   <div className="relative">
-                    <UserIcon size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                    <UserIcon size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
                     <input
                       id="auth-name"
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="أدخل اسمك"
-                      className="w-full pr-11 pl-4 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
+                      className="w-full pr-11 pl-4 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
                       disabled={submitting}
                       aria-required="true"
                       aria-invalid={!!error}
@@ -226,7 +293,7 @@ export default function AuthPage() {
                   البريد الإلكتروني
                 </label>
                 <div className="relative">
-                  <Mail size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                  <Mail size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
                   <input
                     id="auth-email"
                     type="email"
@@ -234,7 +301,7 @@ export default function AuthPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="example@email.com"
                     required
-                    className="w-full pr-11 pl-4 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
+                    className="w-full pr-11 pl-4 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
                     disabled={submitting}
                     dir="ltr"
                     autoComplete="email"
@@ -258,7 +325,7 @@ export default function AuthPage() {
                     placeholder="••••••••"
                     required
                     minLength={6}
-                    className="w-full px-4 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                    className="w-full px-4 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                     disabled={submitting}
                     dir="ltr"
                     autoComplete="new-password"
@@ -272,7 +339,7 @@ export default function AuthPage() {
                   كلمة المرور
                 </label>
                 <div className="relative">
-                  <Lock size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                  <Lock size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400" />
                   <input
                     id="auth-password"
                     type={showPassword ? 'text' : 'password'}
@@ -281,7 +348,7 @@ export default function AuthPage() {
                     placeholder="••••••••"
                     required
                     minLength={6}
-                    className="w-full pr-11 pl-11 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
+                    className="w-full pr-11 pl-11 py-3 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition-all"
                     disabled={submitting}
                     dir="ltr"
                     autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
@@ -293,7 +360,7 @@ export default function AuthPage() {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                    className="absolute left-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+                    className="absolute left-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-neutral-500 dark:text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
@@ -367,6 +434,16 @@ export default function AuthPage() {
                 </button>
               </p>
             )}
+          </div>
+
+          <div className="mt-5 text-center">
+            <Link
+              to="/podcasts"
+              className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-neutral-600 hover:bg-white/70 hover:text-primary-700 dark:text-neutral-300 dark:hover:bg-neutral-800/70 transition-colors"
+            >
+              <Headphones size={16} />
+              أو تصفّح البودكاست واستمع مجاناً بدون حساب
+            </Link>
           </div>
         </div>
       </main>

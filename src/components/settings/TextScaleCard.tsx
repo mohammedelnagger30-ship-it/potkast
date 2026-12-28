@@ -27,7 +27,7 @@ export function TextScaleCard() {
         <span className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
           fixedTextScale
             ? 'bg-success-100 dark:bg-success-900/30 text-success-600'
-            : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500'
+            : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
         }`}>
           <Type size={19} />
         </span>
@@ -50,7 +50,7 @@ export function TextScaleCard() {
         </span>
       </button>
 
-      <div className="mt-3 flex items-start gap-2 text-[11px] text-neutral-400">
+      <div className="mt-3 flex items-start gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
         <Smartphone size={13} className="mt-0.5 flex-shrink-0" />
         <span>
           التغيير بيطبيق فوراً وبيتحفظ على جهازك. لمّا تطفيه، التطبيق يرجع يتبع إعدادات النظام العادية.

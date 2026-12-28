@@ -98,7 +98,7 @@ export interface EpisodeNote {
 export const moodMeta: Record<string, { label: string; emoji: string; color: string }> = {
   great: { label: 'ممتاز', emoji: '😄', color: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' },
   good: { label: 'جيد', emoji: '🙂', color: 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' },
-  neutral: { label: 'عادي', emoji: '😐', color: 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500' },
+  neutral: { label: 'عادي', emoji: '😐', color: 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400' },
   down: { label: 'محبط', emoji: '😔', color: 'bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400' },
   stressed: { label: 'متوتر', emoji: '😣', color: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400' },
 };

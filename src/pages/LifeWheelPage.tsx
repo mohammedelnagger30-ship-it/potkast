@@ -422,7 +422,7 @@ export default function LifeWheelPage() {
                     key={label}
                     className="rounded-xl border border-neutral-100 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 p-3"
                   >
-                    <div className="flex items-center gap-2 text-neutral-400 mb-1.5">
+                    <div className="flex items-center gap-2 text-neutral-500 dark:text-neutral-400 mb-1.5">
                       <Icon size={15} />
                       <span className="text-[11px] font-semibold">{label}</span>
                     </div>
@@ -447,7 +447,7 @@ export default function LifeWheelPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <span className="text-xs font-bold text-neutral-700 dark:text-neutral-200 truncate">{area.label}</span>
-                          <span className="text-[11px] font-semibold text-neutral-400">{score}/10</span>
+                          <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{score}/10</span>
                         </div>
                         <ProgressBar
                           value={percent}
@@ -474,7 +474,7 @@ export default function LifeWheelPage() {
                         <span className="flex h-7 w-7 items-center justify-center text-success-600 dark:text-success-400"><AreaIcon area={area.key} size={17} /></span>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-neutral-800 dark:text-neutral-100 truncate">{area.label}</p>
-                          <p className="text-[11px] text-neutral-500">{scoreLabel(area.score)}</p>
+                          <p className="text-[11px] text-neutral-600 dark:text-neutral-400">{scoreLabel(area.score)}</p>
                         </div>
                         <Badge variant="success" size="sm">{area.score}/10</Badge>
                       </div>
@@ -493,7 +493,7 @@ export default function LifeWheelPage() {
                         <span className="flex h-7 w-7 items-center justify-center text-warning-700 dark:text-warning-400"><AreaIcon area={area.key} size={17} /></span>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-neutral-800 dark:text-neutral-100 truncate">{area.label}</p>
-                          <p className="text-[11px] text-neutral-500">{areaTips[area.key] || 'خطوة صغيرة كل يوم.'}</p>
+                          <p className="text-[11px] text-neutral-600 dark:text-neutral-400">{areaTips[area.key] || 'خطوة صغيرة كل يوم.'}</p>
                         </div>
                         <Badge variant="warning" size="sm">{area.score}/10</Badge>
                       </div>
@@ -531,9 +531,9 @@ export default function LifeWheelPage() {
                         <div className="flex-1 min-w-0">
                           <p className="text-[11px] font-semibold text-primary-600 dark:text-primary-400">{rec.area}</p>
                           <p className="font-semibold text-sm text-neutral-700 dark:text-neutral-300 truncate">{rec.title}</p>
-                          <p className="text-[11px] text-neutral-400 truncate">{rec.tip}</p>
+                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">{rec.tip}</p>
                         </div>
-                        <ArrowLeft size={16} className="text-neutral-400 flex-shrink-0" />
+                        <ArrowLeft size={16} className="text-neutral-500 dark:text-neutral-400 flex-shrink-0" />
                       </div>
                     </Link>
                   ))}
@@ -550,18 +550,20 @@ export default function LifeWheelPage() {
                     const older = assessments[index + 1];
                     const delta = older ? score - assessmentAverage(older) : null;
                     return (
-                      <div key={assessment.id} className="flex items-center gap-3">
-                        <span className="text-xs text-neutral-400 w-24 flex items-center gap-1">
+                      <div key={assessment.id} className="flex flex-wrap items-center gap-2 gap-y-1 sm:gap-3">
+                        <span className="w-24 shrink-0 flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
                           <CalendarDays size={12} />
                           {shortDate(assessment.created_at)}
                         </span>
-                        <ProgressBar
-                          value={score}
-                          size="sm"
-                          variant={score >= 70 ? 'success' : score >= 40 ? 'accent' : 'warning'}
-                        />
-                        <span className="w-12 text-left text-sm font-bold text-neutral-700 dark:text-neutral-300"><Percent value={score} /></span>
-                        <span className="text-[11px] font-semibold text-neutral-400 w-12 flex items-center gap-0.5">
+                        <div className="min-w-0 flex-1 basis-32">
+                          <ProgressBar
+                            value={score}
+                            size="sm"
+                            variant={score >= 70 ? 'success' : score >= 40 ? 'accent' : 'warning'}
+                          />
+                        </div>
+                        <span className="w-12 shrink-0 text-left text-sm font-bold text-neutral-700 dark:text-neutral-300"><Percent value={score} /></span>
+                        <span className="w-12 shrink-0 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 flex items-center gap-0.5">
                           {delta === null ? (
                             <Minus size={12} />
                           ) : delta > 0 ? (
@@ -585,7 +587,7 @@ export default function LifeWheelPage() {
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="text-[11px] font-bold px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-500"
+                              className="text-[11px] font-bold px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400"
                             >
                               إلغاء
                             </button>
@@ -595,7 +597,7 @@ export default function LifeWheelPage() {
                             type="button"
                             onClick={() => setConfirmDeleteId(assessment.id)}
                             aria-label="حذف التقييم"
-                            className="text-neutral-400 hover:text-error-500 flex-shrink-0"
+                            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-error-500 flex-shrink-0"
                           >
                             <Trash2 size={15} />
                           </button>
@@ -696,7 +698,7 @@ export default function LifeWheelPage() {
                 <CircleDot size={36} />
               </div>
               <h3 className="text-lg font-bold text-neutral-700 dark:text-neutral-300">ابدأ أول تقييم لك</h3>
-              <p className="text-sm text-neutral-400 mt-1 mb-4 max-w-sm">
+              <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1 mb-4 max-w-sm">
                 قيّم مجالات حياتك الثمانية لتكتشف نقاط قوتك وما يحتاج تطويراً
               </p>
               <Button onClick={() => setShowForm(true)} leftIcon={<Plus size={16} />}>
